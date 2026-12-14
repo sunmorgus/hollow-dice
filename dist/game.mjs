@@ -184,7 +184,7 @@ export function generate(seed, floor, arenaLayout = 'dedicated') {
     let count = 1;
     if (i && floor >= 15 && packRoll < 2) count = 3;
     else if (packRoll < (floor >= 9 ? 6 : floor >= 5 ? 5 : 4)) count = 2;
-    if (leaderRoom) count = 2;
+    if (leaderRoom) count = 4;
     if (bossRoom) count = Math.min(2,count);
     if (dedicatedArena && i === 0) count = 0;
     const slots = [1,2,3,4,5,6];
@@ -432,7 +432,7 @@ function raiseMinion(run,leader,room,dt,random) {
   if (!leader?.hp) return;
   const corpse = run.enemies.find(enemy => enemy.kind === 'minion' && !enemy.hp && inRoom(enemy,room));
   if (!corpse) return;
-  leader.reviveTimer = (leader.reviveTimer ?? 1.05) - dt;
+  leader.reviveTimer = (leader.reviveTimer ?? .45) - dt;
   if (leader.reviveTimer > 0) return;
   leader.reviveTimer = 2.6;
   prepareSpell(run,leader,room,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
