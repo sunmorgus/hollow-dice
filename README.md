@@ -1,1 +1,46 @@
-# hollow-dice
+# Hollow Dice
+
+Hollow Dice is a browser-based dungeon crawler. Your hero explores, fights, and opens chests automatically. You step in to pick a die before a dangerous spell and spend materials on gear between floors.
+
+[Play Hollow Dice](https://hollow-dice.sunmorgus.chatgpt.site) · The hosted game requires ChatGPT sign-in.
+
+## Run locally
+
+You need Git, Python 3, and a web browser. The game is a static site with plain JavaScript, HTML, and CSS.
+
+```sh
+git clone https://github.com/sunmorgus/hollow-dice.git
+cd hollow-dice
+python3 -m http.server 8000 --directory dist
+```
+
+Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**.
+
+## How to play
+
+1. **Descend.** The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Clear every enemy and open every chest to take the stairs.
+2. **Pick a die.** When a boss or Gravecaller prepares its first spell, the run pauses and shows the incoming move. Pick one of two rolled faces to resume combat. **Guard** blocks the next two hits. **Silence** cancels the displayed spell. Other faces heal the hero, add damage, pierce armor, or speed up attacks.
+3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense.
+
+Health carries over between floors. Tonics restore **18–30% of max HP**, capped at missing health. Use **Pause** to stop the action or tap the speed button to cycle through **1×, 1.5×, and 2×**.
+
+### Floor milestones
+
+| When | What happens |
+| --- | --- |
+| After every 4th floor | Rowan’s workshop opens. |
+| Every 6th floor | Fight the Hollow King in a large arena beyond a small entry room. He can summon or revive minions and enrages at half health. |
+| From floor 10 on regular floors | Gravecallers can repeatedly raise their minions. Defeat the Gravecaller to stop the revivals. |
+| Every 10th floor | The dungeon switches to a new set of pixel-art tiles. |
+
+Runs and pending dice choices save in your browser. To resume a local run, use the same browser and address.
+
+## Code map
+
+| File | What it does |
+| --- | --- |
+| [`dist/index.html`](dist/index.html) | Game screen, dice prompt, gear menu, and workshop markup |
+| [`dist/game.mjs`](dist/game.mjs) | Floor generation, movement, combat, dice effects, and progression |
+| [`dist/ui.mjs`](dist/ui.mjs) | Controls, dialogs, the game loop, and browser saves |
+| [`dist/art.mjs`](dist/art.mjs) | Canvas rendering, pixel sprites, and dungeon tiles |
+| [`dist/style.css`](dist/style.css) | Layout, responsive styling, and interface colors |
