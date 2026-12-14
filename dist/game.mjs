@@ -63,7 +63,7 @@ const types = [
 ];
 
 const specials = {
-  archer:{name:'Soot Archer', sprite:'archer', hp:17, strike:4, interval:1.5, armor:0, range:4.45},
+  archer:{name:'Soot Archer', sprite:'archer', hp:17, strike:4, interval:1.5, armor:0, range:6.5},
   leader:{name:'Gravecaller', sprite:'bone', hp:23, strike:4, interval:1.3, armor:1, hue:115},
   boss:{name:'The Hollow King', sprite:'king', hp:33, strike:7, interval:1.35, armor:1},
 };
@@ -107,6 +107,26 @@ function restoreEnemy(enemy,floor) {
   if (enemy.kind !== 'boss' || enemy.balanceVersion === BOSS_BALANCE_VERSION) return restored;
   const maxHp = bossHealth(floor);
   return {...restored,hp:Math.ceil(enemy.hp / enemy.maxHp * maxHp),maxHp,balanceVersion:BOSS_BALANCE_VERSION};
+}
+
+function archerPost(room,map) {
+  const perimeter = [];
+  const doorways = [];
+  for (let y = room.top; y < room.top+room.height; y++) {
+    for (let x = room.left; x < room.left+room.width; x++) {
+      if (x !== room.left && x !== room.left+room.width-1
+        && y !== room.top && y !== room.top+room.height-1) continue;
+      const point = {x:x+.5,y:y+.5};
+      perimeter.push(point);
+      if (directions.some(([dx,dy]) => map[tile(x+dx,y+dy)]
+        && !inRoom({x:point.x+dx,y:point.y+dy},room))) doorways.push(point);
+    }
+  }
+  // Rooms can have multiple entrances. Keep the post far from even the closest doorway.
+  const distanceToNearest = point => doorways.length
+    ? Math.min(...doorways.map(door => gap(point,door)))
+    : gap(point,{x:room.x+.5,y:room.y+.5});
+  return perimeter.reduce((best,point) => distanceToNearest(point) > distanceToNearest(best) ? point : best);
 }
 
 export function generate(seed, floor, arenaLayout = 'dedicated') {
@@ -200,7 +220,9 @@ export function generate(seed, floor, arenaLayout = 'dedicated') {
       const type = enemyType(index,kind);
       const regularBonus = kind === 'boss' || kind === 'leader' ? 0 : 2 + Math.floor(floor/8);
       const hp = kind === 'boss' ? bossHealth(floor) : type.hp + floorHealth + regularBonus;
-      const enemy = {...place(),index,kind,hp,maxHp:hp,cooldown:kind === 'boss' ? .65 : .52,hit:0};
+      const position = place();
+      const spawnPoint = index === ARCHER_INDEX ? archerPost(room,map) : position;
+      const enemy = {...spawnPoint,index,kind,hp,maxHp:hp,cooldown:kind === 'boss' ? .65 : .52,hit:0};
       if (kind === 'boss') enemy.balanceVersion = BOSS_BALANCE_VERSION;
       enemies.push(enemy);
     }
@@ -409,9 +431,8 @@ function pursue(run,room,dt) {
     const distance = gap(enemy,hero);
     if (enemy.kind === 'leader') retreat(enemy,hero,room,dt,distance);
     else if (enemy.index === ARCHER_INDEX) {
-      if (distance > 3.4) moveToward(enemy,hero,Math.min(dt*2,distance-3.4),distance);
-      else retreat(enemy,hero,room,dt,distance);
-      if (!enemy.fleeing && Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
+      retreat(enemy,hero,room,dt,distance);
+      if (Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
     } else pack.push(enemy);
     ready.push(enemy);
   }

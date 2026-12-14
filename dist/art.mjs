@@ -28,11 +28,24 @@ const sprites = {
     '.....kwkkwk.....','.....kwkkwk.....','.....kskksk.....','....kkkkkkkk....',
   ],
   archer: [
-    '......kkk.......','.....ktttk......','....kttttrk.....','....ktrrrrk.....',
-    '...kkrrrrrrk....','....kwkykrk...ok','....krttkrk..ok.','.....krrrk..ok..',
-    '....ktttrkkok...','...kkttrtrko....','..kttttrrrko....','..krrrtrrkkok...',
-    '...krrrrrk..ok..','...krrrrrk...ok.','..krrkrrrk....ok',
-    '..krk..krk......','..kkk..kkk......',
+    '.......kkkk............',
+    '......ktttrk...........',
+    '.....ktttrrk...oo......',
+    '....ktttrrrrk..s.y.....',
+    '....krrrrrrrk..s..o....',
+    '....krrrrrrkk..s...o...',
+    '.....kttkwk....s...y...',
+    '.....kttttk...s.....o..',
+    '.....kkkttkktws.....o..',
+    '....krrtttttkttttwwcyoy',
+    '...krrrttkkk...s....o..',
+    '...krrtttrrk...s...o...',
+    '...krttttrrk...s...y...',
+    '...krrrrrrrk...s..o....',
+    '..krrrrrrrrk...s.o.....',
+    '..krrrkkrrrk...yy......',
+    '..krrk..krrk...........',
+    '..kkk....kkk...........',
   ],
   caller: [
     '................f.....','.....kkkk.......fff...','....kbbpk......ffjf...','...kbbppbk.....fjkjf..',
@@ -284,10 +297,18 @@ export function drawScene(canvas,run,camera,time,enemyType) {
   }
   for (const arrow of run.arrows) {
     const [x,y] = coordinates(arrow);
-    for (let i=0;i<6;i++) {
-      box(x-arrow.dx*i*3,y-13-arrow.dy*i*3,i===0 ? 4 : 2,i===0 ? 4 : 2,
-        i===0 ? '#fff0a7' : i<3 ? '#e8a867' : '#94614c');
+    const pulse = Math.floor(time*22)%3;
+    for (let i = 4; i > 0; i--) {
+      const spread = ((i+pulse)%3)-1;
+      const trailX = x-arrow.dx*i*4+arrow.dy*spread*2;
+      const trailY = y-13-arrow.dy*i*4-arrow.dx*spread*2;
+      const size = 6-i;
+      box(trailX-size/2,trailY-size/2,size,size,i > 2 ? '#b8442d' : '#ee7132');
     }
+    box(x-5,y-16,10,6,'#d95627');
+    box(x-3,y-18,6,10,'#d95627');
+    box(x-3,y-16,6,6,'#ffab47');
+    box(x-1,y-15,3,4,'#fff2ae');
   }
   for (const effect of run.effects) {
     const [x,y] = coordinates(effect);
