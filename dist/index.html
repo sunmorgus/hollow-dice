@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12191d">
+  <meta name="description" content="An automatic dungeon crawl with tactical dice choices in boss and Gravecaller fights.">
+  <title>Hollow Dice</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="masthead">
+      <div class="brand"><span class="logo" aria-hidden="true">⚄</span><h1>Hollow Dice</h1></div>
+      <div class="controls">
+        <button id="gear" class="quiet">Gear</button>
+        <button id="help" class="quiet">How to play</button>
+      </div>
+    </header>
+    <div class="hud">
+      <div class="stat floor"><span>FLOOR</span><strong id="floor">01</strong></div>
+      <div class="stat life"><span>HEALTH</span><strong id="health">55 / 55</strong><div class="meter"><i id="health-bar"></i></div></div>
+      <div class="stat"><span>GOLD</span><strong id="gold">0</strong></div>
+      <div class="stat materials"><span>MATS</span><strong id="mats">0</strong></div>
+      <div class="stat"><span>CHESTS</span><strong id="chests">—</strong></div>
+    </div>
+    <section class="viewport" aria-label="Dungeon">
+      <canvas id="scene" width="520" height="420" role="img" aria-label="Top-down map following the hero through the dungeon"></canvas>
+      <div id="overlay" class="overlay">
+        <div class="overlay-content">
+          <h2 id="overlay-title">The descent</h2>
+          <p id="overlay-copy">Your hero explores, fights, and opens chests automatically.</p>
+          <button id="enter" class="primary">Enter dungeon</button>
+        </div>
+      </div>
+    </section>
+    <div class="toolbar">
+      <div class="report">
+        <div id="activity" aria-live="polite">Ready to descend</div>
+        <div class="record">Deepest floor <strong id="best">—</strong></div>
+      </div>
+      <div class="controls">
+        <button id="speed" class="quiet" aria-label="Game speed 1.5×. Tap to change.">1.5×</button>
+        <button id="pause" class="quiet">Pause</button>
+        <button id="restart" class="quiet" aria-label="Start a new run" title="Start a new run">↻</button>
+      </div>
+    </div>
+  </main>
+  <dialog id="guide">
+    <form method="dialog">
+      <h2>How to play</h2>
+      <p>Your hero explores and opens chests automatically. Enemies approach when the hero enters their room. Clear the floor to take the stairs.</p>
+      <p>Tonics restore 18–30% of max HP, up to your missing health. Attack damage varies by ±15% before critical hits and armor. Health carries over between floors. Some deeper chests contain a bonus tonic.</p>
+      <p>Every sixth floor has a small entry room and a large boss arena. The Hollow King can summon or raise minions and attacks faster below half health. From floor 10, Gravecallers can repeatedly raise their own minions until defeated.</p>
+      <p>When a boss or Gravecaller prepares its first spell, combat pauses. Pick one of two dice to protect your hero or counter the spell.</p>
+      <p>Every chest contains 1 material. After floors 4, 8, 12, and every fourth floor after that, spend materials on gear upgrades or save them for later.</p>
+      <button class="primary">Back to the dungeon</button>
+    </form>
+  </dialog>
+  <dialog id="encounter" aria-labelledby="encounter-title" aria-describedby="encounter-threat encounter-instruction">
+    <h2 id="encounter-title" tabindex="-1"></h2>
+    <p id="encounter-threat" class="encounter-threat"></p>
+    <p id="encounter-instruction" class="encounter-instruction">Pick one die</p>
+    <div id="encounter-dice" class="encounter-dice">
+      <button class="die-choice" type="button"><span class="die-face" aria-hidden="true"></span><strong></strong><span class="die-effect"></span></button>
+      <button class="die-choice" type="button"><span class="die-face" aria-hidden="true"></span><strong></strong><span class="die-effect"></span></button>
+    </div>
+  </dialog>
+  <dialog id="equipment" aria-labelledby="gear-title">
+    <form method="dialog">
+      <h2 id="gear-title">Your gear</h2>
+      <dl id="gear-stats" class="gear-stats"></dl>
+      <button class="primary">Back to the dungeon</button>
+    </form>
+  </dialog>
+  <dialog id="shop" aria-labelledby="shop-title">
+    <header class="shop-header">
+      <h2 id="shop-title" tabindex="-1">Workshop</h2>
+      <strong id="shop-mats" class="balance"></strong>
+    </header>
+    <div class="shopkeeper">
+      <img src="rowan.webp" alt="Rowan at her forge" width="88" height="88">
+      <div><strong>Rowan</strong><div class="shop-effect">Blacksmith</div></div>
+    </div>
+    <div id="shop-upgrades" class="shop-upgrades"></div>
+    <p id="shop-status" class="shop-status" aria-live="polite"></p>
+    <button id="leave-shop" class="primary">Continue</button>
+  </dialog>
+  <dialog id="reset">
+    <form method="dialog">
+      <h2>Start a new run?</h2>
+      <p>This ends your current run and generates a new dungeon.</p>
+      <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">New run</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="ui.mjs"></script>
+</body>
+</html>

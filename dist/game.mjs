@@ -1,0 +1,586 @@
+export const SIZE = 39;
+const GRID = 3;
+const CELL = 12;
+const MELEE_RANGE = .95;
+const CHASE_DISTANCE = .78;
+export const SHOP_INTERVAL = 4;
+export const BOSS_INTERVAL = 6;
+const BOSS_BALANCE_VERSION = 2;
+export const REVIVAL_FLOOR = 10;
+export const ENCOUNTER_DICE = {
+  guard:{name:'Guard', glyph:'⛨', text:'Block the next 2 hits.'},
+  silence:{name:'Silence', glyph:'⊘', text:'Cancel the spell shown above.'},
+  strike:{name:'Power Strike', glyph:'⚔', text:'Deal +6 damage on your next hit.'},
+  mend:{name:'Mend', glyph:'✚', text:'Restore 12% of your max HP.'},
+  pierce:{name:'Pierce', glyph:'◆', text:'Ignore armor on your next 2 hits.'},
+  quick:{name:'Quickstrike', glyph:'ϟ', text:'Make your next 3 attacks faster.'},
+};
+
+export const UPGRADES = {
+  attack:{label:'Attack', gear:'Weapon', amount:2, effect:'+2 damage per hit'},
+  health:{label:'Health', gear:'Vitality gear', amount:8, effect:'+8 max HP and heal 8'},
+  accuracy:{label:'Accuracy', gear:'Scope', amount:2, effect:'+2 percentage points to hit chance'},
+  defense:{label:'Defense', gear:'Armor', amount:1, effect:'−1 damage from each enemy hit'},
+};
+const BASE_ACCURACY = 94;
+
+export function heroStats(run) {
+  const {attack,accuracy,defense} = run.gear;
+  return {attack:run.power + attack * UPGRADES.attack.amount, health:run.maxHp,
+    accuracy:Math.min(100,BASE_ACCURACY + accuracy * UPGRADES.accuracy.amount),
+    defense:defense * UPGRADES.defense.amount};
+}
+
+export function upgradeCost(run,stat) {
+  return 8 + run.gear[stat] * 5;
+}
+
+export function upgradeGear(run,stat) {
+  if (run.phase !== 'shop' || !Object.hasOwn(UPGRADES,stat)) return false;
+  const cost = upgradeCost(run,stat);
+  if (run.mats < cost || (stat === 'accuracy' && heroStats(run).accuracy === 100)) return false;
+  run.mats -= cost;
+  run.gear[stat]++;
+  if (stat === 'health') {
+    const bonus = UPGRADES.health.amount;
+    run.hp += bonus;
+    run.maxHp += bonus;
+  }
+  return true;
+}
+const directions = [[1,0], [-1,0], [0,1], [0,-1]];
+const gap = (a,b) => Math.hypot(a.x - b.x, a.y - b.y);
+const tile = (x,y) => y * SIZE + x;
+const offsets = [[0,0], [2,0], [-2,1], [1,-2], [-1,-2], [0,2], [2,2]];
+const types = [
+  {name:'Mossling', sprite:'moss', hp:16, strike:3, interval:1.15, armor:0},
+  {name:'Lantern Bat', sprite:'bat', hp:18, strike:4, interval:.65, armor:0},
+  {name:'Bone Guard', sprite:'bone', hp:24, strike:5, interval:1.2, armor:3},
+  {name:'Ash Sentinel', sprite:'king', hp:33, strike:10, interval:1.6, armor:1},
+  {name:'Spore Knight', sprite:'moss', hp:38, strike:8, interval:1.0, armor:4},
+];
+
+const specials = {
+  leader:{name:'Gravecaller', sprite:'bone', hp:23, strike:4, interval:1.3, armor:1, hue:115},
+  boss:{name:'The Hollow King', sprite:'king', hp:33, strike:7, interval:1.35, armor:1},
+};
+
+export function enemyType(index,kind) {
+  if (kind === 'leader' || kind === 'boss') return specials[kind];
+  const base = types[index < types.length ? index : 1 + (index - 1) % (types.length - 1)];
+  if (index < types.length) return base;
+  const rank = Math.floor((index - 1) / (types.length - 1));
+  return {...base, name:`Deep ${base.name} · ${rank}`, armor:base.armor + rank, hp:base.hp + rank * 7,
+    strike:base.strike + rank * 2, hue:(rank * 47 + index * 13) % 360};
+}
+
+export function unlocked(floor) {
+  return Math.floor(floor / 5);
+}
+
+function rng(seed) {
+  let state = seed >>> 0;
+  return max => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return Math.floor(state / 4294967296 * max);
+  };
+}
+
+function floorEnemyHealth(floor) {
+  return floor > 1 ? 3 + Math.floor((floor - 1) * 1.65) : 0;
+}
+
+function bossTier(floor) {
+  return Math.floor(floor / BOSS_INTERVAL);
+}
+
+function bossHealth(floor) {
+  return specials.boss.hp + floorEnemyHealth(floor) + floor + 10 + Math.max(0,bossTier(floor)-1) * 22;
+}
+
+function restoreEnemy(enemy,floor) {
+  const restored = {...enemy,walking:false};
+  if (enemy.kind !== 'boss' || enemy.balanceVersion === BOSS_BALANCE_VERSION) return restored;
+  const maxHp = bossHealth(floor);
+  return {...restored,hp:Math.ceil(enemy.hp / enemy.maxHp * maxHp),maxHp,balanceVersion:BOSS_BALANCE_VERSION};
+}
+
+export function generate(seed, floor, arenaLayout = 'dedicated') {
+  const random = rng((seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0);
+  const map = new Uint8Array(SIZE * SIZE);
+  const rooms = [];
+  const seen = new Set();
+  const first = random(GRID * GRID);
+  const roomCount = 5 + random(2) + Math.min(2, Math.floor((floor - 1) / 5));
+
+  const bossFloor = floor % BOSS_INTERVAL === 0;
+  const dedicatedArena = bossFloor && arenaLayout === 'dedicated';
+
+  function addRoom(cell, size) {
+    const width = size ?? 7 + random(3);
+    const height = size ?? 7 + random(3);
+    const left = 2 + cell % GRID * CELL + (size ? Math.floor((11-size)/2) : random(3));
+    const top = 2 + Math.floor(cell / GRID) * CELL + (size ? Math.floor((11-size)/2) : random(3));
+    const room = {cell,left,top,width,height,x:left + (width >> 1),y:top + (height >> 1)};
+    for (let y = top; y < top + height; y++) map.fill(1, tile(left,y), tile(left + width,y));
+    seen.add(cell);
+    rooms.push(room);
+    return room;
+  }
+
+  function corridor(a,b) {
+    function line(x1,y1,x2,y2) {
+      const dx = Math.sign(x2 - x1);
+      const dy = Math.sign(y2 - y1);
+      const steps = Math.abs(x2 - x1) + Math.abs(y2 - y1);
+      for (let i = 0; i <= steps; i++) {
+        const x = x1 + i * dx;
+        const y = y1 + i * dy;
+        map[tile(x,y)] = 1;
+        map[tile(x + (dy ? 1 : 0), y + (dy ? 0 : 1))] = 1;
+      }
+    }
+    const corner = random(2) ? {x:a.x,y:b.y} : {x:b.x,y:a.y};
+    line(a.x,a.y,corner.x,corner.y);
+    line(corner.x,corner.y,b.x,b.y);
+  }
+
+  if (dedicatedArena) {
+    const outer = addRoom(first,5);
+    const x = first % GRID;
+    const y = Math.floor(first / GRID);
+    const adjacent = directions.map(([dx,dy]) => [x+dx,y+dy])
+      .filter(([x,y]) => x >= 0 && x < GRID && y >= 0 && y < GRID);
+    const [arenaX,arenaY] = adjacent[random(adjacent.length)];
+    corridor(outer,addRoom(arenaY * GRID + arenaX,11));
+  } else addRoom(first);
+  while (!dedicatedArena && rooms.length < roomCount) {
+    const frontier = rooms.flatMap(room => directions.flatMap(([dx,dy]) => {
+      const x = room.cell % GRID + dx;
+      const y = Math.floor(room.cell / GRID) + dy;
+      const cell = y * GRID + x;
+      return x >= 0 && y >= 0 && x < GRID && y < GRID && !seen.has(cell) ? [[room,cell]] : [];
+    }));
+    const [parent, cell] = frontier[random(frontier.length)];
+    corridor(parent, addRoom(cell));
+  }
+  const start = {x:rooms[0].x + .5,y:rooms[0].y + .5};
+  const last = rooms.at(-1);
+  if (bossFloor && arenaLayout === 'expanded') {
+    last.left = 2 + last.cell % GRID * CELL;
+    last.top = 2 + Math.floor(last.cell / GRID) * CELL;
+    last.width = last.height = 11;
+    for (let y = last.top; y < last.top + last.height; y++) map.fill(1,tile(last.left,y),tile(last.left+last.width,y));
+  }
+  const exit = {x:last.x+.5,y:last.y+.5};
+  const enemies = [];
+  const chests = [];
+  const newest = unlocked(floor);
+  const floorHealth = floorEnemyHealth(floor);
+  rooms.forEach((room,i) => {
+    const bossRoom = room === last && bossFloor;
+    const leaderRoom = !dedicatedArena && floor >= REVIVAL_FLOOR && i === rooms.length - 2;
+    const packRoll = i ? random(12) : 11;
+    let count = 1;
+    if (i && floor >= 15 && packRoll < 2) count = 3;
+    else if (packRoll < (floor >= 9 ? 6 : floor >= 5 ? 5 : 4)) count = 2;
+    if (leaderRoom) count = 2;
+    if (bossRoom) count = Math.min(2,count);
+    if (dedicatedArena && i === 0) count = 0;
+    const slots = [1,2,3,4,5,6];
+    function place() {
+      const [dx,dy] = offsets[slots.splice(random(slots.length),1)[0]];
+      return {x:room.x+dx+.5,y:room.y+dy+.5};
+    }
+    function spawn(index,kind) {
+      const type = enemyType(index,kind);
+      const regularBonus = kind === 'boss' || kind === 'leader' ? 0 : 2 + Math.floor(floor/8);
+      const hp = kind === 'boss' ? bossHealth(floor) : type.hp + floorHealth + regularBonus;
+      const enemy = {...place(),index,kind,hp,maxHp:hp,cooldown:kind === 'boss' ? .65 : .52,hit:0};
+      if (kind === 'boss') enemy.balanceVersion = BOSS_BALANCE_VERSION;
+      enemies.push(enemy);
+    }
+    for (let n = 0; n < count; n++) {
+      const debut = floor % 5 === 0 && (dedicatedArena ? bossRoom && n === 0 : i === 0);
+      const index = debut ? newest : random(newest+1);
+      spawn(index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined);
+    }
+    if (bossRoom) spawn(0,'boss');
+    if (leaderRoom) spawn(0,'leader');
+    if (i === 0 || room === last || random(2) === 0) {
+      const position = place();
+      const reward = ['Tonic','Iron charm','Gold cache'][i === 0 ? 0 : random(3)];
+      const supplyRoll = (Math.imul(seed ^ floor,0x9e3779b1) + Math.imul(room.cell,0x85ebca6b)) >>> 0;
+      const extraTonic = floor >= 7 && reward !== 'Tonic' && supplyRoll % 4 === 0;
+      chests.push({...position,opened:false,reward,extraTonic});
+    }
+  });
+  return {map,rooms,start,exit,enemies,chests,arenaLayout};
+}
+
+export function startRun(seed = Math.floor(Math.random() * 4294967296)) {
+  return loadFloor({seed, floor:1, hp:55, maxHp:55, power:9, gold:0, kills:0, loot:0, mats:0,
+    gear:{attack:0,health:0,accuracy:0,defense:0}});
+}
+
+function loadFloor(run,arenaLayout) {
+  const world = generate(run.seed,run.floor,arenaLayout);
+  return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
+    phase:'running', cooldown:0, exitTime:0, effects:[], pendingRoll:null, tactics:null, message:run.floor % BOSS_INTERVAL === 0
+      ? 'Boss floor · The Hollow King' : run.floor % 5 === 0
+        ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
+}
+
+export function snapshot(run) {
+  const {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,pendingRoll,tactics} = run;
+  return {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,pendingRoll,tactics};
+}
+
+export function restore(data) {
+  if (!data || !Number.isInteger(data.seed) || !Number.isInteger(data.floor) || data.floor < 1) return null;
+  // Keep the saved encounters and reconstruct their original floor geometry.
+  if (!Array.isArray(data.enemies) || !Array.isArray(data.chests) || !data.hero) return null;
+  const legacyArena = data.enemies.some(enemy => enemy.kind === 'boss') ? 'expanded' : 'classic';
+  const world = loadFloor(data,data.arenaLayout ?? legacyArena);
+  const restored = {...world,...data,mats:data.mats ?? data.loot ?? 0,
+    gear:{attack:0,health:0,accuracy:0,defense:0,...data.gear},hero:{...data.hero,walking:false},
+    enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
+  if (restored.phase === 'encounter' && !validRoll(restored)) {
+    restored.phase = 'running';
+    restored.pendingRoll = null;
+  }
+  return restored;
+}
+
+function descend(run) {
+  return loadFloor({...run,floor:run.floor+1,power:run.power+1});
+}
+
+export function leaveShop(run) {
+  return run.phase === 'shop' ? descend(run) : run;
+}
+
+export function stairOpen(run) {
+  return run.enemies.every(enemy => !enemy.hp) && run.chests.every(chest => chest.opened);
+}
+
+function plan(run) {
+  const start = tile(Math.floor(run.hero.x),Math.floor(run.hero.y));
+  const previous = new Int32Array(run.map.length).fill(-1);
+  previous[start] = start;
+  const queue = [start];
+  const candidates = new Map();
+  function mark(target, kind) {
+    candidates.set(tile(Math.floor(target.x),Math.floor(target.y)),{target,kind});
+  }
+  if (stairOpen(run)) mark(run.exit,'exit');
+  else {
+    run.chests.filter(chest => !chest.opened).forEach(chest => mark(chest,'chest'));
+    run.enemies.filter(enemy => enemy.hp).forEach(enemy => mark(enemy,'enemy'));
+  }
+  for (let i = 0; i < queue.length; i++) {
+    const cell = queue[i];
+    if (candidates.has(cell)) {
+      run.goal = candidates.get(cell);
+      const path = [];
+      for (let at = cell; at !== start; at = previous[at]) path.push({x:at % SIZE+.5,y:Math.floor(at/SIZE)+.5});
+      path.push({x:start % SIZE+.5,y:Math.floor(start/SIZE)+.5});
+      run.path = path.reverse();
+      return;
+    }
+    const x = cell % SIZE;
+    const y = Math.floor(cell / SIZE);
+    for (const [dx,dy] of directions) {
+      const next = tile(x+dx,y+dy);
+      if (x+dx < 0 || x+dx >= SIZE || !run.map[next] || previous[next] !== -1) continue;
+      previous[next] = cell;
+      queue.push(next);
+    }
+  }
+}
+
+function inRoom(point, room) {
+  return room && point.x >= room.left && point.x < room.left + room.width
+    && point.y >= room.top && point.y < room.top + room.height;
+}
+
+function moveToward(actor,target,step,distance = gap(actor,target)) {
+  if (distance === 0 || step <= 0) return;
+  const fraction = Math.min(1,step/distance);
+  if (Math.abs(target.x - actor.x) > .01) actor.facing = Math.sign(target.x - actor.x);
+  actor.x += (target.x - actor.x) * fraction;
+  actor.y += (target.y - actor.y) * fraction;
+  actor.walking = true;
+}
+
+function move(run,dt) {
+  const waypoint = run.path[0];
+  if (!waypoint) return;
+  const distance = gap(run.hero,waypoint);
+  const step = dt * 4.8;
+  moveToward(run.hero,waypoint,step,distance);
+  if (distance <= step) run.path.shift();
+}
+
+function pursue(run,room,dt) {
+  const nearby = [];
+  for (const enemy of run.enemies) {
+    enemy.hit = Math.max(0,enemy.hit-dt);
+    enemy.walking = false;
+    if (!enemy.hp || !inRoom(enemy,room)) continue;
+    const distance = gap(enemy,run.hero);
+    const stop = enemy.kind === 'leader' ? 1.9 : CHASE_DISTANCE;
+    const step = Math.min(dt * 2.8,distance - stop);
+    moveToward(enemy,run.hero,step,distance);
+    if (distance - Math.max(0,step) < MELEE_RANGE) nearby.push(enemy);
+  }
+  return nearby;
+}
+
+function flash(run, target, text, color) {
+  run.effects.push({x:target.x,y:target.y,text,color,time:.72});
+}
+
+function damageRoll(base,random) {
+  return Math.round(base * (.85 + random() * .3));
+}
+
+function strike(run,enemy,random) {
+  const hero = run.hero;
+  if (Math.abs(enemy.x - hero.x) > .01) hero.facing = Math.sign(enemy.x - hero.x);
+  if (run.cooldown > 0) return;
+  const stats = heroStats(run);
+  const tactics = run.tactics;
+  run.cooldown = tactics?.quick ? .27 : .43;
+  if (tactics?.quick) tactics.quick--;
+  if (random() * 100 >= stats.accuracy) {
+    flash(run,enemy,'Miss','#cedbd1');
+    return;
+  }
+  const type = enemyType(enemy.index,enemy.kind);
+  const critical = random() < 1/6;
+  const armor = tactics?.pierce ? 0 : type.armor + (enemy.kind === 'boss' ? bossTier(run.floor) : 0);
+  const bonus = tactics?.strike ? 6 : 0;
+  if (tactics?.pierce) tactics.pierce--;
+  if (tactics?.strike) tactics.strike--;
+  const damage = Math.max(2,damageRoll(stats.attack,random) + (critical ? 6 : 0) + bonus - armor);
+  enemy.hp = Math.max(0,enemy.hp - damage);
+  enemy.hit = .18;
+  flash(run,enemy,critical ? `${damage}!` : String(damage),critical ? '#ffcf76' : '#f3ede0');
+  if (!enemy.hp) {
+    if (!enemy.raised) {
+      run.kills++;
+      run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : 2 + enemy.index;
+    }
+    run.message = `${type.name} defeated`;
+    run.goal = null;
+    run.path = [];
+  }
+}
+
+function fight(run,nearby,dt,random,priority) {
+  if (priority && !nearby.includes(priority)) {
+    moveToward(run.hero,priority,dt * 4.8);
+  } else {
+    const target = priority ?? nearby.reduce((closest,enemy) => gap(enemy,run.hero) < gap(closest,run.hero) ? enemy : closest);
+    strike(run,target,random);
+  }
+  for (const enemy of nearby) {
+    if (!enemy.hp) continue;
+    if (enemy.kind === 'boss' && !enemy.enraged && enemy.hp <= enemy.maxHp * .5) {
+      enemy.enraged = true;
+      enemy.cooldown = Math.min(enemy.cooldown,.4);
+      enemy.castTimer = Math.min(enemy.castTimer ?? .6,.6);
+      run.message = 'The Hollow King is enraged';
+      flash(run,enemy,'Enraged','#ff9576');
+    }
+    enemy.cooldown -= dt;
+    if (enemy.cooldown > 0) continue;
+    const type = enemyType(enemy.index,enemy.kind);
+    enemy.cooldown = enemy.enraged ? .8 : type.interval;
+    const depthDamage = Math.floor((run.floor - 1) / 4);
+    const tierDamage = enemy.kind === 'boss' ? bossTier(run.floor) * 2 - 1 : 0;
+    const regularDamage = enemy.kind === 'boss' || enemy.kind === 'leader' ? 0 : Math.floor((run.floor-1)/8);
+    const base = type.strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
+    const damage = Math.max(1,damageRoll(base,random) - heroStats(run).defense);
+    if (run.tactics?.guard) {
+      run.tactics.guard--;
+      flash(run,run.hero,'Blocked','#aedcc2');
+      continue;
+    }
+    run.hp = Math.max(0,run.hp - damage);
+    run.hero.hit = .2;
+    flash(run,run.hero,`−${damage}`,'#fb9d91');
+    if (!run.hp) {
+      run.phase = 'lost';
+      run.message = `Fell on floor ${run.floor}`;
+      return;
+    }
+  }
+}
+
+function revive(run,corpse,source) {
+  corpse.hp = Math.ceil(corpse.maxHp * .35);
+  corpse.cooldown = .7;
+  corpse.raised = true;
+  run.message = `${source} raised a minion`;
+  flash(run,corpse,'Raised','#b0e792');
+}
+
+function raiseMinion(run,leader,room,dt,random) {
+  if (!leader?.hp) return;
+  const corpse = run.enemies.find(enemy => enemy.kind === 'minion' && !enemy.hp && inRoom(enemy,room));
+  if (!corpse) return;
+  leader.reviveTimer = (leader.reviveTimer ?? 1.05) - dt;
+  if (leader.reviveTimer > 0) return;
+  leader.reviveTimer = 2.6;
+  prepareSpell(run,leader,room,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
+}
+
+function bossCast(run,boss,room,dt,random) {
+  if (!boss?.hp) return;
+  boss.castTimer = (boss.castTimer ?? (bossTier(run.floor) >= 2 ? .95 : 1.5)) - dt;
+  if (boss.castTimer > 0) return;
+  const helpers = run.enemies.filter(enemy => enemy.kind === 'bossMinion');
+  if (helpers.filter(enemy => enemy.hp).length >= 2) {
+    boss.castTimer = .2;
+    return;
+  }
+  boss.castTimer = boss.enraged ? 2.1 : 3.6;
+  const corpse = helpers.find(enemy => !enemy.hp);
+  const canSummon = helpers.length < 4;
+  if (corpse && (!canSummon || random() < .5)) {
+    prepareSpell(run,boss,room,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
+  } else if (canSummon) {
+    const spots = offsets.slice(1).map(([dx,dy]) => ({x:room.x+dx+.5,y:room.y+dy+.5}));
+    const open = spots.filter(spot => gap(spot,run.hero) > 1.1 && !run.enemies.some(enemy => enemy.hp && gap(spot,enemy) < .9)
+      && !run.chests.some(chest => !chest.opened && gap(spot,chest) < .8));
+    if (!open.length) return;
+    const spot = open[Math.floor(random()*open.length)];
+    prepareSpell(run,boss,room,{kind:'summon',spot},random);
+  }
+}
+
+function prepareSpell(run,caster,room,spell,random) {
+  const encounter = {...spell,caster:run.enemies.indexOf(caster),room:room.cell};
+  if (caster.hasCast) {
+    castSpell(run,caster,encounter);
+    return;
+  }
+  const faces = Object.keys(ENCOUNTER_DICE);
+  const first = faces.splice(Math.floor(random()*faces.length),1)[0];
+  const second = faces[Math.floor(random()*faces.length)];
+  run.pendingRoll = {...encounter,faces:[first,second]};
+  run.phase = 'encounter';
+  run.message = 'Choose a die';
+}
+
+function castSpell(run,caster,spell) {
+  const {name} = enemyType(caster.index,caster.kind);
+  if (spell.kind === 'revive') {
+    const corpse = run.enemies[spell.target];
+    if (corpse && !corpse.hp) revive(run,corpse,name);
+  } else {
+    const hp = Math.ceil((types[0].hp + run.floor * 1.5) * .5);
+    const helper = {...spell.spot,index:0,kind:'bossMinion',hp,maxHp:hp,cooldown:.8,hit:0,raised:true};
+    run.enemies.push(helper);
+    run.message = `${name} summoned a minion`;
+    flash(run,helper,'Summoned','#ffc578');
+  }
+  caster.hasCast = true;
+}
+
+function validRoll(run) {
+  const roll = run.pendingRoll;
+  return roll && run.enemies[roll.caster]?.hp && ['revive','summon'].includes(roll.kind)
+    && Array.isArray(roll.faces) && roll.faces.length === 2 && roll.faces.every(face => Object.hasOwn(ENCOUNTER_DICE,face));
+}
+
+export function chooseEncounterDie(run,slot) {
+  if (run.phase !== 'encounter' || !validRoll(run) || (slot !== 0 && slot !== 1)) return false;
+  const roll = run.pendingRoll;
+  const face = roll.faces[slot];
+  const caster = run.enemies[roll.caster];
+  run.pendingRoll = null;
+  run.phase = 'running';
+  run.tactics = {room:roll.room};
+  if (face === 'guard' || face === 'pierce') run.tactics[face] = 2;
+  if (face === 'strike') run.tactics.strike = 1;
+  if (face === 'quick') {
+    run.tactics.quick = 3;
+    run.cooldown = Math.min(run.cooldown,.27);
+  }
+  if (face === 'mend') {
+    const healed = Math.min(run.maxHp-run.hp,Math.round(run.maxHp*.12));
+    run.hp += healed;
+    flash(run,run.hero,`+${healed} HP`,'#aedcc2');
+  }
+  if (face === 'silence') {
+    caster.hasCast = true;
+    run.message = 'Silence canceled the spell';
+    flash(run,caster,'Silenced','#aedcc2');
+  } else {
+    castSpell(run,caster,roll);
+    run.message = `${ENCOUNTER_DICE[face].name} chosen · ${run.message}`;
+  }
+  return true;
+}
+
+export function tick(run,dt,random = Math.random) {
+  if (run.phase !== 'running') return run;
+  const hero = run.hero;
+  hero.walking = false;
+  hero.hit = Math.max(0,hero.hit-dt);
+  run.cooldown -= dt;
+  run.effects = run.effects.filter(effect => (effect.time -= dt) > 0);
+  const room = run.rooms.find(room => inRoom(hero,room));
+  if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
+  const nearby = pursue(run,room,dt);
+  const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
+  const priority = caster?.hasCast ? caster : undefined;
+  if (nearby.length) {
+    fight(run,nearby,dt,random,priority);
+  }
+  if (run.phase !== 'running') return run;
+  if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
+  else raiseMinion(run,caster,room,dt,random);
+  if (run.phase === 'encounter' || nearby.length) return run;
+  if (priority) {
+    moveToward(hero,priority,dt * 4.8);
+    return run;
+  }
+  if (!run.goal) plan(run);
+  if (!run.goal) return run;
+  const {target,kind} = run.goal;
+  const distance = gap(hero,target);
+  if (kind === 'enemy' && inRoom(target,room)) {
+    moveToward(hero,target,Math.min(dt * 4.8,distance - CHASE_DISTANCE),distance);
+  } else if (kind === 'chest' && distance < .48 && run.path.length <= 1) {
+    target.opened = true;
+    run.loot++;
+    run.mats++;
+    run.gold += target.reward === 'Gold cache' ? 18 : 5;
+    let reward = target.reward;
+    if (reward === 'Tonic' || target.extraTonic) {
+      const rolled = Math.round(run.maxHp * (.18 + random() * .12));
+      const recovered = Math.min(run.maxHp-run.hp,rolled);
+      run.hp += recovered;
+      const tonic = `Tonic +${recovered} HP`;
+      reward = reward === 'Tonic' ? tonic : `${reward} · ${tonic}`;
+    }
+    if (target.reward === 'Iron charm') run.power += 1;
+    flash(run,target,reward,'#ffcf76');
+    run.message = `Chest opened · ${reward} · +1 mat`;
+    run.goal = null;
+    run.path = [];
+  } else if (kind === 'exit' && distance < .45 && run.path.length <= 1) {
+    run.exitTime += dt;
+    run.message = 'Floor clear · descending';
+    if (run.exitTime >= .85) {
+      if (run.floor % SHOP_INTERVAL !== 0) return descend(run);
+      run.phase = 'shop';
+      run.message = 'Workshop open';
+    }
+  } else move(run,dt);
+  return run;
+}

@@ -1,0 +1,249 @@
+import { ENCOUNTER_DICE, UPGRADES, chooseEncounterDie, enemyType, heroStats, leaveShop, restore, snapshot, startRun, tick,
+  upgradeCost, upgradeGear } from './game.mjs';
+import { drawScene } from './art.mjs';
+
+const byId = id => document.getElementById(id);
+const key = 'hollow-dice-auto-v1';
+const canvas = byId('scene');
+const guide = byId('guide');
+const reset = byId('reset');
+const equipment = byId('equipment');
+const shop = byId('shop');
+const encounter = byId('encounter');
+const dieButtons = [...byId('encounter-dice').querySelectorAll('button')];
+let stored;
+try {
+  stored = JSON.parse(localStorage.getItem(key));
+} catch {
+  stored = null;
+}
+let run = restore(stored?.run) ?? startRun();
+let screen = run.phase === 'lost' ? 'lost' : ['shop','encounter'].includes(run.phase) ? 'play' : stored?.run ? 'resume' : 'ready';
+let best = stored?.best ?? 0;
+const speeds = [1,1.5,2];
+let speed = speeds.includes(stored?.speed) ? stored.speed : 1.5;
+let simulationTime = 0;
+const step = 1/60;
+let last = 0;
+let lastSave = 0;
+let shown = '';
+const camera = {x:run.hero.x*25,y:run.hero.y*25};
+let floor = run.floor;
+
+function persist() {
+  try {
+    localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),best,speed}));
+  } catch {
+    // A run can still be played without browser storage.
+  }
+}
+
+const formatStat = (stat,value) => stat === 'accuracy' ? `${value}%` : String(value);
+
+const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
+  const row = document.createElement('div');
+  const copy = document.createElement('div');
+  const name = document.createElement('strong');
+  const detail = document.createElement('div');
+  const purchase = document.createElement('button');
+  row.className = 'shop-row';
+  detail.className = 'shop-effect';
+  purchase.className = 'quiet shop-buy';
+  purchase.type = 'button';
+  detail.textContent = upgrade.effect;
+  copy.append(name,detail);
+  row.append(copy,purchase);
+  byId('shop-upgrades').append(row);
+  purchase.addEventListener('click',() => {
+    if (!upgradeGear(run,stat)) return;
+    byId('shop-status').textContent = `${upgrade.label} upgraded to ${formatStat(stat,heroStats(run)[stat])}.`;
+    persist();
+    render();
+    if (purchase.disabled) byId('leave-shop').focus({preventScroll:true});
+  });
+  return {stat,upgrade,name,purchase};
+});
+
+function renderShop() {
+  const stats = heroStats(run);
+  byId('shop-title').textContent = `Floor ${run.floor} workshop`;
+  byId('shop-mats').textContent = `${run.mats} mats`;
+  byId('leave-shop').textContent = `Continue to floor ${run.floor+1}`;
+  for (const {stat,upgrade,name,purchase} of shopRows) {
+    const cost = upgradeCost(run,stat);
+    const capped = stat === 'accuracy' && stats.accuracy === 100;
+    name.textContent = `${upgrade.label} · ${formatStat(stat,stats[stat])}`;
+    purchase.textContent = capped ? 'Maxed' : `Buy · ${cost} mats`;
+    purchase.setAttribute('aria-label',capped ? 'Accuracy is maxed'
+      : `Upgrade ${upgrade.label.toLowerCase()} for ${cost} materials`);
+    purchase.disabled = capped || run.mats < cost;
+  }
+  if (!shop.open) {
+    byId('shop-status').textContent = 'Unspent materials carry over.';
+    shop.showModal();
+    byId('shop-title').focus({preventScroll:true});
+  }
+}
+
+function renderEncounter() {
+  const roll = run.pendingRoll;
+  const caster = run.enemies[roll.caster];
+  byId('encounter-title').textContent = enemyType(caster.index,caster.kind).name;
+  byId('encounter-threat').textContent = roll.kind === 'revive' ? 'Next move: Raise a minion' : 'Next move: Summon a minion';
+  dieButtons.forEach((button,slot) => {
+    const face = roll.faces[slot];
+    const die = ENCOUNTER_DICE[face];
+    button.dataset.face = face;
+    button.querySelector('.die-face').textContent = die.glyph;
+    button.querySelector('strong').textContent = die.name;
+    button.querySelector('.die-effect').textContent = die.text;
+  });
+  if (!encounter.open) {
+    encounter.showModal();
+    byId('encounter-title').focus({preventScroll:true});
+  }
+}
+
+function render() {
+  byId('floor').textContent = String(run.floor).padStart(2,'0');
+  byId('health').textContent = `${run.hp} / ${run.maxHp}`;
+  byId('health-bar').style.width = `${run.hp / run.maxHp * 100}%`;
+  byId('gold').textContent = run.gold;
+  byId('mats').textContent = run.mats;
+  byId('chests').textContent = `${run.chests.filter(chest => chest.opened).length} / ${run.chests.length}`;
+  byId('best').textContent = best || '—';
+  byId('activity').textContent = screen === 'play' ? run.message
+    : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
+  const overlay = byId('overlay');
+  overlay.hidden = screen === 'play';
+  byId('pause').disabled = screen === 'ready' || screen === 'lost';
+  byId('pause').textContent = screen === 'play' ? 'Pause' : 'Resume';
+  byId('restart').disabled = screen === 'ready';
+  byId('speed').setAttribute('aria-label',`Game speed ${speed}×. Tap to change.`);
+  byId('speed').textContent = `${speed}×`;
+  if (run.phase === 'shop') renderShop();
+  if (run.phase === 'encounter') renderEncounter();
+  if (screen === 'lost') {
+    byId('overlay-title').textContent = `Fell on floor ${run.floor}`;
+    byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · ${run.gold} gold`;
+    byId('enter').textContent = 'New run';
+  } else if (screen === 'resume') {
+    byId('overlay-title').textContent = 'Run paused';
+    byId('overlay-copy').textContent = `Floor ${run.floor}`;
+    byId('enter').textContent = 'Resume';
+  } else {
+    byId('overlay-title').textContent = 'The descent';
+    byId('overlay-copy').textContent = 'Your hero explores, fights, and opens chests automatically.';
+    byId('enter').textContent = 'Enter dungeon';
+  }
+}
+
+function start(fresh = false) {
+  if (fresh) run = startRun();
+  screen = 'play';
+  camera.x = run.hero.x*25;
+  camera.y = run.hero.y*25;
+  best = Math.max(best,run.floor);
+  persist();
+  render();
+}
+
+function pause() {
+  if (screen === 'play') {
+    screen = 'resume';
+    persist();
+    render();
+  } else if (screen === 'resume') start();
+}
+
+function frame(time) {
+  const dt = Math.min((time - (last || time))/1000,.042);
+  last = time;
+  if (screen === 'play' && run.phase === 'running' && !guide.open && !reset.open && !equipment.open) {
+    simulationTime += dt * speed;
+    while (simulationTime >= step && run.phase === 'running') {
+      run = tick(run,step);
+      simulationTime -= step;
+    }
+    best = Math.max(best,run.floor);
+    if (run.phase === 'lost') {
+      screen = 'lost';
+      persist();
+    }
+    if (run.phase === 'shop' || run.phase === 'encounter') persist();
+    if (time - lastSave > 1200) {
+      lastSave = time;
+      persist();
+    }
+  } else simulationTime = 0;
+  const signature = [screen,run.phase,run.floor,run.hp,run.gold,run.loot,run.mats,run.message].join('|');
+  if (signature !== shown) {
+    shown = signature;
+    render();
+  }
+  const smoothing = floor === run.floor ? Math.min(1,dt*13) : 1;
+  floor = run.floor;
+  camera.x += (run.hero.x*25-camera.x)*smoothing;
+  const framing = run.phase === 'encounter' && canvas.clientWidth < 600 ? 28 : 0;
+  camera.y += (run.hero.y*25 + framing-camera.y)*smoothing;
+  drawScene(canvas,run,camera,time/1000,enemyType);
+  requestAnimationFrame(frame);
+}
+
+new ResizeObserver(entries => {
+  const {width,height} = entries[0].contentRect;
+  const zoom = width < 600 ? 1.2 : 1;
+  canvas.width = Math.max(1,Math.round(width/zoom));
+  canvas.height = Math.max(1,Math.round(height/zoom));
+}).observe(canvas);
+byId('enter').addEventListener('click',() => {
+  start(screen === 'lost');
+  byId('pause').focus({preventScroll:true});
+});
+byId('pause').addEventListener('click',pause);
+byId('speed').addEventListener('click',() => {
+  speed = speeds[(speeds.indexOf(speed)+1) % speeds.length];
+  persist();
+  render();
+});
+byId('help').addEventListener('click',() => guide.showModal());
+byId('gear').addEventListener('click',() => {
+  const stats = heroStats(run);
+  const fields = Object.entries(UPGRADES).flatMap(([stat,upgrade]) => {
+    const label = document.createElement('dt');
+    const value = document.createElement('dd');
+    label.textContent = `${upgrade.gear} · ${upgrade.label}`;
+    value.textContent = formatStat(stat,stats[stat]);
+    return [label,value];
+  });
+  byId('gear-stats').replaceChildren(...fields);
+  equipment.showModal();
+});
+encounter.addEventListener('cancel',event => event.preventDefault());
+dieButtons.forEach((button,slot) => {
+  button.addEventListener('click',() => {
+    if (!chooseEncounterDie(run,slot)) return;
+    simulationTime = 0;
+    encounter.close();
+    persist();
+    render();
+    byId('pause').focus({preventScroll:true});
+  });
+});
+shop.addEventListener('cancel',event => event.preventDefault());
+byId('leave-shop').addEventListener('click',() => {
+  run = leaveShop(run);
+  shop.close();
+  best = Math.max(best,run.floor);
+  persist();
+  render();
+  byId('pause').focus({preventScroll:true});
+});
+byId('restart').addEventListener('click',() => reset.showModal());
+byId('confirm').addEventListener('click',() => start(true));
+window.addEventListener('pagehide',persist);
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) persist();
+});
+render();
+requestAnimationFrame(frame);
