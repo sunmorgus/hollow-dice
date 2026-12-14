@@ -41,8 +41,8 @@ dialog h2{font-size:2rem}
 dialog::backdrop{background:#0c161bdd}
 @media(max-width:600px){.game{width:calc(100% - 18px);margin:9px auto}.masthead{margin-bottom:8px}.logo{width:35px;height:35px;font-size:1.4rem}.hud{grid-template-columns:.72fr 1.5fr .8fr .84fr}.stat{padding:6px 7px}.stat span{font-size:.79rem}.stat strong{font-size:.94rem}.viewport{height:clamp(360px,68dvh,570px)}.toolbar{padding:7px;gap:5px}.controls{gap:4px}.quiet{padding-inline:7px}#activity{font-size:.91rem}}
 @media(max-width:360px){.life{grid-template-columns:1fr;gap:0}.stat strong{font-size:.9rem}}
-.hud{grid-template-columns:.65fr 1.55fr .75fr .75fr .82fr}
-.materials strong,.balance{color:var(--gold)}
+.hud{grid-template-columns:.65fr 1.55fr .75fr .75fr .82fr 1.15fr}
+.materials strong,.balance,.enemies strong{color:var(--gold)}
 .gear-stats{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:16px 0}
 .gear-stats dt{color:var(--muted)}
 .gear-stats dd{margin:0;font-weight:750;color:var(--gold);text-align:right}
@@ -55,7 +55,7 @@ dialog::backdrop{background:#0c161bdd}
 .shop-buy{white-space:nowrap;flex-shrink:0}
 .shop-status{min-height:1.25rem;margin:10px 0}
 #leave-shop{width:100%}
-@media(max-width:600px){.hud{grid-template-columns:.66fr 1.35fr .7fr .66fr .85fr}.life{grid-template-columns:1fr;gap:0}.stat{padding-inline:6px}.stat strong{white-space:nowrap}}
+@media(max-width:600px){.hud{grid-template-columns:.66fr 1.35fr .7fr .66fr .85fr 1.05fr}.life{grid-template-columns:1fr;gap:0}.stat{padding-inline:6px}.stat strong{white-space:nowrap}}
 @media(max-width:360px){.stat span{font-size:.73rem}.stat strong{font-size:.85rem}.shop-row{padding-inline:6px}.shop-buy{font-size:.875rem}}
 .shopkeeper{display:flex;align-items:center;gap:12px;margin-top:11px;padding:6px 9px;border:1px solid #4a5142;border-radius:8px;background:linear-gradient(110deg,#32352b,#273635)}
 .shopkeeper img{display:block;width:5.5rem;height:5.5rem;object-fit:cover;border-radius:6px;image-rendering:pixelated}
@@ -158,3 +158,5 @@ h1,h2{letter-spacing:-.025em;text-shadow:0 2px #080e10}
 .is-rolling .rolled-die{animation:tumble 150ms ease-in-out infinite alternate}
 @keyframes tumble{from{transform:translateX(-8px) rotate(-14deg)}to{transform:translateX(8px) rotate(14deg)}}
 @media(prefers-reduced-motion:reduce){.is-rolling .rolled-die{animation:none}}
+
+@media(max-width:480px){.hud{grid-template-columns:repeat(3,minmax(0,1fr))}}

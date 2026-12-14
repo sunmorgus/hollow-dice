@@ -1,4 +1,4 @@
-import { ENCOUNTER_DICE, UPGRADES, encounterOutcome, enemyType, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { ENCOUNTER_DICE, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawScene } from './art.mjs';
 
@@ -130,13 +130,14 @@ function renderEncounter() {
   }
 }
 
-function render() {
+function render(remaining = enemiesLeft(run)) {
   byId('floor').textContent = String(run.floor).padStart(2,'0');
   byId('health').textContent = `${run.hp} / ${run.maxHp}`;
   byId('health-bar').style.width = `${run.hp / run.maxHp * 100}%`;
   byId('gold').textContent = run.gold;
   byId('mats').textContent = run.mats;
   byId('chests').textContent = `${run.chests.filter(chest => chest.opened).length} / ${run.chests.length}`;
+  byId('enemies-left').textContent = remaining;
   byId('best').textContent = best || '—';
   byId('activity').textContent = screen === 'play' ? run.message
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
@@ -155,7 +156,7 @@ function render() {
     byId('enter').textContent = 'New run';
   } else if (screen === 'resume') {
     byId('overlay-title').textContent = 'Run paused';
-    byId('overlay-copy').textContent = `Floor ${run.floor}`;
+    byId('overlay-copy').textContent = `Floor ${run.floor} · ${remaining} ${remaining === 1 ? 'enemy' : 'enemies'} left`;
     byId('enter').textContent = 'Resume';
   } else {
     byId('overlay-title').textContent = 'The descent';
@@ -202,10 +203,11 @@ function frame(time) {
       persist();
     }
   } else simulationTime = 0;
-  const signature = [screen,run.phase,run.floor,run.hp,run.gold,run.loot,run.mats,run.message].join('|');
+  const remaining = enemiesLeft(run);
+  const signature = [screen,run.phase,run.floor,run.hp,run.gold,run.loot,run.mats,remaining,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
-    render();
+    render(remaining);
   }
   const smoothing = floor === run.floor ? Math.min(1,dt*13) : 1;
   floor = run.floor;

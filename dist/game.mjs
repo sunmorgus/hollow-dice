@@ -260,6 +260,10 @@ export function leaveShop(run) {
   return run.phase === 'shop' ? descend(run) : run;
 }
 
+export function enemiesLeft(run) {
+  return run.enemies.reduce((count,enemy) => count + (enemy.hp > 0 ? 1 : 0),0);
+}
+
 export function stairOpen(run) {
   return run.enemies.every(enemy => !enemy.hp) && run.chests.every(chest => chest.opened);
 }
