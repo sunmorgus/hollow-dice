@@ -195,6 +195,8 @@ function pause() {
   } else if (screen === 'resume') start();
 }
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
 function frame(time) {
   const dt = Math.min((time - (last || time))/1000,.042);
   last = time;
@@ -226,7 +228,7 @@ function frame(time) {
   camera.x += (run.hero.x*25-camera.x)*smoothing;
   const framing = run.phase === 'encounter' && canvas.clientWidth < 600 ? 28 : 0;
   camera.y += (run.hero.y*25 + framing-camera.y)*smoothing;
-  drawScene(canvas,run,camera,time/1000,enemyType);
+  drawScene(canvas,run,camera,time/1000,enemyType,reducedMotion.matches);
   requestAnimationFrame(frame);
 }
 
@@ -281,7 +283,7 @@ rollAction.addEventListener('click',() => {
   }
   if (!rollEncounterDie(run)) return;
   persist();
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  if (reducedMotion.matches) {
     renderEncounter();
     return;
   }

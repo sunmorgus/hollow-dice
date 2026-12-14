@@ -1,4 +1,4 @@
-import { SIZE, stairOpen } from "./game.mjs";
+import { SIZE, attackAnimation, stairOpen } from "./game.mjs";
 
 const shades = {
   '.': null, k: '#10191a', a: '#273638', c: '#446361', d: '#a7d5bb',
@@ -176,7 +176,7 @@ function terrainLayer(run) {
   return surface;
 }
 
-export function drawScene(canvas,run,camera,time,enemyType) {
+export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false) {
   const ctx = canvas.getContext('2d');
   const {width,height} = canvas;
   ctx.imageSmoothingEnabled = false;
@@ -204,21 +204,67 @@ export function drawScene(canvas,run,camera,time,enemyType) {
     if (ratio > 0) box(x-13,y+1,Math.ceil(26*ratio),3,color);
   }
 
+  function drawAttack(x,y,attack,scale) {
+    const progress = attack.time / attack.duration;
+    const angle = Math.atan2(attack.dy,attack.dx);
+    const size = scale / 2;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1,(1-progress)*2.4);
+    if (attack.kind === 'spell') {
+      const radius = (reducedMotion ? 14 : 8+progress*16)*size;
+      for (let i=0;i<8;i++) {
+        const turn = i*Math.PI/4 + (reducedMotion ? 0 : progress*.6);
+        box(x+Math.cos(turn)*radius-1,y-3+Math.sin(turn)*radius*.48,3,3,
+          i%2 ? '#62c38e' : '#c7fac1');
+      }
+    } else if (attack.kind === 'fireball') {
+      const reach = (reducedMotion ? 8 : 5+progress*14)*size;
+      for (let i=-1;i<=1;i++) {
+        const spread = angle+i*.45;
+        box(x+Math.cos(spread)*reach-1,y-13+Math.sin(spread)*reach-1,3,3,
+          i === 0 ? '#fff2ae' : '#f08040');
+      }
+    } else {
+      const slash = attack.kind === 'slash';
+      const sweep = reducedMotion ? 0 : (progress-.35)*1.5;
+      const radius = (slash ? 20 : 15)*size;
+      const weight = slash ? 3 : 2;
+      const edge = slash ? '#fff0be' : '#ffaf9d';
+      const trail = slash ? '#d09557' : '#a65257';
+      for (let i=-4;i<=4;i++) {
+        const arc = angle+sweep+i*.17;
+        const px = x+Math.cos(arc)*radius;
+        const py = y-12*size+Math.sin(arc)*radius*.72;
+        box(px-weight/2,py-weight/2,weight+1,weight,Math.abs(i) < 3 ? edge : trail);
+      }
+    }
+    ctx.restore();
+  }
+
   function sprite(item,key,scale,bob,face,hue) {
     const [x,y] = coordinates(item);
     if (x < -40 || x > width+40 || y < -40 || y > height+40) return;
     box(x-10,y-1,20,3,'#141e22');
     const rows = sprites[key];
     const silhouette = rows[0].length;
-    const top = y-rows.length*scale+bob;
+    const attack = attackAnimation(item);
+    const progress = attack ? attack.time / attack.duration : 1;
+    const recoil = !attack || reducedMotion ? 0 : (1-progress)**2*scale;
+    const direction = attack && Math.hypot(attack.dx,attack.dy);
+    const push = attack?.kind === 'fireball' ? -1.5 : 2.5;
+    const shiftX = direction && attack.kind !== 'spell' ? attack.dx/direction*recoil*push : 0;
+    const shiftY = direction && attack.kind !== 'spell' ? attack.dy/direction*recoil*push : 0;
+    const facing = attack && Math.abs(attack.dx) > .06 ? Math.sign(attack.dx) : face;
+    const top = y-rows.length*scale+bob+shiftY;
     ctx.save();
     if (hue) ctx.filter = `hue-rotate(${hue}deg)`;
     if (item.hit > 0) ctx.filter = hue ? ctx.filter + ' brightness(1.6)' : 'brightness(1.6)';
     rows.forEach((row,line) => [...row].forEach((pixel,col) => {
       const color = shades[pixel];
-      if (color) box(x + ((face < 0 ? silhouette-1-col : col) - silhouette/2)*scale,top+line*scale,scale,scale,color);
+      if (color) box(x + shiftX + ((facing < 0 ? silhouette-1-col : col) - silhouette/2)*scale,top+line*scale,scale,scale,color);
     }));
     ctx.restore();
+    if (attack) drawAttack(x,y,attack,scale);
     return {x,y:top};
   }
 

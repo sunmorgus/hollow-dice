@@ -7,6 +7,22 @@ const KING_INDEX = -2;
 const GRAVECALLER_INDEX = -3;
 const SWARM_ANGLES = Array.from({length:8},(_,i) => [Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const CHASE_DISTANCE = .78;
+const attacks = new WeakMap();
+
+export function attackAnimation(actor) {
+  return attacks.get(actor);
+}
+
+function animateAttack(actor,kind,target,duration) {
+  attacks.set(actor,{kind,dx:target.x-actor.x,dy:target.y-actor.y,duration,time:0});
+}
+
+function advanceAttack(actor,dt) {
+  const attack = attacks.get(actor);
+  if (!attack) return;
+  attack.time += dt;
+  if (attack.time >= attack.duration) attacks.delete(actor);
+}
 export const SHOP_INTERVAL = 4;
 export const BOSS_INTERVAL = 6;
 const BOSS_BALANCE_VERSION = 3;
@@ -450,6 +466,7 @@ function pursue(run,room,dt) {
   const pack = [];
   const ready = [];
   for (const enemy of run.enemies) {
+    advanceAttack(enemy,dt);
     enemy.hit = Math.max(0,enemy.hit-dt);
     enemy.rising = Math.max(0,(enemy.rising ?? 0)-dt);
     enemy.walking = false;
@@ -482,6 +499,7 @@ function strike(run,enemy,random) {
   const stats = heroStats(run);
   const tactics = run.tactics;
   run.cooldown = tactics?.quick ? .27 : .43;
+  animateAttack(hero,'slash',enemy,.24);
   if (tactics?.quick) tactics.quick--;
   if (random() * 100 >= stats.accuracy) {
     flash(run,enemy,'Miss','#cedbd1');
@@ -538,6 +556,7 @@ function fight(run,nearby,dt,random,priority) {
     const regularDamage = enemy.kind === 'boss' || enemy.kind === 'leader' ? 0 : Math.floor((run.floor-1)/8);
     const base = type.strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random) - heroStats(run).defense);
+    animateAttack(enemy,'lunge',run.hero,.25);
     hurtHero(run,damage);
     if (run.phase === 'lost') return;
   }
@@ -573,6 +592,7 @@ function shootArrows(run,room,dt,random) {
     const tierDamage = archer.kind === 'boss' ? bossTier(run.floor) * 2 - 1 : 0;
     const base = type.strike + depthDamage + tierDamage + (archer.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random)-heroStats(run).defense);
+    animateAttack(archer,'fireball',target,.26);
     run.arrows.push({x:archer.x,y:archer.y,dx,dy,range:distance+.55,room:room.cell,damage});
     archer.cooldown = archer.enraged ? .8 : type.interval;
   }
@@ -664,6 +684,7 @@ function castSpell(run,caster,spell) {
     run.message = `${name} summoned a minion`;
     flash(run,helper,'Summoned','#ffc578');
   }
+  animateAttack(caster,'spell',spell.spot ?? run.enemies[spell.target] ?? caster,.38);
   caster.hasCast = true;
 }
 
@@ -776,6 +797,7 @@ export function resolveEncounterDie(run) {
 export function tick(run,dt,random = Math.random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
+  advanceAttack(hero,dt);
   hero.walking = false;
   hero.hit = Math.max(0,hero.hit-dt);
   run.cooldown -= dt;
