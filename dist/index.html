@@ -52,7 +52,7 @@
       <p>Your hero explores and opens chests automatically. Enemies approach when the hero enters their room. Clear the floor to take the stairs.</p>
       <p>Tonics restore 18–30% of max HP, up to your missing health. Attack damage varies by ±15% before critical hits and armor. Health carries over between floors. Some deeper chests contain a bonus tonic.</p>
       <p>Every sixth floor has a small entry room and a large boss arena. The Hollow King can summon or raise minions and attacks faster below half health. From floor 10, Gravecallers can repeatedly raise their own minions until defeated.</p>
-      <p>When a boss or Gravecaller prepares its first spell, combat pauses. Pick one of two dice to protect your hero or counter the spell.</p>
+      <p>When a boss or Gravecaller prepares its first spell, combat pauses. Choose one of two tactics and roll a six-sided die. The number determines how strong it is or whether it works.</p>
       <p>Every chest contains 1 material. After floors 4, 8, 12, and every fourth floor after that, spend materials on gear upgrades or save them for later.</p>
       <button class="primary">Back to the dungeon</button>
     </form>
@@ -60,11 +60,16 @@
   <dialog id="encounter" aria-labelledby="encounter-title" aria-describedby="encounter-threat encounter-instruction">
     <h2 id="encounter-title" tabindex="-1"></h2>
     <p id="encounter-threat" class="encounter-threat"></p>
-    <p id="encounter-instruction" class="encounter-instruction">Pick one die</p>
+    <p id="encounter-instruction" class="encounter-instruction">Choose a tactic. Then roll to see what happens.</p>
     <div id="encounter-dice" class="encounter-dice">
       <button class="die-choice" type="button"><span class="die-face" aria-hidden="true"></span><strong></strong><span class="die-effect"></span></button>
       <button class="die-choice" type="button"><span class="die-face" aria-hidden="true"></span><strong></strong><span class="die-effect"></span></button>
     </div>
+    <div id="roll-stage" class="roll-stage" hidden>
+      <div id="rolled-die" class="die-face rolled-die" aria-hidden="true"></div>
+      <p id="roll-result" class="roll-result" aria-live="polite"></p>
+    </div>
+    <button id="roll-action" class="primary roll-action" type="button" disabled>Roll d6</button>
   </dialog>
   <dialog id="equipment" aria-labelledby="gear-title">
     <form method="dialog">

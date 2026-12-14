@@ -1,5 +1,5 @@
-import { ENCOUNTER_DICE, UPGRADES, chooseEncounterDie, enemyType, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  upgradeCost, upgradeGear } from './game.mjs';
+import { ENCOUNTER_DICE, UPGRADES, encounterOutcome, enemyType, heroStats, leaveShop, restore, snapshot, startRun, tick,
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawScene } from './art.mjs';
 
 const byId = id => document.getElementById(id);
@@ -11,6 +11,17 @@ const equipment = byId('equipment');
 const shop = byId('shop');
 const encounter = byId('encounter');
 const dieButtons = [...byId('encounter-dice').querySelectorAll('button')];
+const rollStage = byId('roll-stage');
+const rolledDie = byId('rolled-die');
+const rollAction = byId('roll-action');
+const pipLayouts = [[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+const pips = Array.from({length:9},() => document.createElement('span'));
+rolledDie.append(...pips);
+let rolling = false;
+
+function showPips(value) {
+  pips.forEach((pip,index) => pip.classList.toggle('lit',pipLayouts[value-1].includes(index)));
+}
 let stored;
 try {
   stored = JSON.parse(localStorage.getItem(key));
@@ -94,10 +105,25 @@ function renderEncounter() {
     const face = roll.faces[slot];
     const die = ENCOUNTER_DICE[face];
     button.dataset.face = face;
+    button.setAttribute('aria-pressed',String(slot === roll.slot));
     button.querySelector('.die-face').textContent = die.glyph;
     button.querySelector('strong').textContent = die.name;
     button.querySelector('.die-effect').textContent = die.text;
   });
+  const outcome = encounterOutcome(run);
+  const showRoll = rolling || Boolean(outcome);
+  byId('encounter-dice').hidden = showRoll;
+  rollStage.hidden = !showRoll;
+  rollAction.disabled = rolling || roll.slot == null;
+  rollAction.textContent = rolling ? 'Rolling…' : outcome ? 'Continue' : 'Roll d6';
+  byId('encounter-instruction').textContent = showRoll ? ENCOUNTER_DICE[roll.faces[roll.slot]].name
+    : 'Choose a tactic, then roll. Higher rolls give stronger effects.';
+  if (rolling) {
+    byId('roll-result').textContent = 'Rolling…';
+  } else if (outcome) {
+    showPips(outcome.value);
+    byId('roll-result').textContent = `Rolled ${outcome.value}. ${outcome.text}`;
+  }
   if (!encounter.open) {
     encounter.showModal();
     byId('encounter-title').focus({preventScroll:true});
@@ -222,13 +248,45 @@ byId('gear').addEventListener('click',() => {
 encounter.addEventListener('cancel',event => event.preventDefault());
 dieButtons.forEach((button,slot) => {
   button.addEventListener('click',() => {
-    if (!chooseEncounterDie(run,slot)) return;
+    if (!selectEncounterTactic(run,slot)) return;
+    persist();
+    renderEncounter();
+  });
+});
+rollAction.addEventListener('click',() => {
+  if (rolling) return;
+  if (encounterOutcome(run)) {
+    if (!resolveEncounterDie(run)) return;
     simulationTime = 0;
     encounter.close();
     persist();
     render();
     byId('pause').focus({preventScroll:true});
-  });
+    return;
+  }
+  if (!rollEncounterDie(run)) return;
+  persist();
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    renderEncounter();
+    return;
+  }
+  rolling = true;
+  rollStage.classList.add('is-rolling');
+  let frame = 0;
+  showPips(1);
+  renderEncounter();
+  const timer = setInterval(() => {
+    frame++;
+    if (frame < 6) {
+      showPips(frame%6+1);
+      return;
+    }
+    clearInterval(timer);
+    rolling = false;
+    rollStage.classList.remove('is-rolling');
+    renderEncounter();
+    rollAction.focus({preventScroll:true});
+  },75);
 });
 shop.addEventListener('cancel',event => event.preventDefault());
 byId('leave-shop').addEventListener('click',() => {

@@ -146,3 +146,15 @@ h1,h2{letter-spacing:-.025em;text-shadow:0 2px #080e10}
   .masthead h1{font-size:clamp(1.25rem,6vw,1.7rem);white-space:nowrap}
   .masthead .quiet{font-size:.875rem}
 }
+
+.encounter-dice[hidden],.roll-stage[hidden]{display:none}
+.die-choice[aria-pressed="true"]{background:#294947;border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.roll-action{width:100%;margin-top:12px}
+.roll-stage{display:grid;justify-items:center;gap:8px;padding-top:9px}
+.rolled-die{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;width:74px;height:74px;padding:11px}
+.rolled-die span{width:8px;height:8px;place-self:center;border-radius:50%;background:transparent}
+.rolled-die .lit{background:#2e3d39}
+.roll-result{margin:4px 0;color:var(--ink);font-weight:700}
+.is-rolling .rolled-die{animation:tumble 150ms ease-in-out infinite alternate}
+@keyframes tumble{from{transform:translateX(-8px) rotate(-14deg)}to{transform:translateX(8px) rotate(14deg)}}
+@media(prefers-reduced-motion:reduce){.is-rolling .rolled-die{animation:none}}

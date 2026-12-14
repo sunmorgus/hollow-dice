@@ -19,7 +19,7 @@ Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**
 ## How to play
 
 1. **Descend.** The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Clear every enemy and open every chest to take the stairs.
-2. **Pick a die.** When a boss or Gravecaller prepares its first spell, the run pauses and shows the incoming move. Pick one of two rolled faces to resume combat. **Guard** blocks the next two hits. **Silence** cancels the displayed spell. Other faces heal the hero, add damage, pierce armor, or speed up attacks.
+2. **Choose a tactic and roll.** When a boss or Gravecaller prepares its first spell, pick one of two offered tactics and tap **Roll d6**. The die determines the outcome. **Guard** blocks one to three hits. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. Tap **Continue** to resume combat.
 3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense.
 
 Health carries over between floors. Tonics restore **18–30% of max HP**, capped at missing health. Use **Pause** to stop the action or tap the speed button to cycle through **1×, 1.5×, and 2×**.
@@ -33,7 +33,7 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 | From floor 10 on regular floors | Gravecallers can repeatedly raise their minions. Defeat the Gravecaller to stop the revivals. |
 | Every 10th floor | The dungeon switches to a new set of pixel-art tiles. |
 
-Runs and pending dice choices save in your browser. To resume a local run, use the same browser and address.
+Runs, pending dice choices, and rolled results save in your browser. To resume a local run, use the same browser and address.
 
 ## Code map
 

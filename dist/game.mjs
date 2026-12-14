@@ -8,12 +8,12 @@ export const BOSS_INTERVAL = 6;
 const BOSS_BALANCE_VERSION = 2;
 export const REVIVAL_FLOOR = 10;
 export const ENCOUNTER_DICE = {
-  guard:{name:'Guard', glyph:'⛨', text:'Block the next 2 hits.'},
-  silence:{name:'Silence', glyph:'⊘', text:'Cancel the spell shown above.'},
-  strike:{name:'Power Strike', glyph:'⚔', text:'Deal +6 damage on your next hit.'},
-  mend:{name:'Mend', glyph:'✚', text:'Restore 12% of your max HP.'},
-  pierce:{name:'Pierce', glyph:'◆', text:'Ignore armor on your next 2 hits.'},
-  quick:{name:'Quickstrike', glyph:'ϟ', text:'Make your next 3 attacks faster.'},
+  guard:{name:'Guard',glyph:'⛨',text:'Block 1, 2, or 3 hits.',tiers:[1,2,3]},
+  silence:{name:'Silence',glyph:'⊘',text:'Cancel the spell on 3–6. Roll 5–6 to slow the next cast.',tiers:[0,1,2]},
+  strike:{name:'Power Strike',glyph:'⚔',text:'+3, +6, or +9 damage on your next hit.',tiers:[3,6,9]},
+  mend:{name:'Mend',glyph:'✚',text:'Heal 6%, 12%, or 18% of max HP.',tiers:[6,12,18]},
+  pierce:{name:'Pierce',glyph:'◆',text:'Ignore armor on 1, 2, or 3 hits.',tiers:[1,2,3]},
+  quick:{name:'Quickstrike',glyph:'ϟ',text:'Speed up 2, 3, or 4 attacks.',tiers:[2,3,4]},
 };
 
 export const UPGRADES = {
@@ -360,9 +360,10 @@ function strike(run,enemy,random) {
   const type = enemyType(enemy.index,enemy.kind);
   const critical = random() < 1/6;
   const armor = tactics?.pierce ? 0 : type.armor + (enemy.kind === 'boss' ? bossTier(run.floor) : 0);
-  const bonus = tactics?.strike ? 6 : 0;
+  const bonus = tactics?.strikeDamage ?? (tactics?.strike ? 6 : 0);
   if (tactics?.pierce) tactics.pierce--;
   if (tactics?.strike) tactics.strike--;
+  if (tactics?.strikeDamage) tactics.strikeDamage = 0;
   const damage = Math.max(2,damageRoll(stats.attack,random) + (critical ? 6 : 0) + bonus - armor);
   enemy.hp = Math.max(0,enemy.hp - damage);
   enemy.hit = .18;
@@ -472,7 +473,7 @@ function prepareSpell(run,caster,room,spell,random) {
   const second = faces[Math.floor(random()*faces.length)];
   run.pendingRoll = {...encounter,faces:[first,second]};
   run.phase = 'encounter';
-  run.message = 'Choose a die';
+  run.message = 'Choose a tactic';
 }
 
 function castSpell(run,caster,spell) {
@@ -496,32 +497,76 @@ function validRoll(run) {
     && Array.isArray(roll.faces) && roll.faces.length === 2 && roll.faces.every(face => Object.hasOwn(ENCOUNTER_DICE,face));
 }
 
-export function chooseEncounterDie(run,slot) {
-  if (run.phase !== 'encounter' || !validRoll(run) || (slot !== 0 && slot !== 1)) return false;
+export function selectEncounterTactic(run,slot) {
+  if (run.phase !== 'encounter' || !validRoll(run) || run.pendingRoll.value != null
+    || (slot !== 0 && slot !== 1)) return false;
+  run.pendingRoll.slot = slot;
+  return true;
+}
+
+export function rollEncounterDie(run,random = Math.random) {
+  if (run.phase !== 'encounter' || !validRoll(run) || run.pendingRoll.value != null
+    || ![0,1].includes(run.pendingRoll.slot)) return false;
+  run.pendingRoll.value = Math.floor(random()*6)+1;
+  return true;
+}
+
+export function encounterOutcome(run) {
   const roll = run.pendingRoll;
-  const face = roll.faces[slot];
+  if (!roll || ![0,1].includes(roll.slot) || !Number.isInteger(roll.value) || roll.value < 1 || roll.value > 6) return null;
+  const face = roll.faces[roll.slot];
+  const amount = ENCOUNTER_DICE[face].tiers[Math.floor((roll.value-1)/2)];
+  let text;
+  switch (face) {
+    case 'guard': text = `Block the next ${amount} ${amount === 1 ? 'hit' : 'hits'}.`; break;
+    case 'silence':
+      text = amount === 0 ? 'Silence failed. The enemy will cast.'
+        : amount === 1 ? 'The spell is canceled.' : 'The spell is canceled. The next cast is delayed by 1.5 seconds.';
+      break;
+    case 'strike': text = `+${amount} damage on your next hit.`; break;
+    case 'mend': {
+      const healed = Math.min(run.maxHp-run.hp,Math.round(run.maxHp*amount/100));
+      text = `Recover ${healed} HP.`;
+      break;
+    }
+    case 'pierce': text = `Ignore armor on the next ${amount} ${amount === 1 ? 'hit' : 'hits'}.`; break;
+    case 'quick': text = `Your next ${amount} attacks are faster.`; break;
+  }
+  return {face,amount,text,value:roll.value};
+}
+
+export function resolveEncounterDie(run) {
+  if (run.phase !== 'encounter' || !validRoll(run)) return false;
+  const outcome = encounterOutcome(run);
+  if (!outcome) return false;
+  const {face,amount,value} = outcome;
+  const roll = run.pendingRoll;
   const caster = run.enemies[roll.caster];
   run.pendingRoll = null;
   run.phase = 'running';
   run.tactics = {room:roll.room};
-  if (face === 'guard' || face === 'pierce') run.tactics[face] = 2;
-  if (face === 'strike') run.tactics.strike = 1;
+  if (face === 'guard' || face === 'pierce') run.tactics[face] = amount;
+  if (face === 'strike') run.tactics.strikeDamage = amount;
   if (face === 'quick') {
-    run.tactics.quick = 3;
+    run.tactics.quick = amount;
     run.cooldown = Math.min(run.cooldown,.27);
   }
   if (face === 'mend') {
-    const healed = Math.min(run.maxHp-run.hp,Math.round(run.maxHp*.12));
+    const healed = Math.min(run.maxHp-run.hp,Math.round(run.maxHp*amount/100));
     run.hp += healed;
     flash(run,run.hero,`+${healed} HP`,'#aedcc2');
   }
-  if (face === 'silence') {
+  if (face === 'silence' && amount > 0) {
     caster.hasCast = true;
-    run.message = 'Silence canceled the spell';
+    if (amount === 2) {
+      if (caster.kind === 'boss') caster.castTimer += 1.5;
+      else caster.reviveTimer += 1.5;
+    }
+    run.message = `Rolled ${value} · Silence canceled the spell`;
     flash(run,caster,'Silenced','#aedcc2');
   } else {
     castSpell(run,caster,roll);
-    run.message = `${ENCOUNTER_DICE[face].name} chosen · ${run.message}`;
+    run.message = `Rolled ${value} · ${ENCOUNTER_DICE[face].name} · ${run.message}`;
   }
   return true;
 }
