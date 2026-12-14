@@ -241,8 +241,14 @@ export function drawScene(canvas,run,camera,time,enemyType) {
       const scale = item.kind === 'boss' ? 4 : 2;
       const pos = sprite(item,spriteKey,scale,bob,
         item.facing ?? (hero.x < item.x ? -1 : 1),item.kind === 'leader' ? 0 : type.hue);
-      if (pos) health(pos.x,pos.y-6,item.hp/item.maxHp,item.kind === 'leader' ? '#b0e792'
-        : item.kind === 'boss' && !item.enraged ? '#ffc578' : '#ee8a7e');
+      if (pos) {
+        health(pos.x,pos.y-6,item.hp/item.maxHp,item.kind === 'leader' ? '#b0e792'
+          : item.kind === 'boss' && !item.enraged ? '#ffc578' : '#ee8a7e');
+        if (item.fleeing) {
+          box(pos.x-1,pos.y-18,3,5,'#f5d88c');
+          box(pos.x-1,pos.y-11,3,2,'#f5d88c');
+        }
+      }
     }
   }
   for (const effect of run.effects) {

@@ -30,7 +30,7 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 | --- | --- |
 | After every 4th floor | Rowan’s workshop opens. |
 | Every 6th floor | Fight the Hollow King in a large arena beyond a small entry room. He can summon or revive minions and enrages at half health. |
-| From floor 10 on regular floors | Gravecallers start with four minions and can repeatedly raise them. Defeat the Gravecaller to stop the revivals. |
+| From floor 10 on regular floors | Gravecallers retreat from the hero, start with four minions, and can repeatedly raise them. Defeat the Gravecaller to stop the revivals. |
 | Every 10th floor | The dungeon switches to a new set of pixel-art tiles. |
 
 Runs, pending dice choices, and rolled results save in your browser. To resume a local run, use the same browser and address.

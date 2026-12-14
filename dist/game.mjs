@@ -99,7 +99,7 @@ function bossHealth(floor) {
 }
 
 function restoreEnemy(enemy,floor) {
-  const restored = {...enemy,walking:false};
+  const restored = {...enemy,walking:false,fleeing:false};
   if (enemy.kind !== 'boss' || enemy.balanceVersion === BOSS_BALANCE_VERSION) return restored;
   const maxHp = bossHealth(floor);
   return {...restored,hp:Math.ceil(enemy.hp / enemy.maxHp * maxHp),maxHp,balanceVersion:BOSS_BALANCE_VERSION};
@@ -322,17 +322,32 @@ function move(run,dt) {
   if (distance <= step) run.path.shift();
 }
 
+function retreat(caller,hero,room,dt,distance) {
+  const panicRange = 2.5;
+  if (distance >= panicRange) return;
+  const margin = .25;
+  const target = {
+    x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,
+      hero.x + (distance ? (caller.x-hero.x)/distance : 1)*panicRange)),
+    y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,
+      hero.y + (distance ? (caller.y-hero.y)/distance : 0)*panicRange)),
+  };
+  if (gap(target,hero) <= distance) return;
+  moveToward(caller,target,dt*2.15);
+  caller.fleeing = caller.walking;
+}
+
 function pursue(run,room,dt) {
   const nearby = [];
   for (const enemy of run.enemies) {
     enemy.hit = Math.max(0,enemy.hit-dt);
     enemy.walking = false;
+    if (enemy.kind === 'leader') enemy.fleeing = false;
     if (!enemy.hp || !inRoom(enemy,room)) continue;
     const distance = gap(enemy,run.hero);
-    const stop = enemy.kind === 'leader' ? 1.9 : CHASE_DISTANCE;
-    const step = Math.min(dt * 2.8,distance - stop);
-    moveToward(enemy,run.hero,step,distance);
-    if (distance - Math.max(0,step) < MELEE_RANGE) nearby.push(enemy);
+    if (enemy.kind === 'leader') retreat(enemy,run.hero,room,dt,distance);
+    else moveToward(enemy,run.hero,Math.min(dt*2.8,distance-CHASE_DISTANCE),distance);
+    if (gap(enemy,run.hero) < MELEE_RANGE) nearby.push(enemy);
   }
   return nearby;
 }
@@ -387,7 +402,7 @@ function fight(run,nearby,dt,random,priority) {
     strike(run,target,random);
   }
   for (const enemy of nearby) {
-    if (!enemy.hp) continue;
+    if (!enemy.hp || enemy.fleeing) continue;
     if (enemy.kind === 'boss' && !enemy.enraged && enemy.hp <= enemy.maxHp * .5) {
       enemy.enraged = true;
       enemy.cooldown = Math.min(enemy.cooldown,.4);
