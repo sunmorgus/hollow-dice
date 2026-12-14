@@ -11,7 +11,7 @@
 <body>
   <main class="game">
     <header class="masthead">
-      <div class="brand"><span class="logo" aria-hidden="true">⚄</span><h1>Hollow Dice</h1></div>
+      <div class="brand"><span class="logo" aria-hidden="true">&#xe001;</span><h1>Hollow Dice</h1></div>
       <div class="controls">
         <button id="gear" class="quiet">Gear</button>
         <button id="help" class="quiet">How to play</button>
@@ -47,9 +47,9 @@
       </div>
     </div>
   </main>
-  <dialog id="guide">
+  <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog">
-      <h2>How to play</h2>
+      <h2 id="guide-title">How to play</h2>
       <p>Your hero explores and opens chests automatically. Enemies approach when the hero enters their room. Clear the floor to take the stairs.</p>
       <p>Tonics restore 18–30% of max HP, up to your missing health. Attack damage varies by ±15% before critical hits and armor. Health carries over between floors. Some deeper chests contain a bonus tonic.</p>
       <p>Every sixth floor has a small entry room and a large boss arena. The Hollow King can summon or raise minions and attacks faster below half health. From floor 10, Gravecallers back away from the hero and can repeatedly raise their four minions until defeated.</p>
@@ -82,7 +82,7 @@
   <dialog id="shop" aria-labelledby="shop-title">
     <header class="shop-header">
       <h2 id="shop-title" tabindex="-1">Workshop</h2>
-      <strong id="shop-mats" class="balance"></strong>
+      <div class="balance"><span aria-hidden="true">&#xe002;</span><strong id="shop-mats"></strong></div>
     </header>
     <div class="shopkeeper">
       <img src="rowan.webp" alt="Rowan at her forge" width="88" height="88">
@@ -92,9 +92,9 @@
     <p id="shop-status" class="shop-status" aria-live="polite"></p>
     <button id="leave-shop" class="primary">Continue</button>
   </dialog>
-  <dialog id="reset">
+  <dialog id="reset" aria-labelledby="reset-title">
     <form method="dialog">
-      <h2>Start a new run?</h2>
+      <h2 id="reset-title">Start a new run?</h2>
       <p>This ends your current run and generates a new dungeon.</p>
       <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">New run</button></div>
     </form>

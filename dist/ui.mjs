@@ -51,6 +51,17 @@ function persist() {
 
 const formatStat = (stat,value) => stat === 'accuracy' ? `${value}%` : String(value);
 
+const gearGlyphs = {attack:'⚔',health:'\ue005',accuracy:'\ue006',defense:'⛨'};
+
+function gearIcon(stat) {
+  const icon = document.createElement('span');
+  icon.className = 'gear-icon';
+  icon.dataset.stat = stat;
+  icon.setAttribute('aria-hidden','true');
+  icon.textContent = gearGlyphs[stat];
+  return icon;
+}
+
 const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
   const row = document.createElement('div');
   const copy = document.createElement('div');
@@ -63,7 +74,7 @@ const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
   purchase.type = 'button';
   detail.textContent = upgrade.effect;
   copy.append(name,detail);
-  row.append(copy,purchase);
+  row.append(gearIcon(stat),copy,purchase);
   byId('shop-upgrades').append(row);
   purchase.addEventListener('click',() => {
     if (!upgradeGear(run,stat)) return;
@@ -240,7 +251,7 @@ byId('gear').addEventListener('click',() => {
   const fields = Object.entries(UPGRADES).flatMap(([stat,upgrade]) => {
     const label = document.createElement('dt');
     const value = document.createElement('dd');
-    label.textContent = `${upgrade.gear} · ${upgrade.label}`;
+    label.append(gearIcon(stat),`${upgrade.gear} · ${upgrade.label}`);
     value.textContent = formatStat(stat,stats[stat]);
     return [label,value];
   });
