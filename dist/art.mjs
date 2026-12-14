@@ -278,19 +278,25 @@ export function drawScene(canvas,run,camera,time,enemyType) {
       const type = enemyType(item.index,item.kind);
       const bob = type.sprite === 'bat' ? -4-Math.round(3*Math.sin(time*7+item.x))
         : item.walking ? -Math.round(2*Math.abs(Math.sin(time*13))) : 0;
-      const spriteKey = item.kind === 'leader' ? 'caller' : type.sprite;
-      const scale = item.kind === 'boss' ? 4 : 2;
+      const boss = item.kind === 'boss';
+      const scale = boss ? 4 : 2;
       const rise = item.rising ? Math.round(item.rising*16) : 0;
       if (item.rising) ctx.globalAlpha = Math.max(.35,1-item.rising*.55);
-      const pos = sprite(item,spriteKey,scale,bob+rise,
-        item.facing ?? (hero.x < item.x ? -1 : 1),item.kind === 'leader' ? 0 : type.hue);
+      const pos = sprite(item,type.sprite,scale,bob+rise,
+        item.facing ?? (hero.x < item.x ? -1 : 1),type.hue);
       ctx.globalAlpha = 1;
       if (pos) {
         health(pos.x,pos.y-6,item.hp/item.maxHp,item.kind === 'leader' ? '#b0e792'
-          : item.kind === 'boss' && !item.enraged ? '#ffc578' : '#ee8a7e');
+          : boss && !item.enraged ? '#ffc578' : '#ee8a7e');
+        if (boss) {
+          const crown = item.enraged ? '#ff9576' : '#ffc578';
+          box(pos.x-5,pos.y-12,10,2,crown);
+          for (const dx of [-5,-1,3]) box(pos.x+dx,pos.y-15,2,3,crown);
+        }
         if (item.fleeing) {
-          box(pos.x-1,pos.y-18,3,5,'#f5d88c');
-          box(pos.x-1,pos.y-11,3,2,'#f5d88c');
+          const x = pos.x + (boss ? 19 : 0);
+          box(x-1,pos.y-18,3,5,'#f5d88c');
+          box(x-1,pos.y-11,3,2,'#f5d88c');
         }
       }
     }

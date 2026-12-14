@@ -3,11 +3,13 @@ const GRID = 3;
 const CELL = 12;
 const MELEE_RANGE = 1.12;
 const ARCHER_INDEX = -1;
+const KING_INDEX = -2;
+const GRAVECALLER_INDEX = -3;
 const SWARM_ANGLES = Array.from({length:8},(_,i) => [Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const CHASE_DISTANCE = .78;
 export const SHOP_INTERVAL = 4;
 export const BOSS_INTERVAL = 6;
-const BOSS_BALANCE_VERSION = 2;
+const BOSS_BALANCE_VERSION = 3;
 export const REVIVAL_FLOOR = 10;
 export const ENCOUNTER_DICE = {
   guard:{name:'Guard',glyph:'⛨',text:'Block 2 hits on 3–4 or 3 hits on 5–6.',tiers:[1,2,3]},
@@ -64,13 +66,23 @@ const types = [
 
 const specials = {
   archer:{name:'Soot Archer', sprite:'archer', hp:17, strike:4, interval:1.5, armor:0, range:6.5},
-  leader:{name:'Gravecaller', sprite:'bone', hp:23, strike:4, interval:1.3, armor:1, hue:115},
+  leader:{name:'Gravecaller', sprite:'caller', hp:23, strike:4, interval:1.3, armor:1},
   boss:{name:'The Hollow King', sprite:'king', hp:33, strike:7, interval:1.35, armor:1},
 };
 
 export function enemyType(index,kind) {
+  if (kind === 'boss') {
+    if (index === KING_INDEX) return specials.boss;
+    const base = regularEnemyType(index);
+    return {...base,name:`${base.name} Champion`,strike:Math.max(7,base.strike+1),
+      interval:Math.max(1,base.interval),armor:Math.max(1,base.armor)};
+  }
+  return regularEnemyType(kind === 'leader' ? GRAVECALLER_INDEX : index);
+}
+
+function regularEnemyType(index) {
   if (index === ARCHER_INDEX) return specials.archer;
-  if (kind === 'leader' || kind === 'boss') return specials[kind];
+  if (index === GRAVECALLER_INDEX) return specials.leader;
   const base = types[index < types.length ? index : 1 + (index - 1) % (types.length - 1)];
   if (index < types.length) return base;
   const rank = Math.floor((index - 1) / (types.length - 1));
@@ -90,6 +102,15 @@ function rng(seed) {
   };
 }
 
+function chooseBoss(seed,floor) {
+  const pool = Array.from({length:unlocked(floor)+1},(_,index) => index);
+  pool.push(KING_INDEX);
+  if (floor >= 5) pool.push(ARCHER_INDEX);
+  if (floor >= REVIVAL_FLOOR) pool.push(GRAVECALLER_INDEX);
+  const random = rng(Math.imul(seed,0x85ebca6b) ^ Math.imul(floor,0x9e3779b1));
+  return pool[random(pool.length)];
+}
+
 function floorEnemyHealth(floor) {
   return floor > 1 ? 3 + Math.floor((floor - 1) * 1.65) : 0;
 }
@@ -106,7 +127,8 @@ function restoreEnemy(enemy,floor) {
   const restored = {...enemy,walking:false,fleeing:false};
   if (enemy.kind !== 'boss' || enemy.balanceVersion === BOSS_BALANCE_VERSION) return restored;
   const maxHp = bossHealth(floor);
-  return {...restored,hp:Math.ceil(enemy.hp / enemy.maxHp * maxHp),maxHp,balanceVersion:BOSS_BALANCE_VERSION};
+  return {...restored,index:KING_INDEX,hp:Math.ceil(enemy.hp / enemy.maxHp * maxHp),maxHp,
+    balanceVersion:BOSS_BALANCE_VERSION};
 }
 
 function archerPost(room,map) {
@@ -232,7 +254,7 @@ export function generate(seed, floor, arenaLayout = 'dedicated') {
       const archer = floor >= 5 && !bossRoom && (i === 1 && n === 0 || leaderRoom && n === 3);
       spawn(archer ? ARCHER_INDEX : index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined);
     }
-    if (bossRoom) spawn(0,'boss');
+    if (bossRoom) spawn(chooseBoss(seed,floor),'boss');
     if (leaderRoom) spawn(0,'leader');
     if (i === 0 || room === last || random(2) === 0) {
       const position = place();
@@ -252,9 +274,10 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296)) {
 
 function loadFloor(run,arenaLayout) {
   const world = generate(run.seed,run.floor,arenaLayout);
+  const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    phase:'running', cooldown:0, exitTime:0, effects:[], arrows:[], revival:null, pendingRoll:null, tactics:null, message:run.floor % BOSS_INTERVAL === 0
-      ? 'Boss floor · The Hollow King' : run.floor % 5 === 0
+    phase:'running', cooldown:0, exitTime:0, effects:[], arrows:[], revival:null, pendingRoll:null, tactics:null, message:boss
+      ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
 }
 
@@ -418,6 +441,10 @@ function steerAroundPack(enemy,target,pack,room,dt) {
   enemy.walking = false;
 }
 
+function isGravecaller(enemy) {
+  return enemy.kind === 'leader' || enemy.index === GRAVECALLER_INDEX;
+}
+
 function pursue(run,room,dt) {
   const hero = run.hero;
   const pack = [];
@@ -426,10 +453,10 @@ function pursue(run,room,dt) {
     enemy.hit = Math.max(0,enemy.hit-dt);
     enemy.rising = Math.max(0,(enemy.rising ?? 0)-dt);
     enemy.walking = false;
-    if (enemy.kind === 'leader' || enemy.index === ARCHER_INDEX) enemy.fleeing = false;
+    if (isGravecaller(enemy) || enemy.index === ARCHER_INDEX) enemy.fleeing = false;
     if (!enemy.hp || enemy.rising || !inRoom(enemy,room)) continue;
     const distance = gap(enemy,hero);
-    if (enemy.kind === 'leader') retreat(enemy,hero,room,dt,distance);
+    if (isGravecaller(enemy)) retreat(enemy,hero,room,dt,distance);
     else if (enemy.index === ARCHER_INDEX) {
       retreat(enemy,hero,room,dt,distance);
       if (Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
@@ -479,7 +506,18 @@ function strike(run,enemy,random) {
     run.message = `${type.name} defeated`;
     run.goal = null;
     run.path = [];
+  } else if (enemy.kind === 'boss') {
+    enrageBoss(run,enemy);
   }
+}
+
+function enrageBoss(run,boss) {
+  if (!boss?.hp || boss.enraged || boss.hp > boss.maxHp * .5) return;
+  boss.enraged = true;
+  boss.cooldown = Math.min(boss.cooldown,.4);
+  boss.castTimer = Math.min(boss.castTimer ?? .6,.6);
+  run.message = `${enemyType(boss.index,boss.kind).name} is enraged`;
+  flash(run,boss,'Enraged','#ff9576');
 }
 
 function fight(run,nearby,dt,random,priority) {
@@ -491,13 +529,6 @@ function fight(run,nearby,dt,random,priority) {
   }
   for (const enemy of nearby) {
     if (!enemy.hp || enemy.fleeing || enemy.index === ARCHER_INDEX) continue;
-    if (enemy.kind === 'boss' && !enemy.enraged && enemy.hp <= enemy.maxHp * .5) {
-      enemy.enraged = true;
-      enemy.cooldown = Math.min(enemy.cooldown,.4);
-      enemy.castTimer = Math.min(enemy.castTimer ?? .6,.6);
-      run.message = 'The Hollow King is enraged';
-      flash(run,enemy,'Enraged','#ff9576');
-    }
     enemy.cooldown -= dt;
     if (enemy.cooldown > 0) continue;
     const type = enemyType(enemy.index,enemy.kind);
@@ -532,15 +563,18 @@ function shootArrows(run,room,dt,random) {
   for (const archer of run.enemies) {
     if (archer.index !== ARCHER_INDEX || !archer.hp || archer.rising || !inRoom(archer,room)) continue;
     archer.cooldown -= dt;
+    const type = enemyType(archer.index,archer.kind);
     const distance = gap(archer,run.hero);
-    if (archer.fleeing || archer.cooldown > 0 || distance > specials.archer.range) continue;
+    if (archer.fleeing || archer.cooldown > 0 || distance > type.range) continue;
     const target = {...run.hero};
     const dx = (target.x-archer.x)/(distance || 1);
     const dy = (target.y-archer.y)/(distance || 1);
     const depthDamage = Math.floor((run.floor-1)/6);
-    const damage = Math.max(1,damageRoll(specials.archer.strike+depthDamage,random)-heroStats(run).defense);
+    const tierDamage = archer.kind === 'boss' ? bossTier(run.floor) * 2 - 1 : 0;
+    const base = type.strike + depthDamage + tierDamage + (archer.enraged ? 3 : 0);
+    const damage = Math.max(1,damageRoll(base,random)-heroStats(run).defense);
     run.arrows.push({x:archer.x,y:archer.y,dx,dy,range:distance+.55,room:room.cell,damage});
-    archer.cooldown = specials.archer.interval;
+    archer.cooldown = archer.enraged ? .8 : type.interval;
   }
 }
 
@@ -756,6 +790,7 @@ export function tick(run,dt,random = Math.random) {
   const firstMinion = caster?.kind === 'leader' && !caster.hasCast
     ? run.enemies.find(enemy => enemy.kind === 'minion' && enemy.index !== ARCHER_INDEX && enemy.hp && inRoom(enemy,room))
     : undefined;
+  if (caster?.kind === 'boss') enrageBoss(run,caster);
   const priority = caster?.hasCast ? caster : firstMinion;
   if (nearby.length) {
     fight(run,nearby,dt,random,priority);
