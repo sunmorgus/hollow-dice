@@ -1,7 +1,9 @@
 export const SIZE = 39;
 const GRID = 3;
 const CELL = 12;
-const MELEE_RANGE = .95;
+const MELEE_RANGE = 1.12;
+const ARCHER_INDEX = -1;
+const SWARM_ANGLES = Array.from({length:8},(_,i) => [Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const CHASE_DISTANCE = .78;
 export const SHOP_INTERVAL = 4;
 export const BOSS_INTERVAL = 6;
@@ -61,11 +63,13 @@ const types = [
 ];
 
 const specials = {
+  archer:{name:'Soot Archer', sprite:'archer', hp:17, strike:4, interval:1.5, armor:0, range:4.45},
   leader:{name:'Gravecaller', sprite:'bone', hp:23, strike:4, interval:1.3, armor:1, hue:115},
   boss:{name:'The Hollow King', sprite:'king', hp:33, strike:7, interval:1.35, armor:1},
 };
 
 export function enemyType(index,kind) {
+  if (index === ARCHER_INDEX) return specials.archer;
   if (kind === 'leader' || kind === 'boss') return specials[kind];
   const base = types[index < types.length ? index : 1 + (index - 1) % (types.length - 1)];
   if (index < types.length) return base;
@@ -203,7 +207,8 @@ export function generate(seed, floor, arenaLayout = 'dedicated') {
     for (let n = 0; n < count; n++) {
       const debut = floor % 5 === 0 && (dedicatedArena ? bossRoom && n === 0 : i === 0);
       const index = debut ? newest : random(newest+1);
-      spawn(index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined);
+      const archer = floor >= 5 && !bossRoom && (i === 1 && n === 0 || leaderRoom && n === 3);
+      spawn(archer ? ARCHER_INDEX : index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined);
     }
     if (bossRoom) spawn(0,'boss');
     if (leaderRoom) spawn(0,'leader');
@@ -226,14 +231,14 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296)) {
 function loadFloor(run,arenaLayout) {
   const world = generate(run.seed,run.floor,arenaLayout);
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    phase:'running', cooldown:0, exitTime:0, effects:[], pendingRoll:null, tactics:null, message:run.floor % BOSS_INTERVAL === 0
+    phase:'running', cooldown:0, exitTime:0, effects:[], arrows:[], revival:null, pendingRoll:null, tactics:null, message:run.floor % BOSS_INTERVAL === 0
       ? 'Boss floor · The Hollow King' : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
 }
 
 export function snapshot(run) {
-  const {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,pendingRoll,tactics} = run;
-  return {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,pendingRoll,tactics};
+  const {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,pendingRoll,tactics,arrows} = run;
+  return {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,pendingRoll,tactics,arrows};
 }
 
 export function restore(data) {
@@ -326,34 +331,92 @@ function move(run,dt) {
   if (distance <= step) run.path.shift();
 }
 
-function retreat(caller,hero,room,dt,distance) {
+function retreat(enemy,hero,room,dt,distance) {
   const panicRange = 2.5;
   if (distance >= panicRange) return;
   const margin = .25;
   const target = {
     x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,
-      hero.x + (distance ? (caller.x-hero.x)/distance : 1)*panicRange)),
+      hero.x + (distance ? (enemy.x-hero.x)/distance : 1)*panicRange)),
     y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,
-      hero.y + (distance ? (caller.y-hero.y)/distance : 0)*panicRange)),
+      hero.y + (distance ? (enemy.y-hero.y)/distance : 0)*panicRange)),
   };
   if (gap(target,hero) <= distance) return;
-  moveToward(caller,target,dt*2.15);
-  caller.fleeing = caller.walking;
+  moveToward(enemy,target,dt*2.15);
+  enemy.fleeing = enemy.walking;
+}
+
+function swarmTargets(hero,room) {
+  const targets = [];
+  for (const radius of [1,1.85]) {
+    for (const [dx,dy] of SWARM_ANGLES) {
+      const x = hero.x+dx*radius;
+      const y = hero.y+dy*radius;
+      const point = {x,y};
+      if (inRoom(point,room)) targets.push(point);
+    }
+  }
+  return targets;
+}
+
+function spreadPack(pack,hero,room,dt) {
+  const slots = swarmTargets(hero,room);
+  pack.sort((a,b) => gap(a,hero)-gap(b,hero));
+  for (const enemy of pack) {
+    // Reserve the close ring first. Extra enemies wait just outside melee range.
+    const candidates = slots.filter(slot => gap(slot,hero) <= MELEE_RANGE);
+    const available = candidates.length ? candidates : slots;
+    const target = available.reduce((best,slot) => !best || gap(enemy,slot) < gap(enemy,best) ? slot : best,null);
+    if (!target) continue;
+    slots.splice(slots.indexOf(target),1);
+    steerAroundPack(enemy,target,pack,room,dt);
+  }
+}
+
+function steerAroundPack(enemy,target,pack,room,dt) {
+  const before = {x:enemy.x,y:enemy.y};
+  const step = dt*2.8;
+  const blocker = () => pack.find(other => other !== enemy && gap(enemy,other) < .64
+      && gap(enemy,other) < gap(before,other));
+  moveToward(enemy,target,step);
+  const obstacle = blocker();
+  if (!obstacle) return;
+  const dx = before.x-obstacle.x;
+  const dy = before.y-obstacle.y;
+  const detours = [
+    {x:before.x-dy+dx*.2,y:before.y+dx+dy*.2},
+    {x:before.x+dy+dx*.2,y:before.y-dx+dy*.2},
+  ].sort((a,b) => gap(a,target)-gap(b,target));
+  for (const detour of detours) {
+    Object.assign(enemy,before);
+    moveToward(enemy,detour,step);
+    if (inRoom(enemy,room) && !blocker()) return;
+  }
+  Object.assign(enemy,before);
+  enemy.walking = false;
 }
 
 function pursue(run,room,dt) {
-  const nearby = [];
+  const hero = run.hero;
+  const pack = [];
+  const ready = [];
   for (const enemy of run.enemies) {
     enemy.hit = Math.max(0,enemy.hit-dt);
+    enemy.rising = Math.max(0,(enemy.rising ?? 0)-dt);
     enemy.walking = false;
-    if (enemy.kind === 'leader') enemy.fleeing = false;
-    if (!enemy.hp || !inRoom(enemy,room)) continue;
-    const distance = gap(enemy,run.hero);
-    if (enemy.kind === 'leader') retreat(enemy,run.hero,room,dt,distance);
-    else moveToward(enemy,run.hero,Math.min(dt*2.8,distance-CHASE_DISTANCE),distance);
-    if (gap(enemy,run.hero) < MELEE_RANGE) nearby.push(enemy);
+    if (enemy.kind === 'leader' || enemy.index === ARCHER_INDEX) enemy.fleeing = false;
+    if (!enemy.hp || enemy.rising || !inRoom(enemy,room)) continue;
+    const distance = gap(enemy,hero);
+    if (enemy.kind === 'leader') retreat(enemy,hero,room,dt,distance);
+    else if (enemy.index === ARCHER_INDEX) {
+      if (distance > 3.4) moveToward(enemy,hero,Math.min(dt*2,distance-3.4),distance);
+      else retreat(enemy,hero,room,dt,distance);
+      if (!enemy.fleeing && Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
+    } else pack.push(enemy);
+    ready.push(enemy);
   }
-  return nearby;
+  spreadPack(pack,hero,room,dt);
+  return ready.filter(enemy => gap(enemy,hero) < MELEE_RANGE);
 }
 
 function flash(run, target, text, color) {
@@ -367,7 +430,7 @@ function damageRoll(base,random) {
 function strike(run,enemy,random) {
   const hero = run.hero;
   if (Math.abs(enemy.x - hero.x) > .01) hero.facing = Math.sign(enemy.x - hero.x);
-  if (run.cooldown > 0) return;
+  if (run.cooldown > 0 || enemy.rising) return;
   const stats = heroStats(run);
   const tactics = run.tactics;
   run.cooldown = tactics?.quick ? .27 : .43;
@@ -390,7 +453,7 @@ function strike(run,enemy,random) {
   if (!enemy.hp) {
     if (!enemy.raised) {
       run.kills++;
-      run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : 2 + enemy.index;
+      run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
     }
     run.message = `${type.name} defeated`;
     run.goal = null;
@@ -406,7 +469,7 @@ function fight(run,nearby,dt,random,priority) {
     strike(run,target,random);
   }
   for (const enemy of nearby) {
-    if (!enemy.hp || enemy.fleeing) continue;
+    if (!enemy.hp || enemy.fleeing || enemy.index === ARCHER_INDEX) continue;
     if (enemy.kind === 'boss' && !enemy.enraged && enemy.hp <= enemy.maxHp * .5) {
       enemy.enraged = true;
       enemy.cooldown = Math.min(enemy.cooldown,.4);
@@ -423,35 +486,74 @@ function fight(run,nearby,dt,random,priority) {
     const regularDamage = enemy.kind === 'boss' || enemy.kind === 'leader' ? 0 : Math.floor((run.floor-1)/8);
     const base = type.strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random) - heroStats(run).defense);
-    if (run.tactics?.guard) {
-      run.tactics.guard--;
-      flash(run,run.hero,'Blocked','#aedcc2');
-      continue;
-    }
-    run.hp = Math.max(0,run.hp - damage);
-    run.hero.hit = .2;
-    flash(run,run.hero,`−${damage}`,'#fb9d91');
-    if (!run.hp) {
-      run.phase = 'lost';
-      run.message = `Fell on floor ${run.floor}`;
-      return;
-    }
+    hurtHero(run,damage);
+    if (run.phase === 'lost') return;
   }
+}
+
+function hurtHero(run,damage) {
+  if (run.tactics?.guard) {
+    run.tactics.guard--;
+    flash(run,run.hero,'Blocked','#aedcc2');
+    return;
+  }
+  run.hp = Math.max(0,run.hp-damage);
+  run.hero.hit = .2;
+  flash(run,run.hero,`−${damage}`,'#fb9d91');
+  if (!run.hp) {
+    run.phase = 'lost';
+    run.message = `Fell on floor ${run.floor}`;
+  }
+}
+
+function shootArrows(run,room,dt,random) {
+  if (!room) return;
+  for (const archer of run.enemies) {
+    if (archer.index !== ARCHER_INDEX || !archer.hp || archer.rising || !inRoom(archer,room)) continue;
+    archer.cooldown -= dt;
+    const distance = gap(archer,run.hero);
+    if (archer.fleeing || archer.cooldown > 0 || distance > specials.archer.range) continue;
+    const target = {...run.hero};
+    const dx = (target.x-archer.x)/(distance || 1);
+    const dy = (target.y-archer.y)/(distance || 1);
+    const depthDamage = Math.floor((run.floor-1)/6);
+    const damage = Math.max(1,damageRoll(specials.archer.strike+depthDamage,random)-heroStats(run).defense);
+    run.arrows.push({x:archer.x,y:archer.y,dx,dy,range:distance+.55,room:room.cell,damage});
+    archer.cooldown = specials.archer.interval;
+  }
+}
+
+function advanceArrows(run,room,dt) {
+  run.arrows = run.arrows.filter(arrow => {
+    if (run.phase !== 'running' || arrow.room !== room?.cell) return false;
+    const step = Math.min(dt*9,arrow.range);
+    arrow.x += arrow.dx*step;
+    arrow.y += arrow.dy*step;
+    arrow.range -= step;
+    if (gap(arrow,run.hero) <= .48) {
+      hurtHero(run,arrow.damage);
+      return false;
+    }
+    return arrow.range > 0 && inRoom(arrow,room);
+  });
 }
 
 function revive(run,corpse,source) {
   corpse.hp = Math.ceil(corpse.maxHp * .35);
   corpse.cooldown = .7;
+  corpse.rising = .95;
   corpse.raised = true;
-  run.message = `${source} raised a minion`;
-  flash(run,corpse,'Raised','#b0e792');
+  const name = enemyType(corpse.index,corpse.kind).name;
+  run.message = `${source} raised ${name}`;
+  run.revival = {text:run.message,time:2.3};
+  flash(run,corpse,'RESURRECTED','#b0e792');
 }
 
 function raiseMinion(run,leader,room,dt,random) {
   if (!leader?.hp) return;
   const corpse = run.enemies.find(enemy => enemy.kind === 'minion' && !enemy.hp && inRoom(enemy,room));
   if (!corpse) return;
-  leader.reviveTimer = (leader.reviveTimer ?? .45) - dt;
+  leader.reviveTimer = (leader.reviveTimer ?? .12) - dt;
   if (leader.reviveTimer > 0) return;
   leader.reviveTimer = 2.6;
   prepareSpell(run,leader,room,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
@@ -625,16 +727,24 @@ export function tick(run,dt,random = Math.random) {
   run.effects = run.effects.filter(effect => (effect.time -= dt) > 0);
   const room = run.rooms.find(room => inRoom(hero,room));
   if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
+  if (run.revival && (run.revival.time -= dt) <= 0) run.revival = null;
+  advanceArrows(run,room,dt);
+  if (run.phase === 'lost') return run;
   const nearby = pursue(run,room,dt);
   const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
-  const priority = caster?.hasCast ? caster : undefined;
+  const firstMinion = caster?.kind === 'leader' && !caster.hasCast
+    ? run.enemies.find(enemy => enemy.kind === 'minion' && enemy.index !== ARCHER_INDEX && enemy.hp && inRoom(enemy,room))
+    : undefined;
+  const priority = caster?.hasCast ? caster : firstMinion;
   if (nearby.length) {
     fight(run,nearby,dt,random,priority);
   }
   if (run.phase !== 'running') return run;
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
-  if (run.phase === 'encounter' || nearby.length) return run;
+  if (run.phase === 'encounter') return run;
+  shootArrows(run,room,dt,random);
+  if (nearby.length) return run;
   if (priority) {
     moveToward(hero,priority,dt * 4.8);
     return run;

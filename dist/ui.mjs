@@ -151,7 +151,7 @@ function render(remaining = enemiesLeft(run)) {
   byId('chests').textContent = `${run.chests.filter(chest => chest.opened).length} / ${run.chests.length}`;
   byId('enemies-left').textContent = remaining;
   byId('best').textContent = best || '—';
-  byId('activity').textContent = screen === 'play' ? run.message
+  byId('activity').textContent = screen === 'play' ? run.revival?.text ?? run.message
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
   const overlay = byId('overlay');
   overlay.hidden = screen === 'play';
@@ -216,7 +216,7 @@ function frame(time) {
     }
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.gold,run.loot,run.mats,remaining,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.gold,run.loot,run.mats,remaining,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);

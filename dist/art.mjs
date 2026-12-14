@@ -27,6 +27,13 @@ const sprites = {
     '....kkwwwwkk....','...kwwswwswwk...','..kwwkwwwwkwwk..','..kwkswwwwskwk..','..kw..kwwk..wk..','...k.kkssk.kk...',
     '.....kwkkwk.....','.....kwkkwk.....','.....kskksk.....','....kkkkkkkk....',
   ],
+  archer: [
+    '......kkk.......','.....ktttk......','....kttttrk.....','....ktrrrrk.....',
+    '...kkrrrrrrk....','....kwkykrk...ok','....krttkrk..ok.','.....krrrk..ok..',
+    '....ktttrkkok...','...kkttrtrko....','..kttttrrrko....','..krrrtrrkkok...',
+    '...krrrrrk..ok..','...krrrrrk...ok.','..krrkrrrk....ok',
+    '..krk..krk......','..kkk..kkk......',
+  ],
   caller: [
     '................f.....','.....kkkk.......fff...','....kbbpk......ffjf...','...kbbppbk.....fjkjf..',
     '..kbbbpbbbk....fjkjf..','..kbbbbbbbk.....fff...','..kbbkkkbpk......o....','...kbkwkpbk......o....',
@@ -228,6 +235,27 @@ export function drawScene(canvas,run,camera,time,enemyType) {
       box(x+2,y-10,2,2,'#83dc99');
     }
   }
+  for (const item of run.enemies) {
+    if (!item.rising) continue;
+    const [x,y] = coordinates(item);
+    const progress = 1-item.rising/.95;
+    const radius = Math.round(8+progress*15);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1,item.rising*2);
+    ctx.beginPath();
+    ctx.ellipse(x,y-2,radius,Math.round(radius*.42),0,0,Math.PI*2);
+    ctx.strokeStyle = '#9cf9ac';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#61eea6';
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    for (let i=0;i<7;i++) {
+      const shift = ((i*13)%27)-13;
+      const rise = (progress*38+i*7)%36;
+      box(x+shift,y-5-rise,2,3,i%2 ? '#9bffc2' : '#55bd91');
+    }
+    ctx.restore();
+  }
   const entities = [hero,...run.enemies.filter(enemy => enemy.hp)].sort((a,b) => a.y-b.y); 
   for (const item of entities) {
     if (item === hero) {
@@ -239,8 +267,11 @@ export function drawScene(canvas,run,camera,time,enemyType) {
         : item.walking ? -Math.round(2*Math.abs(Math.sin(time*13))) : 0;
       const spriteKey = item.kind === 'leader' ? 'caller' : type.sprite;
       const scale = item.kind === 'boss' ? 4 : 2;
-      const pos = sprite(item,spriteKey,scale,bob,
+      const rise = item.rising ? Math.round(item.rising*16) : 0;
+      if (item.rising) ctx.globalAlpha = Math.max(.35,1-item.rising*.55);
+      const pos = sprite(item,spriteKey,scale,bob+rise,
         item.facing ?? (hero.x < item.x ? -1 : 1),item.kind === 'leader' ? 0 : type.hue);
+      ctx.globalAlpha = 1;
       if (pos) {
         health(pos.x,pos.y-6,item.hp/item.maxHp,item.kind === 'leader' ? '#b0e792'
           : item.kind === 'boss' && !item.enraged ? '#ffc578' : '#ee8a7e');
@@ -249,6 +280,13 @@ export function drawScene(canvas,run,camera,time,enemyType) {
           box(pos.x-1,pos.y-11,3,2,'#f5d88c');
         }
       }
+    }
+  }
+  for (const arrow of run.arrows) {
+    const [x,y] = coordinates(arrow);
+    for (let i=0;i<6;i++) {
+      box(x-arrow.dx*i*3,y-13-arrow.dy*i*3,i===0 ? 4 : 2,i===0 ? 4 : 2,
+        i===0 ? '#fff0a7' : i<3 ? '#e8a867' : '#94614c');
     }
   }
   for (const effect of run.effects) {

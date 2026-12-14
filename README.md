@@ -18,7 +18,7 @@ Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**
 
 ## How to play
 
-1. **Descend.** The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
+1. **Descend.** The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Melee packs surround the hero. Soot Archers fire arrows and retreat when approached, starting on floor 5. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
 2. **Choose a tactic and roll.** When a boss or Gravecaller prepares its first spell, pick one of two offered tactics and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. Tap **Continue** to resume combat.
 3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense.
 
@@ -30,7 +30,7 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 | --- | --- |
 | After every 4th floor | Rowan’s workshop opens. |
 | Every 6th floor | Fight the Hollow King in a large arena beyond a small entry room. He can summon or revive minions and enrages at half health. |
-| From floor 10 on regular floors | Gravecallers retreat from the hero, start with four minions, and can repeatedly raise them. Defeat the Gravecaller to stop the revivals. |
+| From floor 10 on regular floors | Gravecallers retreat from the hero, start with four minions, and can repeatedly raise them. Watch for the green resurrection effect, and defeat the Gravecaller to stop the revivals. |
 | Every 10th floor | The dungeon switches to a new set of pixel-art tiles. |
 
 Runs, pending dice choices, and rolled results save in your browser. To resume a local run, use the same browser and address.
