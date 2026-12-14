@@ -8,12 +8,12 @@ export const BOSS_INTERVAL = 6;
 const BOSS_BALANCE_VERSION = 2;
 export const REVIVAL_FLOOR = 10;
 export const ENCOUNTER_DICE = {
-  guard:{name:'Guard',glyph:'⛨',text:'Block 1, 2, or 3 hits.',tiers:[1,2,3]},
+  guard:{name:'Guard',glyph:'⛨',text:'Block 2 hits on 3–4 or 3 hits on 5–6.',tiers:[1,2,3]},
   silence:{name:'Silence',glyph:'⊘',text:'Cancel the spell on 3–6. Roll 5–6 to slow the next cast.',tiers:[0,1,2]},
-  strike:{name:'Power Strike',glyph:'⚔',text:'+3, +6, or +9 damage on your next hit.',tiers:[3,6,9]},
-  mend:{name:'Mend',glyph:'✚',text:'Heal 6%, 12%, or 18% of max HP.',tiers:[6,12,18]},
-  pierce:{name:'Pierce',glyph:'◆',text:'Ignore armor on 1, 2, or 3 hits.',tiers:[1,2,3]},
-  quick:{name:'Quickstrike',glyph:'ϟ',text:'Speed up 2, 3, or 4 attacks.',tiers:[2,3,4]},
+  strike:{name:'Power Strike',glyph:'⚔',text:'Your next hit deals +6 on 3–4 or +9 on 5–6.',tiers:[3,6,9]},
+  mend:{name:'Mend',glyph:'✚',text:'Heal 12% of max HP on 3–4 or 18% on 5–6.',tiers:[6,12,18]},
+  pierce:{name:'Pierce',glyph:'◆',text:'Ignore armor for 2 hits (3–4) or 3 hits (5–6).',tiers:[1,2,3]},
+  quick:{name:'Quickstrike',glyph:'ϟ',text:'Speed up 3 attacks on 3–4 or 4 on 5–6.',tiers:[2,3,4]},
 };
 
 export const UPGRADES = {
@@ -527,6 +527,7 @@ export function rollEncounterDie(run,random = Math.random) {
   if (run.phase !== 'encounter' || !validRoll(run) || run.pendingRoll.value != null
     || ![0,1].includes(run.pendingRoll.slot)) return false;
   run.pendingRoll.value = Math.floor(random()*6)+1;
+  run.pendingRoll.risky = true;
   return true;
 }
 
@@ -534,7 +535,15 @@ export function encounterOutcome(run) {
   const roll = run.pendingRoll;
   if (!roll || ![0,1].includes(roll.slot) || !Number.isInteger(roll.value) || roll.value < 1 || roll.value > 6) return null;
   const face = roll.faces[roll.slot];
-  const amount = ENCOUNTER_DICE[face].tiers[Math.floor((roll.value-1)/2)];
+  const value = roll.value;
+  if (roll.risky && value === 1) {
+    const amount = Math.min(run.hp,Math.max(1,Math.ceil(run.maxHp*.1)));
+    return {face,value,amount,risk:'backlash',text:`Backlash. Lose ${amount} HP.`};
+  }
+  if (roll.risky && value === 2) {
+    return {face,value,amount:0,risk:'fizzle',text:'The tactic fizzles. The enemy will cast.'};
+  }
+  const amount = ENCOUNTER_DICE[face].tiers[Math.floor((value-1)/2)];
   let text;
   switch (face) {
     case 'guard': text = `Block the next ${amount} ${amount === 1 ? 'hit' : 'hits'}.`; break;
@@ -558,11 +567,28 @@ export function resolveEncounterDie(run) {
   if (run.phase !== 'encounter' || !validRoll(run)) return false;
   const outcome = encounterOutcome(run);
   if (!outcome) return false;
-  const {face,amount,value} = outcome;
+  const {face,amount,value,risk} = outcome;
   const roll = run.pendingRoll;
   const caster = run.enemies[roll.caster];
   run.pendingRoll = null;
   run.phase = 'running';
+  if (risk) {
+    run.tactics = null;
+    if (risk === 'backlash') {
+      run.hp -= amount;
+      run.hero.hit = .2;
+      flash(run,run.hero,`−${amount} HP`,'#fb9d91');
+      if (!run.hp) {
+        run.phase = 'lost';
+        run.message = `Fell on floor ${run.floor} · Dice backlash`;
+        return true;
+      }
+    }
+    castSpell(run,caster,roll);
+    const summary = risk === 'backlash' ? `Backlash cost ${amount} HP` : 'Tactic fizzled';
+    run.message = `Rolled ${value} · ${summary} · ${run.message}`;
+    return true;
+  }
   run.tactics = {room:roll.room};
   if (face === 'guard' || face === 'pierce') run.tactics[face] = amount;
   if (face === 'strike') run.tactics.strikeDamage = amount;

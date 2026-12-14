@@ -128,7 +128,8 @@ function renderEncounter() {
   rollAction.disabled = rolling || roll.slot == null;
   rollAction.textContent = rolling ? 'Rolling…' : outcome ? 'Continue' : 'Roll d6';
   byId('encounter-instruction').textContent = showRoll ? ENCOUNTER_DICE[roll.faces[roll.slot]].name
-    : 'Choose a tactic, then roll. Higher rolls give stronger effects.';
+    : '1: Backlash · 2: No effect · 3–6: Success';
+  byId('roll-result').dataset.risk = rolling ? '' : outcome?.risk ?? '';
   if (rolling) {
     byId('roll-result').textContent = 'Rolling…';
   } else if (outcome) {
@@ -270,11 +271,12 @@ rollAction.addEventListener('click',() => {
   if (rolling) return;
   if (encounterOutcome(run)) {
     if (!resolveEncounterDie(run)) return;
+    if (run.phase === 'lost') screen = 'lost';
     simulationTime = 0;
     encounter.close();
     persist();
     render();
-    byId('pause').focus({preventScroll:true});
+    byId(screen === 'lost' ? 'enter' : 'pause').focus({preventScroll:true});
     return;
   }
   if (!rollEncounterDie(run)) return;

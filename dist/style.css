@@ -308,6 +308,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .rolled-die span {width:8px;height:8px;place-self:center}
 .rolled-die .lit {background:#423438;box-shadow:inset 1px 1px #241e27}
 .roll-result {color:var(--ink);font-weight:700}
+.roll-result[data-risk="backlash"] {color:#ffac9b}
+.roll-result[data-risk="fizzle"] {color:var(--muted)}
 .is-rolling .rolled-die {animation:tumble 150ms ease-in-out infinite alternate}
 @keyframes tumble {from{transform:translateX(-8px) rotate(-14deg)}to{transform:translateX(8px) rotate(14deg)}}
 
