@@ -40,7 +40,7 @@ export const ENCOUNTER_DICE = {
 
 export const UPGRADES = {
   attack:{label:'Attack', gear:'Weapon', amount:2, effect:'+2 damage per hit'},
-  health:{label:'Health', gear:'Vitality gear', amount:8, effect:'+8 max HP and heal 8'},
+  health:{label:'Health', gear:'Vitality gear', amount:8, healPercent:30, effect:'+8 max HP and heal 30% of max HP'},
   accuracy:{label:'Accuracy', gear:'Scope', amount:2, effect:'+2 percentage points to hit chance'},
   defense:{label:'Defense', gear:'Armor', amount:1, effect:'−1 damage from each enemy hit'},
 };
@@ -64,9 +64,9 @@ export function upgradeGear(run,stat) {
   run.mats -= cost;
   run.gear[stat]++;
   if (stat === 'health') {
-    const bonus = UPGRADES.health.amount;
-    run.hp += bonus;
-    run.maxHp += bonus;
+    const {amount,healPercent} = UPGRADES.health;
+    run.maxHp += amount;
+    run.hp = Math.min(run.maxHp,run.hp + Math.round(run.maxHp*healPercent/100));
   }
   return true;
 }
@@ -302,7 +302,7 @@ export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = LA
 }
 
 export function startRun(seed = Math.floor(Math.random() * 4294967296)) {
-  return loadFloor({seed, floor:1, hp:40, maxHp:40, power:6, baseAccuracy:STARTING_ACCURACY, gold:0, kills:0, loot:0, mats:0,
+  return loadFloor({seed, floor:1, hp:40, maxHp:40, power:8, baseAccuracy:STARTING_ACCURACY, gold:0, kills:0, loot:0, mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
 
