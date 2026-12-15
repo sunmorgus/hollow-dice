@@ -44,12 +44,12 @@ export const UPGRADES = {
   accuracy:{label:'Accuracy', gear:'Scope', amount:2, effect:'+2 percentage points to hit chance'},
   defense:{label:'Defense', gear:'Armor', amount:1, effect:'−1 damage from each enemy hit'},
 };
-const BASE_ACCURACY = 94;
+const STARTING_ACCURACY = 75;
 
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
   return {attack:run.power + attack * UPGRADES.attack.amount, health:run.maxHp,
-    accuracy:Math.min(100,BASE_ACCURACY + accuracy * UPGRADES.accuracy.amount),
+    accuracy:Math.min(100,(run.baseAccuracy ?? STARTING_ACCURACY) + accuracy * UPGRADES.accuracy.amount),
     defense:defense * UPGRADES.defense.amount};
 }
 
@@ -302,7 +302,7 @@ export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = LA
 }
 
 export function startRun(seed = Math.floor(Math.random() * 4294967296)) {
-  return loadFloor({seed, floor:1, hp:55, maxHp:55, power:9, gold:0, kills:0, loot:0, mats:0,
+  return loadFloor({seed, floor:1, hp:40, maxHp:40, power:6, baseAccuracy:STARTING_ACCURACY, gold:0, kills:0, loot:0, mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
 
@@ -316,8 +316,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,roomLayout,pendingRoll,tactics,arrows} = run;
-  return {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,roomLayout,pendingRoll,tactics,arrows};
+  const {seed,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,roomLayout,pendingRoll,tactics,arrows} = run;
+  return {seed,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,roomLayout,pendingRoll,tactics,arrows};
 }
 
 export function restore(data) {
@@ -326,7 +326,8 @@ export function restore(data) {
   if (!Array.isArray(data.enemies) || !Array.isArray(data.chests) || !data.hero) return null;
   const legacyArena = data.enemies.some(enemy => enemy.kind === 'boss') ? 'expanded' : 'classic';
   const world = loadFloor(data,data.arenaLayout ?? legacyArena,data.roomLayout ?? 'classic');
-  const restored = {...world,...data,mats:data.mats ?? data.loot ?? 0,
+  // Older saves used 94% base accuracy before it became a saved stat.
+  const restored = {...world,...data,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear:{attack:0,health:0,accuracy:0,defense:0,...data.gear},hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
   if (restored.phase === 'encounter' && !validRoll(restored)) {

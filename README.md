@@ -22,7 +22,7 @@ Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**
 2. **Choose a tactic and roll.** When a boss or Gravecaller prepares its first spell, pick one of two offered tactics and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. Tap **Continue** to resume combat.
 3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense.
 
-Health carries over between floors. Tonics restore **18–30% of max HP**, capped at missing health. Use **Pause** to stop the action or tap the speed button to cycle through **1×, 1.5×, and 2×**.
+New runs start with **6 attack, 40 max health, and 75% accuracy**. Health carries over between floors. Tonics restore **18–30% of max HP**, capped at missing health. Use **Pause** to stop the action or tap the speed button to cycle through **1×, 1.5×, and 2×**.
 
 ### Floor milestones
 
