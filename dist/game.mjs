@@ -7,6 +7,8 @@ const KING_INDEX = -2;
 const GRAVECALLER_INDEX = -3;
 const SWARM_ANGLES = Array.from({length:8},(_,i) => [Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const CHASE_DISTANCE = .78;
+const LARGE_ROOM_LAYOUT = 'halls';
+const hallOffsets = [[0,0],[3,0],[-3,0],[0,-3],[0,3],[-3,3],[3,-3]];
 const attacks = new WeakMap();
 
 export function attackAnimation(actor) {
@@ -167,7 +169,7 @@ function archerPost(room,map) {
   return perimeter.reduce((best,point) => distanceToNearest(point) > distanceToNearest(best) ? point : best);
 }
 
-export function generate(seed, floor, arenaLayout = 'dedicated') {
+export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = LARGE_ROOM_LAYOUT) {
   const random = rng((seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0);
   const map = new Uint8Array(SIZE * SIZE);
   const rooms = [];
@@ -178,12 +180,23 @@ export function generate(seed, floor, arenaLayout = 'dedicated') {
   const bossFloor = floor % BOSS_INTERVAL === 0;
   const dedicatedArena = bossFloor && arenaLayout === 'dedicated';
 
+  const tall = (seed ^ floor) & 1;
+  const halls = !bossFloor && roomLayout === LARGE_ROOM_LAYOUT;
+  const firstHall = 1 + (((seed >>> 2) ^ floor) & 1);
+  const secondHall = roomCount - 2;
+
   function addRoom(cell, size) {
-    const width = size ?? 7 + random(3);
-    const height = size ?? 7 + random(3);
-    const left = 2 + cell % GRID * CELL + (size ? Math.floor((11-size)/2) : random(3));
-    const top = 2 + Math.floor(cell / GRID) * CELL + (size ? Math.floor((11-size)/2) : random(3));
+    const hall = halls && (rooms.length === firstHall || floor >= 9 && rooms.length === secondHall);
+    const w = size ?? 7 + random(3);
+    const h = size ?? 7 + random(3);
+    const insetX = size ? Math.floor((11-size)/2) : random(3);
+    const insetY = size ? Math.floor((11-size)/2) : random(3);
+    const width = hall ? 11-tall : w;
+    const height = hall ? 10+tall : h;
+    const left = 2 + cell % GRID * CELL + (hall ? 0 : insetX);
+    const top = 2 + Math.floor(cell / GRID) * CELL + (hall ? 0 : insetY);
     const room = {cell,left,top,width,height,x:left + (width >> 1),y:top + (height >> 1)};
+    if (hall) room.hall = true;
     for (let y = top; y < top + height; y++) map.fill(1, tile(left,y), tile(left + width,y));
     seen.add(cell);
     rooms.push(room);
@@ -246,29 +259,34 @@ export function generate(seed, floor, arenaLayout = 'dedicated') {
     let count = 1;
     if (i && floor >= 15 && packRoll < 2) count = 3;
     else if (packRoll < (floor >= 9 ? 6 : floor >= 5 ? 5 : 4)) count = 2;
+    if (room.hall) count = Math.max(count,floor < 4 ? 2 : floor < 15 ? 3 : 4);
     if (leaderRoom) count = 4;
     if (bossRoom) count = Math.min(2,count);
     if (dedicatedArena && i === 0) count = 0;
     const slots = [1,2,3,4,5,6];
     function place() {
-      const [dx,dy] = offsets[slots.splice(random(slots.length),1)[0]];
+      const positions = room.hall ? hallOffsets : offsets;
+      const [dx,dy] = positions[slots.splice(random(slots.length),1)[0]];
       return {x:room.x+dx+.5,y:room.y+dy+.5};
     }
-    function spawn(index,kind) {
+    function spawn(index,kind,wing) {
       const type = enemyType(index,kind);
       const regularBonus = kind === 'boss' || kind === 'leader' ? 0 : 2 + Math.floor(floor/8);
       const hp = kind === 'boss' ? bossHealth(floor) : type.hp + floorHealth + regularBonus;
       const position = place();
       const spawnPoint = index === ARCHER_INDEX ? archerPost(room,map) : position;
       const enemy = {...spawnPoint,index,kind,hp,maxHp:hp,cooldown:kind === 'boss' ? .65 : .52,hit:0};
+      if (wing && index !== ARCHER_INDEX) enemy.wing = wing;
       if (kind === 'boss') enemy.balanceVersion = BOSS_BALANCE_VERSION;
       enemies.push(enemy);
     }
     for (let n = 0; n < count; n++) {
       const debut = floor % 5 === 0 && (dedicatedArena ? bossRoom && n === 0 : i === 0);
       const index = debut ? newest : random(newest+1);
-      const archer = floor >= 5 && !bossRoom && (i === 1 && n === 0 || leaderRoom && n === 3);
-      spawn(archer ? ARCHER_INDEX : index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined);
+      const firstArcher = floor >= 5 && i === (halls ? firstHall : 1);
+      const archer = !bossRoom && (firstArcher && n === 0 || leaderRoom && n === 3);
+      const wing = room.hall && n > (firstArcher ? 1 : 0) ? (n%2 ? 1 : -1) : 0;
+      spawn(archer ? ARCHER_INDEX : index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined,wing);
     }
     if (bossRoom) spawn(chooseBoss(seed,floor),'boss');
     if (leaderRoom) spawn(0,'leader');
@@ -280,7 +298,7 @@ export function generate(seed, floor, arenaLayout = 'dedicated') {
       chests.push({...position,opened:false,reward,extraTonic});
     }
   });
-  return {map,rooms,start,exit,enemies,chests,arenaLayout};
+  return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
 }
 
 export function startRun(seed = Math.floor(Math.random() * 4294967296)) {
@@ -288,8 +306,8 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296)) {
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
 
-function loadFloor(run,arenaLayout) {
-  const world = generate(run.seed,run.floor,arenaLayout);
+function loadFloor(run,arenaLayout,roomLayout) {
+  const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
     phase:'running', cooldown:0, exitTime:0, effects:[], arrows:[], revival:null, pendingRoll:null, tactics:null, message:boss
@@ -298,8 +316,8 @@ function loadFloor(run,arenaLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,pendingRoll,tactics,arrows} = run;
-  return {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,pendingRoll,tactics,arrows};
+  const {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,roomLayout,pendingRoll,tactics,arrows} = run;
+  return {seed,floor,hp,maxHp,power,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,roomLayout,pendingRoll,tactics,arrows};
 }
 
 export function restore(data) {
@@ -307,7 +325,7 @@ export function restore(data) {
   // Keep the saved encounters and reconstruct their original floor geometry.
   if (!Array.isArray(data.enemies) || !Array.isArray(data.chests) || !data.hero) return null;
   const legacyArena = data.enemies.some(enemy => enemy.kind === 'boss') ? 'expanded' : 'classic';
-  const world = loadFloor(data,data.arenaLayout ?? legacyArena);
+  const world = loadFloor(data,data.arenaLayout ?? legacyArena,data.roomLayout ?? 'classic');
   const restored = {...world,...data,mats:data.mats ?? data.loot ?? 0,
     gear:{attack:0,health:0,accuracy:0,defense:0,...data.gear},hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
@@ -402,6 +420,15 @@ function retreat(enemy,hero,room,dt,distance) {
     y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,
       hero.y + (distance ? (enemy.y-hero.y)/distance : 0)*panicRange)),
   };
+  if (room.hall && enemy.index === ARCHER_INDEX && gap(target,hero) <= distance) {
+    // Along a wall, back away sideways if the direct route is blocked.
+    for (const [dx,dy] of directions) {
+      if (dx*(enemy.x-hero.x)+dy*(enemy.y-hero.y) < 0) continue;
+      const side = {x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,enemy.x+dx)),
+        y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,enemy.y+dy))};
+      if (gap(side,hero) > gap(target,hero)) Object.assign(target,side);
+    }
+  }
   if (gap(target,hero) <= distance) return;
   moveToward(enemy,target,dt*2.15);
   enemy.fleeing = enemy.walking;
@@ -420,10 +447,32 @@ function swarmTargets(hero,room) {
   return targets;
 }
 
+function flankPoint(enemy,hero,room,lead,dt) {
+  if (!enemy.wing || enemy.flankTime >= 1.15) return;
+  const angle = Math.atan2(lead.y-hero.y,lead.x-hero.x);
+  if (gap(enemy,hero) > 1.35) {
+    for (const offset of [1.8,1.25,.8]) {
+      const turn = angle+enemy.wing*offset;
+      const side = {x:hero.x+Math.cos(turn)*2.35,y:hero.y+Math.sin(turn)*2.35};
+      if (!inRoom(side,room)) continue;
+      if (gap(enemy,side) <= .42) break;
+      enemy.flankTime = (enemy.flankTime ?? 0)+dt;
+      return side;
+    }
+  }
+  enemy.flankTime = 1.15;
+}
+
 function spreadPack(pack,hero,room,dt) {
   const slots = swarmTargets(hero,room);
+  const lead = pack.find(enemy => !enemy.wing) ?? pack[0];
   pack.sort((a,b) => gap(a,hero)-gap(b,hero));
   for (const enemy of pack) {
+    const flank = enemy !== lead && flankPoint(enemy,hero,room,lead,dt);
+    if (flank) {
+      steerAroundPack(enemy,flank,pack,room,dt,3.15);
+      continue;
+    }
     // Reserve the close ring first. Extra enemies wait just outside melee range.
     const candidates = slots.filter(slot => gap(slot,hero) <= MELEE_RANGE);
     const available = candidates.length ? candidates : slots;
@@ -434,9 +483,9 @@ function spreadPack(pack,hero,room,dt) {
   }
 }
 
-function steerAroundPack(enemy,target,pack,room,dt) {
+function steerAroundPack(enemy,target,pack,room,dt,speed = 2.8) {
   const before = {x:enemy.x,y:enemy.y};
-  const step = dt*2.8;
+  const step = dt*speed;
   const blocker = () => pack.find(other => other !== enemy && gap(enemy,other) < .64
       && gap(enemy,other) < gap(before,other));
   moveToward(enemy,target,step);
@@ -584,7 +633,8 @@ function shootArrows(run,room,dt,random) {
     archer.cooldown -= dt;
     const type = enemyType(archer.index,archer.kind);
     const distance = gap(archer,run.hero);
-    if (archer.fleeing || archer.cooldown > 0 || distance > type.range) continue;
+    const range = type.range + (room.hall ? 1.5 : 0);
+    if (archer.fleeing || archer.cooldown > 0 || distance > range) continue;
     const target = {...run.hero};
     const dx = (target.x-archer.x)/(distance || 1);
     const dy = (target.y-archer.y)/(distance || 1);
