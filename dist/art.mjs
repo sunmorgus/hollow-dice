@@ -68,8 +68,8 @@ const floorLayers = new WeakMap();
 const floorThemes = [
   {kind:'dungeon',stone:['#302b3d','#3a3248','#352e43','#3c334c'],mortar:'#251f31',
     edge:'#574665',detail:'#b19378',wall:'#242737',lamp:['#d27a3b','#ffdea0','#ffab5445']},
-  {kind:'violet',stone:['#382645','#442a56','#492f5c','#412b52'],mortar:'#281b39',
-    edge:'#694981',detail:'#8fcd8c',wall:'#291e3b',lamp:['#58b872','#dcf8b8','#84dc8555']},
+  {kind:'dungeon',stone:['#382645','#442a56','#492f5c','#412b52'],mortar:'#281b39',
+    edge:'#694981',detail:'#a987bd',wall:'#291e3b',lamp:['#58b872','#dcf8b8','#84dc8555']},
   {kind:'lava',stone:['#34292e','#3d2e32','#46333a','#3d3036'],mortar:'#211d26',
     edge:'#76504b',detail:'#e59563',wall:'#3a2229',backdrop:'#351923',shade:'#30101a99'},
   {kind:'grove',stone:['#8f7d50','#958458','#a08e60','#96855b'],mortar:'#434c2c',
@@ -84,15 +84,6 @@ function drawDepthTile(box,left,top,variation,theme) {
   const ink = (x,y,w,h,color) => box(left+x,top+y,w,h,color);
   ink(0,0,TILE,TILE,theme.stone[variation%4]);
   switch (theme.kind) {
-    case 'violet':
-      // Stepped mosaic with a rune in its center.
-      for (let row=0;row<7;row++) {
-        const span = 2+2*Math.min(row,6-row);
-        ink(12-span,5+row*2,span*2+1,2,row%2 ? theme.edge : theme.mortar);
-      }
-      ink(11,9,3,8,theme.detail);
-      ink(8,12,9,2,theme.detail);
-      break;
     case 'lava': {
       // Irregular plates with occasional hot seams.
       const seam = variation%5 === 0 ? theme.detail : theme.mortar;
@@ -216,6 +207,7 @@ function terrainLayer(run,theme) {
   const surface = document.createElement('canvas');
   surface.width = surface.height = SIZE*TILE;
   const ctx = surface.getContext('2d');
+  const torches = [];
   function box(x,y,w,h,color) {
     ctx.fillStyle = color;
     ctx.fillRect(x,y,w,h);
@@ -240,12 +232,10 @@ function terrainLayer(run,theme) {
       if (!aboveFloor && !walkable(x,y-1) && !walkable(x+1,y) && !walkable(x-1,y)) continue;
       drawBorderTile(box,left,top,variation,theme,aboveFloor);
       if (theme.lamp && aboveFloor && variation%5 === 0) {
-        const [flame,core,halo] = theme.lamp;
+        const halo = theme.lamp[2];
         box(left+8,top+10,9,12,theme.mortar);
         box(left+11,top+10,4,10,theme.edge);
-        box(left+9,top+7,7,7,flame);
-        box(left+11,top+8,4,5,core);
-        box(left+12,top+5,2,6,flame);
+        torches.push({x:left+12,y:top+12,phase:variation%11});
         const glow = ctx.createRadialGradient(left+12,top+12,1,left+12,top+12,29);
         glow.addColorStop(0,halo);
         glow.addColorStop(1,halo.slice(0,7)+'00');
@@ -253,8 +243,9 @@ function terrainLayer(run,theme) {
       }
     }
   }
-  floorLayers.set(run.map,surface);
-  return surface;
+  const layer = {surface,torches};
+  floorLayers.set(run.map,layer);
+  return layer;
 }
 
 const spriteImages = new Map();
@@ -340,7 +331,23 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   const theme = floorThemes[((run?.floor ?? 1)-1)%floorThemes.length];
   box(0,0,width,height,theme.backdrop ?? '#100e19');
   if (!hero) return;
-  ctx.drawImage(terrainLayer(run,theme),-origin.x,-origin.y);
+  const terrain = terrainLayer(run,theme);
+  ctx.drawImage(terrain.surface,-origin.x,-origin.y);
+  if (theme.lamp) {
+    const [flame,core] = theme.lamp;
+    const beat = reducedMotion ? 0 : Math.floor(time*8);
+    for (const torch of terrain.torches) {
+      const x = torch.x-origin.x;
+      const y = torch.y-origin.y;
+      if (x < -8 || x > width+8 || y < -8 || y > height+8) continue;
+      const frame = reducedMotion ? 1 : ((beat+torch.phase)*7)%5;
+      const lean = frame%3-1;
+      const rise = frame%2;
+      box(x-3,y-5,7,7,flame);
+      box(x-1+lean,y-7-rise,2,5+rise,flame);
+      box(x-1,y-4,3,4+rise,core);
+    }
+  }
 
   function coordinates(item) {
     return [Math.round(item.x*TILE-origin.x),Math.round(item.y*TILE-origin.y)];
