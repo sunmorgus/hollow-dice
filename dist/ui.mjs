@@ -2,7 +2,11 @@ import { ENCOUNTER_DICE, UPGRADES, encounterOutcome, enemiesLeft, enemyType, her
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawScene } from './art.mjs';
 
-const byId = id => document.getElementById(id);
+const elements = new Map();
+const byId = id => {
+  if (!elements.has(id)) elements.set(id,document.getElementById(id));
+  return elements.get(id);
+};
 const key = 'hollow-dice-auto-v1';
 const canvas = byId('scene');
 const guide = byId('guide');
@@ -40,6 +44,20 @@ let lastSave = 0;
 let shown = '';
 const camera = {x:run.hero.x*25,y:run.hero.y*25};
 let floor = run.floor;
+let frameRequest = 0;
+let lastPaint = -Infinity;
+let needsPaint = true;
+let narrowCanvas = false;
+const paintInterval = 1000/30;
+
+function requestFrame() {
+  if (!frameRequest && !document.hidden) frameRequest = requestAnimationFrame(frame);
+}
+
+function invalidateScene() {
+  needsPaint = true;
+  requestFrame();
+}
 
 function persist() {
   try {
@@ -143,6 +161,7 @@ function renderEncounter() {
 }
 
 function render(remaining = enemiesLeft(run)) {
+  invalidateScene();
   byId('floor').textContent = String(run.floor).padStart(2,'0');
   byId('health').textContent = `${run.hp} / ${run.maxHp}`;
   byId('health-bar').style.width = `${run.hp / run.maxHp * 100}%`;
@@ -198,9 +217,18 @@ function pause() {
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function frame(time) {
-  const dt = Math.min((time - (last || time))/1000,.042);
+  frameRequest = 0;
+  if (document.hidden) return;
+  const active = screen === 'play' && run.phase === 'running' && !guide.open && !reset.open && !equipment.open;
+  const elapsed = time-lastPaint;
+  if (active && elapsed < paintInterval-.5) {
+    requestFrame();
+    return;
+  }
+  const dt = Math.min((time - (last || time))/1000,.1);
   last = time;
-  if (screen === 'play' && run.phase === 'running' && !guide.open && !reset.open && !equipment.open) {
+  lastPaint = Number.isFinite(elapsed) ? time-elapsed%paintInterval : time;
+  if (active) {
     simulationTime += dt * speed;
     while (simulationTime >= step && run.phase === 'running') {
       run = tick(run,step);
@@ -226,17 +254,23 @@ function frame(time) {
   const smoothing = floor === run.floor ? Math.min(1,dt*13) : 1;
   floor = run.floor;
   camera.x += (run.hero.x*25-camera.x)*smoothing;
-  const framing = run.phase === 'encounter' && canvas.clientWidth < 600 ? 28 : 0;
+  const framing = run.phase === 'encounter' && narrowCanvas ? 28 : 0;
   camera.y += (run.hero.y*25 + framing-camera.y)*smoothing;
-  drawScene(canvas,run,camera,time/1000,enemyType,reducedMotion.matches);
-  requestAnimationFrame(frame);
+  if (active || needsPaint) {
+    drawScene(canvas,run,camera,time/1000,enemyType,reducedMotion.matches);
+    needsPaint = false;
+  }
+  if (active) requestFrame();
+  else last = 0;
 }
 
 new ResizeObserver(entries => {
   const {width,height} = entries[0].contentRect;
-  const zoom = width < 600 ? 1.2 : 1;
+  narrowCanvas = width < 600;
+  const zoom = narrowCanvas ? 1.2 : 1;
   canvas.width = Math.max(1,Math.round(width/zoom));
   canvas.height = Math.max(1,Math.round(height/zoom));
+  invalidateScene();
 }).observe(canvas);
 byId('enter').addEventListener('click',() => {
   start(screen === 'lost');
@@ -318,7 +352,16 @@ byId('restart').addEventListener('click',() => reset.showModal());
 byId('confirm').addEventListener('click',() => start(true));
 window.addEventListener('pagehide',persist);
 document.addEventListener('visibilitychange',() => {
-  if (document.hidden) persist();
+  if (document.hidden) {
+    persist();
+    cancelAnimationFrame(frameRequest);
+    frameRequest = 0;
+    last = 0;
+    simulationTime = 0;
+  } else invalidateScene();
 });
+for (const dialog of [guide,reset,equipment,shop,encounter]) {
+  dialog.addEventListener('close',invalidateScene);
+}
+reducedMotion.addEventListener('change',invalidateScene);
 render();
-requestAnimationFrame(frame);

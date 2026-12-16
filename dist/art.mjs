@@ -176,6 +176,76 @@ function terrainLayer(run) {
   return surface;
 }
 
+const spriteImages = new Map();
+const lightingLayers = new WeakMap();
+const effectImages = new Map();
+
+function spriteImage(key,scale,facing,hue,hit) {
+  const cacheKey = [key,scale,facing < 0,hue || 0,hit].join(',');
+  const cached = spriteImages.get(cacheKey);
+  if (cached) return cached;
+  const rows = sprites[key];
+  const columns = Math.max(...rows.map(row => row.length));
+  const image = document.createElement('canvas');
+  image.width = columns*scale;
+  image.height = rows.length*scale;
+  const ctx = image.getContext('2d');
+  if (hue) ctx.filter = `hue-rotate(${hue}deg)`;
+  if (hit) ctx.filter = hue ? ctx.filter+' brightness(1.6)' : 'brightness(1.6)';
+  for (let line=0;line<rows.length;line++) {
+    for (let col=0;col<rows[line].length;col++) {
+      const color = shades[rows[line][col]];
+      if (!color) continue;
+      ctx.fillStyle = color;
+      const x = facing < 0 ? rows[0].length-1-col : col;
+      ctx.fillRect(x*scale,line*scale,scale,scale);
+    }
+  }
+  // Bound memory across long runs with many enemy color variants.
+  if (spriteImages.size >= 96) spriteImages.delete(spriteImages.keys().next().value);
+  spriteImages.set(cacheKey,image);
+  return image;
+}
+
+function effectImage(text,color) {
+  const key = color+'|'+text;
+  const cached = effectImages.get(key);
+  if (cached) return cached;
+  const image = document.createElement('canvas');
+  const ctx = image.getContext('2d');
+  ctx.font = 'bold 14px system-ui';
+  image.width = Math.ceil(ctx.measureText(text).width)+8;
+  image.height = 26;
+  ctx.font = 'bold 14px system-ui';
+  ctx.textAlign = 'center';
+  ctx.strokeStyle = '#10191b';
+  ctx.lineWidth = 3;
+  ctx.fillStyle = color;
+  ctx.strokeText(text,image.width/2,18);
+  ctx.fillText(text,image.width/2,18);
+  if (effectImages.size >= 96) effectImages.delete(effectImages.keys().next().value);
+  effectImages.set(key,image);
+  return image;
+}
+
+function lightingLayer(canvas) {
+  const radius = Math.ceil(Math.max(canvas.width,canvas.height)*.64);
+  const cached = lightingLayers.get(canvas);
+  if (cached?.radius === radius) return cached;
+  const image = document.createElement('canvas');
+  image.width = image.height = radius*2;
+  const ctx = image.getContext('2d');
+  const glow = ctx.createRadialGradient(radius,radius,12,radius,radius,radius);
+  glow.addColorStop(0,'#e4bd9b22');
+  glow.addColorStop(.48,'#121e2600');
+  glow.addColorStop(1,'#0b1019c9');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0,0,image.width,image.height);
+  const layer = {image,radius};
+  lightingLayers.set(canvas,layer);
+  return layer;
+}
+
 export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false) {
   const ctx = canvas.getContext('2d');
   const {width,height} = canvas;
@@ -193,12 +263,20 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   function coordinates(item) {
     return [Math.round(item.x*TILE-origin.x),Math.round(item.y*TILE-origin.y)];
   }
+  function visible(item) {
+    const x = item.x*TILE-origin.x;
+    const y = item.y*TILE-origin.y;
+    return x >= -100 && x <= width+100 && y >= -100 && y <= height+120;
+  }
   const [hx,hy] = coordinates(hero);
-  const glow = ctx.createRadialGradient(hx,hy,12,hx,hy,Math.max(width,height)*.64);
-  glow.addColorStop(0,'#e4bd9b22');
-  glow.addColorStop(.48,'#121e2600');
-  glow.addColorStop(1,'#0b1019c9');
-  box(0,0,width,height,glow);
+  const light = lightingLayer(canvas);
+  const lightLeft = hx-light.radius;
+  const lightTop = hy-light.radius;
+  ctx.drawImage(light.image,lightLeft,lightTop);
+  if (lightLeft > 0) box(0,0,lightLeft,height,'#0b1019c9');
+  if (lightTop > 0) box(0,0,width,lightTop,'#0b1019c9');
+  if (lightLeft+light.image.width < width) box(lightLeft+light.image.width,0,width-lightLeft-light.image.width,height,'#0b1019c9');
+  if (lightTop+light.image.height < height) box(0,lightTop+light.image.height,width,height-lightTop-light.image.height,'#0b1019c9');
   function health(x,y,ratio,color) {
     box(x-14,y,28,5,'#10191b');
     if (ratio > 0) box(x-13,y+1,Math.ceil(26*ratio),3,color);
@@ -243,7 +321,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
 
   function sprite(item,key,scale,bob,face,hue) {
     const [x,y] = coordinates(item);
-    if (x < -40 || x > width+40 || y < -40 || y > height+40) return;
+    if (x < -60 || x > width+60 || y < -10 || y > height+100) return;
     box(x-10,y-1,20,3,'#141e22');
     const rows = sprites[key];
     const silhouette = rows[0].length;
@@ -256,14 +334,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const shiftY = direction && attack.kind !== 'spell' ? attack.dy/direction*recoil*push : 0;
     const facing = attack && Math.abs(attack.dx) > .06 ? Math.sign(attack.dx) : face;
     const top = y-rows.length*scale+bob+shiftY;
-    ctx.save();
-    if (hue) ctx.filter = `hue-rotate(${hue}deg)`;
-    if (item.hit > 0) ctx.filter = hue ? ctx.filter + ' brightness(1.6)' : 'brightness(1.6)';
-    rows.forEach((row,line) => [...row].forEach((pixel,col) => {
-      const color = shades[pixel];
-      if (color) box(x + shiftX + ((facing < 0 ? silhouette-1-col : col) - silhouette/2)*scale,top+line*scale,scale,scale,color);
-    }));
-    ctx.restore();
+    const image = spriteImage(key,scale,facing,hue,item.hit > 0);
+    ctx.drawImage(image,Math.round(x+shiftX-silhouette*scale/2),Math.round(top));
     if (attack) drawAttack(x,y,attack,scale);
     return {x,y:top};
   }
@@ -273,6 +345,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   box(ex-10,ey-9,20,18,'#141f25');
   for (let i = 0; i < 4; i++) box(ex-8,ey-7+i*4,16,2,open ? '#80c7a7' : '#465a60');
   for (const chest of run.chests) {
+    if (!visible(chest)) continue;
     const [x,y] = coordinates(chest);
     box(x-10,y-14,20,14,'#141d20');
     box(x-8,y-11,16,9,chest.opened ? '#69543e' : '#986135');
@@ -281,7 +354,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   }
   const pendingCorpse = run.pendingRoll?.kind === 'revive' ? run.enemies[run.pendingRoll.target] : null;
   for (const item of run.enemies) {
-    if (item.hp || !['minion','bossMinion'].includes(item.kind)) continue;
+    if (item.hp || !visible(item) || !['minion','bossMinion'].includes(item.kind)) continue;
     const [x,y] = coordinates(item);
     box(x-11,y-5,22,5,'#181423');
     box(x-9,y-5,13,2,'#8f8478');
@@ -295,7 +368,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     }
   }
   for (const item of run.enemies) {
-    if (!item.rising) continue;
+    if (!item.rising || !visible(item)) continue;
     const [x,y] = coordinates(item);
     const progress = 1-item.rising/.95;
     const radius = Math.round(8+progress*15);
@@ -315,7 +388,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     }
     ctx.restore();
   }
-  const entities = [hero,...run.enemies.filter(enemy => enemy.hp)].sort((a,b) => a.y-b.y); 
+  const entities = [hero,...run.enemies.filter(enemy => enemy.hp && visible(enemy))].sort((a,b) => a.y-b.y);
   for (const item of entities) {
     if (item === hero) {
       const pos = sprite(hero,'hero',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
@@ -348,6 +421,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     }
   }
   for (const arrow of run.arrows) {
+    if (!visible(arrow)) continue;
     const [x,y] = coordinates(arrow);
     const pulse = Math.floor(time*22)%3;
     for (let i = 4; i > 0; i--) {
@@ -363,16 +437,12 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     box(x-1,y-15,3,4,'#fff2ae');
   }
   for (const effect of run.effects) {
+    if (!visible(effect)) continue;
     const [x,y] = coordinates(effect);
     ctx.globalAlpha = Math.min(1,effect.time*4);
-    ctx.font = 'bold 14px system-ui';
-    ctx.textAlign = 'center';
-    ctx.strokeStyle = '#10191b';
-    ctx.lineWidth = 3;
-    ctx.fillStyle = effect.color;
+    const image = effectImage(effect.text,effect.color);
     const top = y-41-(.72-effect.time)*27;
-    ctx.strokeText(effect.text,x,top);
-    ctx.fillText(effect.text,x,top);
+    ctx.drawImage(image,Math.round(x-image.width/2),Math.round(top-18));
   }
   ctx.globalAlpha = 1;
 }

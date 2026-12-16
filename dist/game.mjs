@@ -353,21 +353,30 @@ export function stairOpen(run) {
   return run.enemies.every(enemy => !enemy.hp) && run.chests.every(chest => chest.opened);
 }
 
+const pathWorkspaces = new WeakMap();
+
 function plan(run) {
   const start = tile(Math.floor(run.hero.x),Math.floor(run.hero.y));
-  const previous = new Int32Array(run.map.length).fill(-1);
+  let workspace = pathWorkspaces.get(run.map);
+  if (!workspace) {
+    workspace = {previous:new Int32Array(run.map.length),queue:new Int32Array(run.map.length),candidates:new Map()};
+    pathWorkspaces.set(run.map,workspace);
+  }
+  const {previous,queue,candidates} = workspace;
+  previous.fill(-1);
   previous[start] = start;
-  const queue = [start];
-  const candidates = new Map();
+  queue[0] = start;
+  let queued = 1;
+  candidates.clear();
   function mark(target, kind) {
     candidates.set(tile(Math.floor(target.x),Math.floor(target.y)),{target,kind});
   }
   if (stairOpen(run)) mark(run.exit,'exit');
   else {
-    run.chests.filter(chest => !chest.opened).forEach(chest => mark(chest,'chest'));
-    run.enemies.filter(enemy => enemy.hp).forEach(enemy => mark(enemy,'enemy'));
+    for (const chest of run.chests) if (!chest.opened) mark(chest,'chest');
+    for (const enemy of run.enemies) if (enemy.hp) mark(enemy,'enemy');
   }
-  for (let i = 0; i < queue.length; i++) {
+  for (let i = 0; i < queued; i++) {
     const cell = queue[i];
     if (candidates.has(cell)) {
       run.goal = candidates.get(cell);
@@ -383,7 +392,7 @@ function plan(run) {
       const next = tile(x+dx,y+dy);
       if (x+dx < 0 || x+dx >= SIZE || !run.map[next] || previous[next] !== -1) continue;
       previous[next] = cell;
-      queue.push(next);
+      queue[queued++] = next;
     }
   }
 }

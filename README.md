@@ -35,6 +35,10 @@ New runs start with **8 attack, 40 max health, and 75% accuracy**. Health carrie
 
 Runs, pending dice choices, and rolled results save in your browser. To resume a local run, use the same browser and address.
 
+## Performance
+
+The game draws at up to 30 FPS with combat simulated at 60 steps per second. Sprites, lighting, and damage labels use cached images. Objects outside the view are skipped, and pathfinding reuses its working buffers. Paused screens draw only when needed. Hidden tabs stop simulation and rendering until you return.
+
 ## Code map
 
 | File | What it does |
