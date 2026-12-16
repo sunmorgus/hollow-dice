@@ -46,9 +46,9 @@ export const UPGRADES = {
 };
 export const HERO_CLASSES = {
   knight:{name:'Knight',weapon:'Sword',attack:8,health:40,accuracy:75,interval:.43,animation:'slash'},
-  amazon:{name:'Amazon',weapon:'Bow',attack:7,health:34,accuracy:88,interval:.40,range:1.75,animation:'bow'},
+  amazon:{name:'Amazon',weapon:'Bow',attack:7,health:34,accuracy:88,interval:.40,range:5.5,animation:'bow'},
   barbarian:{name:'Barbarian',weapon:'Axe',attack:12,health:52,accuracy:65,interval:.56,animation:'axe'},
-  necromancer:{name:'Necromancer',weapon:'Green fireball',attack:10,health:32,accuracy:78,interval:.52,range:2.05,animation:'green-fire'},
+  necromancer:{name:'Necromancer',weapon:'Green fireball',attack:10,health:32,accuracy:78,interval:.52,range:6.5,animation:'green-fire'},
 };
 
 export function heroClass(id) {
@@ -752,8 +752,7 @@ function strafe(run,enemy,target,room,dt) {
   const dx = hero.x-enemy.x;
   const dy = hero.y-enemy.y;
   const distance = Math.hypot(dx,dy);
-  // Plant for the shot and recovery, then take a brief lateral step.
-  const step = Math.min(dt,run.cooldown)*1.3;
+  const step = dt*1.65;
   const side = strafeSides.get(hero) ?? 1;
   const tangentX = distance ? -dy/distance : 0;
   const tangentY = distance ? dx/distance : 1;
@@ -964,6 +963,7 @@ export function tick(run,dt,random = Math.random) {
   const room = run.rooms.find(room => inRoom(hero,room));
   if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
   if (run.revival && (run.revival.time -= dt) <= 0) run.revival = null;
+  const hpBeforeCombat = run.hp;
   advanceArrows(run,room,dt);
   if (run.phase === 'lost') return run;
   advanceHeroShots(run,room,dt);
@@ -980,8 +980,12 @@ export function tick(run,dt,random = Math.random) {
     fight(run,nearby,dt,random,priority,ranged);
   }
   if (run.phase !== 'running') return run;
-  if (ranged?.target && ranged.threat && run.cooldown > 0 && run.cooldown <= .14) {
-    strafe(run,ranged.threat,ranged.target,room,dt);
+  if (ranged) {
+    if (hero.strafeRoom !== room?.cell) hero.strafeRoom = null;
+    if (room && run.hp < hpBeforeCombat) hero.strafeRoom = room.cell;
+    if (ranged.target && room && hero.strafeRoom === room.cell) {
+      strafe(run,ranged.threat ?? ranged.target,ranged.target,room,dt);
+    }
   }
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
