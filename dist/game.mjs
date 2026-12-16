@@ -349,7 +349,7 @@ export function restore(data) {
 }
 
 function descend(run) {
-  return loadFloor({...run,floor:run.floor+1,power:run.power+1});
+  return loadFloor({...run,floor:run.floor+1,power:run.power+.25});
 }
 
 export function leaveShop(run) {
