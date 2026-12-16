@@ -69,7 +69,7 @@ const floorThemes = [
   {kind:'dungeon',stone:['#302b3d','#3a3248','#352e43','#3c334c'],mortar:'#251f31',
     edge:'#574665',detail:'#b19378',wall:'#242737',lamp:['#d27a3b','#ffdea0','#ffab5445']},
   {kind:'violet',stone:['#382645','#442a56','#492f5c','#412b52'],mortar:'#281b39',
-    edge:'#694981',detail:'#bd89e4',wall:'#291e3b',lamp:['#7955be','#e8c6ff','#ad75ed55']},
+    edge:'#694981',detail:'#8fcd8c',wall:'#291e3b',lamp:['#58b872','#dcf8b8','#84dc8555']},
   {kind:'lava',stone:['#34292e','#3d2e32','#46333a','#3d3036'],mortar:'#211d26',
     edge:'#76504b',detail:'#e59563',wall:'#3a2229',backdrop:'#351923',shade:'#30101a99'},
   {kind:'grove',stone:['#8f7d50','#958458','#a08e60','#96855b'],mortar:'#434c2c',
