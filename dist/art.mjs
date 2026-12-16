@@ -71,7 +71,7 @@ const floorThemes = [
   {kind:'dungeon',stone:['#382645','#442a56','#492f5c','#412b52'],mortar:'#281b39',
     edge:'#694981',detail:'#a987bd',wall:'#291e3b',lamp:['#58b872','#dcf8b8','#84dc8555']},
   {kind:'lava',stone:['#34292e','#3d2e32','#46333a','#3d3036'],mortar:'#211d26',
-    edge:'#76504b',detail:'#e59563',wall:'#3a2229',backdrop:'#351923',shade:'#30101a99'},
+    edge:'#76504b',detail:'#e59563',wall:'#3a2229',shade:'#30101a99'},
   {kind:'grove',stone:['#8f7d50','#958458','#a08e60','#96855b'],mortar:'#434c2c',
     edge:'#78804c',detail:'#b1b775',wall:'#293e26',backdrop:'#202f23',shade:'#10291a70'},
   {kind:'ruins',stone:['#5a4939','#65503d','#5f4c39','#6e5740'],mortar:'#44362e',
@@ -144,20 +144,13 @@ function drawDepthTile(box,left,top,variation,theme) {
 function drawBorderTile(box,left,top,variation,theme,aboveFloor) {
   const ink = (x,y,w,h,color) => box(left+x,top+y,w,h,color);
   switch (theme.kind) {
-    case 'lava': {
-      // Lava pools surround the raised platforms.
-      const offset = variation%8;
-      ink(0,0,TILE,TILE,variation%3 ? '#a6412f' : '#bd4e31');
-      ink(0,4+offset,17,3,'#e96c3b');
-      ink(9,7+offset,16,3,'#f18742');
-      ink(3,20,10,2,'#762b2a');
-      if (variation%4 === 0) ink(15,3,5,3,'#ffb64f');
+    case 'lava':
+      // The stone lip casts a shadow over the lava below.
       if (aboveFloor) {
         ink(0,18,TILE,7,theme.mortar);
         ink(0,18,TILE,2,theme.edge);
       }
       break;
-    }
     case 'grove':
       // Leafy canopies, trunks and patches of undergrowth.
       ink(0,0,TILE,TILE,theme.wall);
@@ -279,6 +272,21 @@ function spriteImage(key,scale,facing,hue,hit) {
   return image;
 }
 
+export function drawEnemyPortrait(canvas,type,boss) {
+  const ctx = canvas.getContext('2d');
+  const {width,height} = canvas;
+  const image = spriteImage(type.sprite,4,1,type.hue,false);
+  const top = Math.floor((height-image.height)/2)+(boss ? 5 : 0);
+  ctx.clearRect(0,0,width,height);
+  ctx.drawImage(image,Math.floor((width-image.width)/2),top);
+  if (boss) {
+    const x = Math.floor(width/2);
+    ctx.fillStyle = '#ffc578';
+    ctx.fillRect(x-5,top-5,10,2);
+    for (const dx of [-5,-1,3]) ctx.fillRect(x+dx,top-8,2,3);
+  }
+}
+
 function effectImage(text,color) {
   const key = color+'|'+text;
   const cached = effectImages.get(key);
@@ -318,6 +326,40 @@ function lightingLayer(canvas,shade) {
   return layer;
 }
 
+const lavaPatterns = new WeakMap();
+
+function lavaPattern(ctx) {
+  const cached = lavaPatterns.get(ctx);
+  if (cached) return cached;
+  const image = document.createElement('canvas');
+  image.width = image.height = TILE*6;
+  const texture = image.getContext('2d');
+  texture.fillStyle = '#a6412f';
+  texture.fillRect(0,0,image.width,image.height);
+  for (let row=0;row<6;row++) {
+    for (let col=0;col<6;col++) {
+      const x = col*TILE;
+      const y = row*TILE;
+      const offset = (row*17+col*13+row*col*3)%14;
+      texture.fillStyle = '#bd4e31';
+      texture.fillRect(x,y+offset,TILE,8);
+      texture.fillStyle = '#e96c3b';
+      texture.fillRect(x,y+offset+2,16,3);
+      texture.fillStyle = '#f18742';
+      texture.fillRect(x+10,y+offset+5,15,2);
+      texture.fillStyle = '#762b2a';
+      texture.fillRect(x+3,y+22,10,2);
+      if (offset%4 === 0) {
+        texture.fillStyle = '#ffb64f';
+        texture.fillRect(x+14,y+offset+2,5,2);
+      }
+    }
+  }
+  const pattern = ctx.createPattern(image,'repeat');
+  lavaPatterns.set(ctx,pattern);
+  return pattern;
+}
+
 export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false) {
   const ctx = canvas.getContext('2d');
   const {width,height} = canvas;
@@ -329,7 +371,12 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.fillRect(Math.round(x),Math.round(y),w,h);
   }
   const theme = floorThemes[((run?.floor ?? 1)-1)%floorThemes.length];
-  box(0,0,width,height,theme.backdrop ?? '#100e19');
+  if (theme.kind === 'lava') {
+    ctx.save();
+    ctx.translate(-origin.x,-origin.y);
+    box(origin.x,origin.y,width,height,lavaPattern(ctx));
+    ctx.restore();
+  } else box(0,0,width,height,theme.backdrop ?? '#100e19');
   if (!hero) return;
   const terrain = terrainLayer(run,theme);
   ctx.drawImage(terrain.surface,-origin.x,-origin.y);

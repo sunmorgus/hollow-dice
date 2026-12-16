@@ -316,8 +316,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,roomLayout,pendingRoll,tactics,arrows} = run;
-  return {seed,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,arenaLayout,roomLayout,pendingRoll,tactics,arrows};
+  const {seed,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows} = run;
+  return {seed,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows};
 }
 
 export function restore(data) {
@@ -616,12 +616,12 @@ function fight(run,nearby,dt,random,priority) {
     const base = type.strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random) - heroStats(run).defense);
     animateAttack(enemy,'lunge',run.hero,.25);
-    hurtHero(run,damage);
+    hurtHero(run,damage,enemy);
     if (run.phase === 'lost') return;
   }
 }
 
-function hurtHero(run,damage) {
+function hurtHero(run,damage,source) {
   if (run.tactics?.guard) {
     run.tactics.guard--;
     flash(run,run.hero,'Blocked','#aedcc2');
@@ -632,7 +632,9 @@ function hurtHero(run,damage) {
   flash(run,run.hero,`−${damage}`,'#fb9d91');
   if (!run.hp) {
     run.phase = 'lost';
-    run.message = `Fell on floor ${run.floor}`;
+    run.defeatedBy = source ? {index:source.index,kind:source.kind} : null;
+    const name = source ? enemyType(source.index,source.kind).name : 'a fireball';
+    run.message = `Defeated by ${name} on floor ${run.floor}`;
   }
 }
 
@@ -653,7 +655,7 @@ function shootArrows(run,room,dt,random) {
     const base = type.strike + depthDamage + tierDamage + (archer.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random)-heroStats(run).defense);
     animateAttack(archer,'fireball',target,.26);
-    run.arrows.push({x:archer.x,y:archer.y,dx,dy,range:distance+.55,room:room.cell,damage});
+    run.arrows.push({x:archer.x,y:archer.y,dx,dy,range:distance+.55,room:room.cell,damage,source:{index:archer.index,kind:archer.kind}});
     archer.cooldown = archer.enraged ? .8 : type.interval;
   }
 }
@@ -666,7 +668,7 @@ function advanceArrows(run,room,dt) {
     arrow.y += arrow.dy*step;
     arrow.range -= step;
     if (gap(arrow,run.hero) <= .48) {
-      hurtHero(run,arrow.damage);
+      hurtHero(run,arrow.damage,arrow.source);
       return false;
     }
     return arrow.range > 0 && inRoom(arrow,room);

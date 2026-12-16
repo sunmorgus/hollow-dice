@@ -33,7 +33,7 @@ New runs start with **8 attack, 40 max health, and 75% accuracy**. Health carrie
 | From floor 10 on regular floors | Gravecallers retreat from the hero, start with four minions, and can repeatedly raise them. Watch for the green resurrection effect, and defeat the Gravecaller to stop the revivals. |
 | Every floor | The dungeon cycles through classic stone, purple masonry with green torchlight, lava platforms, a woodland grove, sandstone ruins, and ice caverns. Lava and other scenery mark areas outside the walking paths. |
 
-Runs, pending dice choices, and rolled results save in your browser. To resume a local run, use the same browser and address.
+Runs, pending dice choices, and rolled results save in your browser. The defeat screen shows the enemy’s name and sprite when an enemy lands the killing blow. Use **Reset** next to **Deepest floor** to clear the record and keep playing your current run. To resume a local run, use the same browser and address.
 
 ## Performance
 

@@ -1,6 +1,6 @@
 import { ENCOUNTER_DICE, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
-import { drawScene } from './art.mjs';
+import { drawEnemyPortrait, drawScene } from './art.mjs';
 
 const elements = new Map();
 const byId = id => {
@@ -11,6 +11,7 @@ const key = 'hollow-dice-auto-v1';
 const canvas = byId('scene');
 const guide = byId('guide');
 const reset = byId('reset');
+const resetBest = byId('reset-best');
 const equipment = byId('equipment');
 const shop = byId('shop');
 const encounter = byId('encounter');
@@ -170,6 +171,7 @@ function render(remaining = enemiesLeft(run)) {
   byId('chests').textContent = `${run.chests.filter(chest => chest.opened).length} / ${run.chests.length}`;
   byId('enemies-left').textContent = remaining;
   byId('best').textContent = best || '—';
+  byId('reset-best-button').disabled = best === 0;
   byId('activity').textContent = screen === 'play' ? run.revival?.text ?? run.message
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
   const overlay = byId('overlay');
@@ -181,8 +183,12 @@ function render(remaining = enemiesLeft(run)) {
   byId('speed').textContent = `${speed}×`;
   if (run.phase === 'shop') renderShop();
   if (run.phase === 'encounter') renderEncounter();
+  const portrait = byId('killer-portrait');
+  const killer = screen === 'lost' ? run.defeatedBy : null;
+  portrait.hidden = !killer;
+  if (killer) drawEnemyPortrait(portrait,enemyType(killer.index,killer.kind),killer.kind === 'boss');
   if (screen === 'lost') {
-    byId('overlay-title').textContent = `Fell on floor ${run.floor}`;
+    byId('overlay-title').textContent = run.message || `Fell on floor ${run.floor}`;
     byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · ${run.gold} gold`;
     byId('enter').textContent = 'New run';
   } else if (screen === 'resume') {
@@ -198,10 +204,10 @@ function render(remaining = enemiesLeft(run)) {
 
 function start(fresh = false) {
   if (fresh) run = startRun();
+  if (fresh || screen === 'ready') best = Math.max(best,run.floor);
   screen = 'play';
   camera.x = run.hero.x*25;
   camera.y = run.hero.y*25;
-  best = Math.max(best,run.floor);
   persist();
   render();
 }
@@ -219,7 +225,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function frame(time) {
   frameRequest = 0;
   if (document.hidden) return;
-  const active = screen === 'play' && run.phase === 'running' && !guide.open && !reset.open && !equipment.open;
+  const active = screen === 'play' && run.phase === 'running' && !guide.open && !reset.open && !resetBest.open && !equipment.open;
   const elapsed = time-lastPaint;
   if (active && elapsed < paintInterval-.5) {
     requestFrame();
@@ -234,7 +240,7 @@ function frame(time) {
       run = tick(run,step);
       simulationTime -= step;
     }
-    best = Math.max(best,run.floor);
+    if (floor !== run.floor) best = Math.max(best,run.floor);
     if (run.phase === 'lost') {
       screen = 'lost';
       persist();
@@ -350,6 +356,12 @@ byId('leave-shop').addEventListener('click',() => {
 });
 byId('restart').addEventListener('click',() => reset.showModal());
 byId('confirm').addEventListener('click',() => start(true));
+byId('reset-best-button').addEventListener('click',() => resetBest.showModal());
+byId('confirm-reset-best').addEventListener('click',() => {
+  best = 0;
+  persist();
+  render();
+});
 window.addEventListener('pagehide',persist);
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) {
@@ -360,7 +372,7 @@ document.addEventListener('visibilitychange',() => {
     simulationTime = 0;
   } else invalidateScene();
 });
-for (const dialog of [guide,reset,equipment,shop,encounter]) {
+for (const dialog of [guide,reset,resetBest,equipment,shop,encounter]) {
   dialog.addEventListener('close',invalidateScene);
 }
 reducedMotion.addEventListener('change',invalidateScene);

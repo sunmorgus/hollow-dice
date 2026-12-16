@@ -29,6 +29,7 @@
       <canvas id="scene" width="520" height="420" role="img" aria-label="Top-down map following the hero through the dungeon"></canvas>
       <div id="overlay" class="overlay">
         <div class="overlay-content">
+          <canvas id="killer-portrait" width="112" height="112" aria-hidden="true" hidden></canvas>
           <h2 id="overlay-title">The descent</h2>
           <p id="overlay-copy">Your hero explores, fights, and opens chests automatically.</p>
           <button id="enter" class="primary">Enter dungeon</button>
@@ -38,7 +39,10 @@
     <div class="toolbar">
       <div class="report">
         <div id="activity" aria-live="polite">Ready to descend</div>
-        <div class="record">Deepest floor <strong id="best">—</strong></div>
+        <div class="record">
+          <span>Deepest floor <strong id="best" aria-live="polite">—</strong></span>
+          <button id="reset-best-button" class="quiet" aria-label="Reset deepest floor">Reset</button>
+        </div>
       </div>
       <div class="controls">
         <button id="speed" class="quiet" aria-label="Game speed 1.5×. Tap to change.">1.5×</button>
@@ -97,6 +101,13 @@
       <h2 id="reset-title">Start a new run?</h2>
       <p>This ends your current run and generates a new dungeon.</p>
       <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">New run</button></div>
+    </form>
+  </dialog>
+  <dialog id="reset-best" aria-labelledby="reset-best-title">
+    <form method="dialog">
+      <h2 id="reset-best-title">Reset deepest floor?</h2>
+      <p>Clear your record. Your next floor will count toward a new record.</p>
+      <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary" id="confirm-reset-best">Reset record</button></div>
     </form>
   </dialog>
   <script type="module" src="ui.mjs"></script>

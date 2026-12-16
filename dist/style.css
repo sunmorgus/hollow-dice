@@ -142,10 +142,11 @@ button:disabled {opacity:.48;cursor:default}
 canvas {display:block;width:100%;height:100%;image-rendering:pixelated}
 .report {min-width:0}
 #activity {font-weight:650;line-height:1.2}
-.record {color:var(--muted);font-size:.875rem;margin-top:4px}
+.record {display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.875rem;margin-top:4px}
+.record button {font-size:.8rem;padding:4px 8px;min-height:28px}
 
 .overlay {position:absolute;inset:0;display:grid;place-items:center;background:#0910198c;padding:14px}
-.overlay[hidden],.encounter-dice[hidden],.roll-stage[hidden] {display:none}
+.overlay[hidden],#killer-portrait[hidden],.encounter-dice[hidden],.roll-stage[hidden] {display:none}
 .overlay-content,dialog {
   padding:17px;
   color:var(--ink);
@@ -157,6 +158,7 @@ canvas {display:block;width:100%;height:100%;image-rendering:pixelated}
   clip-path:var(--cut);
 }
 .overlay-content {text-align:center;width:min(100%,380px)}
+#killer-portrait {width:84px;height:84px;margin:0 auto 6px;background:#171524;border:2px solid var(--rim)}
 .overlay-content p {color:var(--muted);margin:9px 0 15px}
 dialog {
   width:min(calc(100% - 22px),490px);
@@ -167,7 +169,7 @@ dialog::backdrop {background:#080b15b8}
 dialog h2:focus {outline:0}
 dialog p {margin:10px 0}
 dialog form > .controls,.overlay-content .primary {margin-top:4px}
-#reset .controls {flex-wrap:wrap}
+#reset .controls,#reset-best .controls {flex-wrap:wrap}
 
 #shop {
   background:
