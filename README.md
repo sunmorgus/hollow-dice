@@ -27,9 +27,9 @@ Choose a class when you start a run. The Knight and Barbarian fight up close, wh
 | Class | Weapon | Attack | Max HP | Accuracy |
 | --- | --- | --- | --- | --- |
 | Knight | Sword | 8 | 40 | 75% |
-| Amazon | Bow | 7 | 34 | 88% |
+| Amazon | Bow | 6 | 34 | 88% |
 | Barbarian | Axe | 12 | 52 | 65% |
-| Necromancer | Green fireball | 10 | 32 | 78% |
+| Necromancer | Green fireball | 6 | 32 | 78% |
 
 Health carries over between floors. Tonics restore **18–30% of max HP**, capped at missing health. Use **Pause** to stop the action or tap the speed button to cycle through **1×, 1.5×, and 2×**.
 
