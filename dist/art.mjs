@@ -63,30 +63,29 @@ const sprites = {
 };
 
 const TILE = 25;
-const THEME_HUES = [274,30,194,146,345];
-const themes = new Map();
 const floorLayers = new WeakMap();
 
-function floorTheme(floor) {
-  const band = Math.floor(floor/10);
-  if (!band) return {
-    shape:1,stone:['#302b3d','#3a3248','#352e43','#3c334c'],mortar:'#251f31',
-    edge:'#574665',detail:'#b19378',wall:'#242737',
+function stoneTheme(hue,shape) {
+  const color = (saturation,lightness) => `hsl(${hue},${saturation}%,${lightness}%)`;
+  return {
+    shape,
+    stone:[19,21,23,25].map(light => color(27,light)),
+    mortar:color(30,12),
+    edge:color(39,33),
+    detail:color(58,52),
+    wall:color(28,14),
   };
-  if (!themes.has(band)) {
-    const hue = (THEME_HUES[(band-1)%THEME_HUES.length] + Math.floor((band-1)/THEME_HUES.length)*17) % 360;
-    const color = (saturation,lightness) => `hsl(${hue},${saturation}%,${lightness}%)`;
-    themes.set(band,{
-      shape:(band-1)%3,
-      stone:[19,21,23,25].map(light => color(27,light)),
-      mortar:color(30,12),
-      edge:color(39,33),
-      detail:color(58,52),
-      wall:color(28,14),
-    });
-  }
-  return themes.get(band);
 }
+
+const floorThemes = [
+  {shape:1,stone:['#302b3d','#3a3248','#352e43','#3c334c'],mortar:'#251f31',
+    edge:'#574665',detail:'#b19378',wall:'#242737'},
+  stoneTheme(274,0), // Violet inlay
+  stoneTheme(30,1),  // Sandstone
+  stoneTheme(146,0), // Moss inlay
+  stoneTheme(345,1), // Crimson brick
+  stoneTheme(194,2), // Cracked blue slabs
+];
 
 function drawDepthTile(box,left,top,variation,theme) {
   box(left,top,TILE,TILE,theme.stone[variation%4]);
@@ -128,7 +127,7 @@ function terrainLayer(run) {
   const surface = document.createElement('canvas');
   surface.width = surface.height = SIZE*TILE;
   const ctx = surface.getContext('2d');
-  const theme = floorTheme(run.floor);
+  const theme = floorThemes[(run.floor-1)%floorThemes.length];
   function box(x,y,w,h,color) {
     ctx.fillStyle = color;
     ctx.fillRect(x,y,w,h);
