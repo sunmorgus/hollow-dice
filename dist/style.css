@@ -170,6 +170,12 @@ dialog h2:focus {outline:0}
 dialog p {margin:10px 0}
 dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #reset .controls,#reset-best .controls {flex-wrap:wrap}
+.class-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.class-option {display:grid;justify-items:center;gap:4px;text-align:center;padding:8px 4px}
+.class-option canvas {width:64px;height:64px}
+.class-option strong {color:var(--gold)}
+.class-option span {color:var(--muted);font-size:.8rem;line-height:1.3}
+
 
 #shop {
   background:

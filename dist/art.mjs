@@ -9,10 +9,64 @@ const shades = {
 };
 
 const sprites = {
-  hero: [
+  knight: [
     '.......kkk......','......kccck.....','.....kccccck....','....kccaddck....','...kccaaddak....','..kccccaaak.....','..kkkkkkkk......',
     '.....kwykak.....','.....ktttak.....','....kccck........','...kccccck..k...','...kcdccck.kwk..','..kccddcckkwkk..','..kcccccckwk....',
     '..kcccccckk.....','.kcccccccck.....','.kcccaaccck.....','..kkk..kkk......','..kak..kak......','.kkkk..kkkk.....',
+  ],
+  amazon: [
+    '......kkkk.........',
+    '.....kyyyyk........',
+    '....kyyoyyk....kk..',
+    '....kyttytk...kook.',
+    '....ktywyk....ko..k',
+    '.....kttk....ko...k',
+    '....kgggkk...ko...k',
+    '...kgmgkkkttko....k',
+    '...kmggkktttty...ok',
+    '..kmgggkk...ko...k.',
+    '..kmgmmk....kookk..',
+    '...kgggk.....kk....',
+    '...kmgmmk..........',
+    '....ktktk..........',
+    '...kkokok..........',
+    '...kkkkkk..........',
+  ],
+  barbarian: [
+    '.......kkkk........',
+    '......kttttk.......',
+    '.....kotttokk..kkk.',
+    '.....kwtwtokk.kvvvk',
+    '.....kttttok..kvuvk',
+    '......kook....kvvvk',
+    '....kkttttkk..kkokk',
+    '...ktttottktk...kak',
+    '...ktttottkttkkkakk',
+    '..ktttttttk.tttkk..',
+    '..kttktkkttk.......',
+    '...koooooook.......',
+    '...krrrrrrrk.......',
+    '...kkrkrkkk........',
+    '....ktk.ktk........',
+    '...kkok.kokk.......',
+  ],
+  necromancer: [
+    '.......kkk.........',
+    '......kbbbk....j...',
+    '.....kbbppbk..jfj..',
+    '....kbbbpbbk.jfbfj.',
+    '....kbbkkbbk..jfj..',
+    '...kbbkjkjkk...j...',
+    '...kbbbbbbbk...k...',
+    '....kbbpbbkk...o...',
+    '...kbbppbbbbk..o...',
+    '..kbbpbbpbbbkkoo...',
+    '..kbbbppbbbbkkwo...',
+    '.kbbbpbbbbbbbk.o...',
+    '.kbbbbbpbbbbbk.o...',
+    'kbbbppbpbbbbbk.o...',
+    'kbbppbbpbbbbbk.o...',
+    'kkkkkkkkkkkkkk.k...',
   ],
   husky: [
     '.............k..k..',
@@ -333,9 +387,17 @@ function spriteImage(key,scale,facing,hue,hit) {
 }
 
 export function drawEnemyPortrait(canvas,type,boss) {
+  drawPortrait(canvas,type.sprite,type.hue,boss);
+}
+
+export function drawClassPortrait(canvas,classId) {
+  drawPortrait(canvas,classId);
+}
+
+function drawPortrait(canvas,key,hue,boss = false) {
   const ctx = canvas.getContext('2d');
   const {width,height} = canvas;
-  const image = spriteImage(type.sprite,4,1,type.hue,false);
+  const image = spriteImage(key,4,1,hue,false);
   const top = Math.floor((height-image.height)/2)+(boss ? 5 : 0);
   ctx.clearRect(0,0,width,height);
   ctx.drawImage(image,Math.floor((width-image.width)/2),top);
@@ -492,19 +554,21 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         box(x+Math.cos(turn)*radius-1,y-3+Math.sin(turn)*radius*.48,3,3,
           i%2 ? '#62c38e' : '#c7fac1');
       }
-    } else if (attack.kind === 'fireball') {
+    } else if (['fireball','green-fire','bow'].includes(attack.kind)) {
       const reach = (reducedMotion ? 8 : 5+progress*14)*size;
       for (let i=-1;i<=1;i++) {
         const spread = angle+i*.45;
         box(x+Math.cos(spread)*reach-1,y-13+Math.sin(spread)*reach-1,3,3,
-          i === 0 ? '#fff2ae' : '#f08040');
+          attack.kind === 'green-fire' ? (i === 0 ? '#d9ffaf' : '#60dc91')
+            : attack.kind === 'bow' ? '#e5d1a4' : i === 0 ? '#fff2ae' : '#f08040');
       }
     } else {
       const slash = attack.kind === 'slash';
+      const axe = attack.kind === 'axe';
       const sweep = reducedMotion ? 0 : (progress-.35)*1.5;
-      const radius = (slash ? 20 : 15)*size;
-      const weight = slash ? 3 : 2;
-      const edge = slash ? '#fff0be' : '#ffaf9d';
+      const radius = (axe ? 23 : slash ? 20 : 15)*size;
+      const weight = axe ? 4 : slash ? 3 : 2;
+      const edge = axe ? '#f1e3d1' : slash ? '#fff0be' : '#ffaf9d';
       const trail = slash ? '#d09557' : '#a65257';
       for (let i=-4;i<=4;i++) {
         const arc = angle+sweep+i*.17;
@@ -592,7 +656,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
       sprite(item,'husky',2,trot,item.facing);
     } else if (item === hero) {
-      const pos = sprite(hero,'hero',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
+      const pos = sprite(hero,run.classId ?? 'knight',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
     } else {
       const type = enemyType(item.index,item.kind);
@@ -636,6 +700,19 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     box(x-3,y-18,6,10,'#d95627');
     box(x-3,y-16,6,6,'#ffab47');
     box(x-1,y-15,3,4,'#fff2ae');
+  }
+  for (const shot of run.shots ?? []) {
+    if (!visible(shot)) continue;
+    const [x,y] = coordinates(shot);
+    const dx = shot.dx ?? hero.facing;
+    const dy = shot.dy ?? 0;
+    if (shot.kind === 'bow') {
+      for (let i=0;i<5;i++) box(x-dx*i*3,y-13-dy*i*3,3,2,i ? '#ab8957' : '#f4e4ba');
+    } else {
+      box(x-5-dx*7,y-16-dy*7,8,6,'#397f60');
+      box(x-5,y-17,10,8,'#60dc91');
+      box(x-2,y-16,5,5,'#d9ffaf');
+    }
   }
   for (const effect of run.effects) {
     if (!visible(effect)) continue;

@@ -1,6 +1,6 @@
-import { ENCOUNTER_DICE, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
-import { drawEnemyPortrait, drawScene, followHusky } from './art.mjs';
+import { drawClassPortrait, drawEnemyPortrait, drawScene, followHusky } from './art.mjs';
 
 const elements = new Map();
 const byId = id => {
@@ -11,6 +11,7 @@ const key = 'hollow-dice-auto-v1';
 const canvas = byId('scene');
 const guide = byId('guide');
 const reset = byId('reset');
+const classPicker = byId('class-picker');
 const resetBest = byId('reset-best');
 const equipment = byId('equipment');
 const shop = byId('shop');
@@ -202,14 +203,44 @@ function render(remaining = enemiesLeft(run)) {
   }
 }
 
-function start(fresh = false) {
-  if (fresh) run = startRun();
-  if (fresh || screen === 'ready') best = Math.max(best,run.floor);
+function start(classId) {
+  if (classId) {
+    run = startRun(undefined,classId);
+    best = Math.max(best,run.floor);
+  }
   screen = 'play';
   camera.x = run.hero.x*25;
   camera.y = run.hero.y*25;
   persist();
   render();
+}
+
+for (const [id,info] of Object.entries(HERO_CLASSES)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'quiet class-option';
+  const portrait = document.createElement('canvas');
+  portrait.width = portrait.height = 112;
+  portrait.setAttribute('aria-hidden','true');
+  drawClassPortrait(portrait,id);
+  const label = document.createElement('strong');
+  label.textContent = info.name;
+  const weapon = document.createElement('span');
+  weapon.textContent = `${info.weapon} · ${info.range ? 'Ranged' : 'Melee'}`;
+  const stats = document.createElement('span');
+  stats.textContent = `${info.attack} ATK · ${info.health} HP · ${info.accuracy}% ACC`;
+  button.append(portrait,label,weapon,stats);
+  button.addEventListener('click',() => {
+    classPicker.close();
+    start(id);
+    byId('pause').focus({preventScroll:true});
+  });
+  byId('class-options').append(button);
+}
+
+function chooseClass() {
+  classPicker.showModal();
+  byId('class-title').focus({preventScroll:true});
 }
 
 function pause() {
@@ -225,7 +256,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function frame(time) {
   frameRequest = 0;
   if (document.hidden) return;
-  const active = screen === 'play' && run.phase === 'running' && !guide.open && !reset.open && !resetBest.open && !equipment.open;
+  const active = screen === 'play' && run.phase === 'running' && !guide.open && !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
   const elapsed = time-lastPaint;
   if (active && elapsed < paintInterval-.5) {
     requestFrame();
@@ -280,7 +311,11 @@ new ResizeObserver(entries => {
   invalidateScene();
 }).observe(canvas);
 byId('enter').addEventListener('click',() => {
-  start(screen === 'lost');
+  if (screen !== 'resume') {
+    chooseClass();
+    return;
+  }
+  start();
   byId('pause').focus({preventScroll:true});
 });
 byId('pause').addEventListener('click',pause);
@@ -291,6 +326,7 @@ byId('speed').addEventListener('click',() => {
 });
 byId('help').addEventListener('click',() => guide.showModal());
 byId('gear').addEventListener('click',() => {
+  byId('gear-title').textContent = `${heroClass(run.classId).name} gear`;
   const stats = heroStats(run);
   const fields = Object.entries(UPGRADES).flatMap(([stat,upgrade]) => {
     const label = document.createElement('dt');
@@ -356,7 +392,11 @@ byId('leave-shop').addEventListener('click',() => {
   byId('pause').focus({preventScroll:true});
 });
 byId('restart').addEventListener('click',() => reset.showModal());
-byId('confirm').addEventListener('click',() => start(true));
+byId('confirm').addEventListener('click',event => {
+  event.preventDefault();
+  reset.close();
+  chooseClass();
+});
 byId('reset-best-button').addEventListener('click',() => resetBest.showModal());
 byId('confirm-reset-best').addEventListener('click',() => {
   best = 0;
@@ -373,7 +413,7 @@ document.addEventListener('visibilitychange',() => {
     simulationTime = 0;
   } else invalidateScene();
 });
-for (const dialog of [guide,reset,resetBest,equipment,shop,encounter]) {
+for (const dialog of [guide,reset,classPicker,resetBest,equipment,shop,encounter]) {
   dialog.addEventListener('close',invalidateScene);
 }
 reducedMotion.addEventListener('change',invalidateScene);

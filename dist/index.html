@@ -96,11 +96,16 @@
     <p id="shop-status" class="shop-status" aria-live="polite"></p>
     <button id="leave-shop" class="primary">Continue</button>
   </dialog>
+  <dialog id="class-picker" aria-labelledby="class-title">
+    <h2 id="class-title" tabindex="-1">Choose your class</h2>
+    <div class="class-options" id="class-options"></div>
+    <form method="dialog"><button class="quiet">Cancel</button></form>
+  </dialog>
   <dialog id="reset" aria-labelledby="reset-title">
     <form method="dialog">
       <h2 id="reset-title">Start a new run?</h2>
       <p>This ends your current run and generates a new dungeon.</p>
-      <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">New run</button></div>
+      <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">Choose class</button></div>
     </form>
   </dialog>
   <dialog id="reset-best" aria-labelledby="reset-best-title">

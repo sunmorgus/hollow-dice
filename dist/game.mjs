@@ -44,12 +44,21 @@ export const UPGRADES = {
   accuracy:{label:'Accuracy', gear:'Scope', amount:2, effect:'+2 percentage points to hit chance'},
   defense:{label:'Defense', gear:'Armor', amount:1, effect:'−1 damage from each enemy hit'},
 };
-const STARTING_ACCURACY = 75;
+export const HERO_CLASSES = {
+  knight:{name:'Knight',weapon:'Sword',attack:8,health:40,accuracy:75,interval:.43,animation:'slash'},
+  amazon:{name:'Amazon',weapon:'Bow',attack:7,health:34,accuracy:88,interval:.40,range:5.5,animation:'bow'},
+  barbarian:{name:'Barbarian',weapon:'Axe',attack:12,health:52,accuracy:65,interval:.56,animation:'axe'},
+  necromancer:{name:'Necromancer',weapon:'Green fireball',attack:10,health:32,accuracy:78,interval:.52,range:6.5,animation:'green-fire'},
+};
+
+export function heroClass(id) {
+  return Object.hasOwn(HERO_CLASSES,id) ? HERO_CLASSES[id] : HERO_CLASSES.knight;
+}
 
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
   return {attack:run.power + attack * UPGRADES.attack.amount, health:run.maxHp,
-    accuracy:Math.min(100,(run.baseAccuracy ?? STARTING_ACCURACY) + accuracy * UPGRADES.accuracy.amount),
+    accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
     defense:defense * UPGRADES.defense.amount};
 }
 
@@ -301,8 +310,10 @@ export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = LA
   return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
 }
 
-export function startRun(seed = Math.floor(Math.random() * 4294967296)) {
-  return loadFloor({seed, floor:1, hp:40, maxHp:40, power:8, baseAccuracy:STARTING_ACCURACY, gold:0, kills:0, loot:0, mats:0,
+export function startRun(seed = Math.floor(Math.random() * 4294967296), classId = 'knight') {
+  const {attack,health,accuracy} = heroClass(classId);
+  return loadFloor({seed,classId:Object.hasOwn(HERO_CLASSES,classId) ? classId : 'knight',
+    floor:1,hp:health,maxHp:health,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
 
@@ -310,14 +321,14 @@ function loadFloor(run,arenaLayout,roomLayout) {
   const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    phase:'running', cooldown:0, exitTime:0, effects:[], arrows:[], revival:null, pendingRoll:null, tactics:null, message:boss
+    phase:'running', cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
 }
 
 export function snapshot(run) {
-  const {seed,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows} = run;
-  return {seed,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows};
+  const {seed,classId,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots} = run;
+  return {seed,classId,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots};
 }
 
 export function restore(data) {
@@ -327,7 +338,7 @@ export function restore(data) {
   const legacyArena = data.enemies.some(enemy => enemy.kind === 'boss') ? 'expanded' : 'classic';
   const world = loadFloor(data,data.arenaLayout ?? legacyArena,data.roomLayout ?? 'classic');
   // Older saves used 94% base accuracy before it became a saved stat.
-  const restored = {...world,...data,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
+  const restored = {...world,...data,classId:Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight',baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear:{attack:0,health:0,accuracy:0,defense:0,...data.gear},hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
   if (restored.phase === 'encounter' && !validRoll(restored)) {
@@ -557,13 +568,25 @@ function strike(run,enemy,random) {
   if (run.cooldown > 0 || enemy.rising) return;
   const stats = heroStats(run);
   const tactics = run.tactics;
-  run.cooldown = tactics?.quick ? .27 : .43;
-  animateAttack(hero,'slash',enemy,.24);
+  const weapon = heroClass(run.classId);
+  run.cooldown = tactics?.quick ? weapon.interval*.27/.43 : weapon.interval;
+  animateAttack(hero,weapon.animation,enemy,.24);
   if (tactics?.quick) tactics.quick--;
-  if (random() * 100 >= stats.accuracy) {
+  const hit = random() * 100 < stats.accuracy;
+  if (!hit && !weapon.range) {
     flash(run,enemy,'Miss','#cedbd1');
     return;
   }
+  if (weapon.range) {
+    // Store the target by index so a shot survives saving and resuming.
+    run.shots.push({x:hero.x,y:hero.y,target:run.enemies.indexOf(enemy),kind:weapon.animation,
+      hit:hit ? heroDamage(run,enemy,stats,tactics,random) : null});
+    return;
+  }
+  hitEnemy(run,enemy,heroDamage(run,enemy,stats,tactics,random));
+}
+
+function heroDamage(run,enemy,stats,tactics,random) {
   const type = enemyType(enemy.index,enemy.kind);
   const critical = random() < 1/6;
   const armor = tactics?.pierce ? 0 : type.armor + (enemy.kind === 'boss' ? bossTier(run.floor) : 0);
@@ -572,6 +595,10 @@ function strike(run,enemy,random) {
   if (tactics?.strike) tactics.strike--;
   if (tactics?.strikeDamage) tactics.strikeDamage = 0;
   const damage = Math.max(2,damageRoll(stats.attack,random) + (critical ? 6 : 0) + bonus - armor);
+  return {damage,critical};
+}
+
+function hitEnemy(run,enemy,{damage,critical}) {
   enemy.hp = Math.max(0,enemy.hp - damage);
   enemy.hit = .18;
   flash(run,enemy,critical ? `${damage}!` : String(damage),critical ? '#ffcf76' : '#f3ede0');
@@ -580,7 +607,7 @@ function strike(run,enemy,random) {
       run.kills++;
       run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
     }
-    run.message = `${type.name} defeated`;
+    run.message = `${enemyType(enemy.index,enemy.kind).name} defeated`;
     run.goal = null;
     run.path = [];
   } else if (enemy.kind === 'boss') {
@@ -597,8 +624,11 @@ function enrageBoss(run,boss) {
   flash(run,boss,'Enraged','#ff9576');
 }
 
-function fight(run,nearby,dt,random,priority) {
-  if (priority && !nearby.includes(priority)) {
+function fight(run,nearby,dt,random,priority,ranged) {
+  if (ranged) {
+    if (ranged.target) strike(run,ranged.target,random);
+    else if (priority) moveToward(run.hero,priority,dt * 4.8);
+  } else if (priority && !nearby.includes(priority)) {
     moveToward(run.hero,priority,dt * 4.8);
   } else {
     const target = priority ?? nearby.reduce((closest,enemy) => gap(enemy,run.hero) < gap(closest,run.hero) ? enemy : closest);
@@ -673,6 +703,41 @@ function advanceArrows(run,room,dt) {
     }
     return arrow.range > 0 && inRoom(arrow,room);
   });
+}
+
+function advanceHeroShots(run,room,dt) {
+  if (!run.shots.length) return;
+  run.shots = run.shots.filter(shot => {
+    const target = run.enemies[shot.target];
+    if (!target?.hp || !inRoom(shot,room) || !inRoom(target,room)) return false;
+    const distance = gap(shot,target);
+    const step = dt*(shot.kind === 'bow' ? 22 : 15);
+    if (distance > step) {
+      shot.dx = (target.x-shot.x)/distance;
+      shot.dy = (target.y-shot.y)/distance;
+      shot.x += shot.dx*step;
+      shot.y += shot.dy*step;
+      return true;
+    }
+    if (shot.hit) hitEnemy(run,target,shot.hit);
+    else flash(run,target,'Miss','#cedbd1');
+    return false;
+  });
+}
+
+function rangedTarget(run,room,range,priority) {
+  if (priority) return !priority.rising && gap(run.hero,priority) <= range ? priority : null;
+  let target = null;
+  let closest = range;
+  for (const enemy of run.enemies) {
+    if (!enemy.hp || enemy.rising || !inRoom(enemy,room)) continue;
+    const distance = gap(run.hero,enemy);
+    if (distance <= closest) {
+      closest = distance;
+      target = enemy;
+    }
+  }
+  return target;
 }
 
 function revive(run,corpse,source) {
@@ -869,6 +934,7 @@ export function tick(run,dt,random = Math.random) {
   if (run.revival && (run.revival.time -= dt) <= 0) run.revival = null;
   advanceArrows(run,room,dt);
   if (run.phase === 'lost') return run;
+  advanceHeroShots(run,room,dt);
   const nearby = pursue(run,room,dt);
   const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
   const firstMinion = caster?.kind === 'leader' && !caster.hasCast
@@ -876,15 +942,17 @@ export function tick(run,dt,random = Math.random) {
     : undefined;
   if (caster?.kind === 'boss') enrageBoss(run,caster);
   const priority = caster?.hasCast ? caster : firstMinion;
-  if (nearby.length) {
-    fight(run,nearby,dt,random,priority);
+  const range = heroClass(run.classId).range;
+  const ranged = range ? {target:rangedTarget(run,room,range,priority)} : null;
+  if (nearby.length || ranged?.target) {
+    fight(run,nearby,dt,random,priority,ranged);
   }
   if (run.phase !== 'running') return run;
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
   if (run.phase === 'encounter') return run;
   shootArrows(run,room,dt,random);
-  if (nearby.length) return run;
+  if (nearby.length || ranged?.target) return run;
   if (priority) {
     moveToward(hero,priority,dt * 4.8);
     return run;
