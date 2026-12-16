@@ -624,16 +624,16 @@ function enrageBoss(run,boss) {
   flash(run,boss,'Enraged','#ff9576');
 }
 
-function fight(run,nearby,dt,random,priority,ranged) {
-  if (ranged) {
-    if (ranged.target) strike(run,ranged.target,random);
-    else if (priority) moveToward(run.hero,priority,dt * 4.8);
-  } else if (priority && !nearby.includes(priority)) {
+function fightMelee(run,nearby,dt,random,priority) {
+  if (priority && !nearby.includes(priority)) {
     moveToward(run.hero,priority,dt * 4.8);
   } else {
     const target = priority ?? nearby.reduce((closest,enemy) => gap(enemy,run.hero) < gap(closest,run.hero) ? enemy : closest);
     strike(run,target,random);
   }
+}
+
+function enemyStrikes(run,nearby,dt,random) {
   for (const enemy of nearby) {
     if (!enemy.hp || enemy.fleeing || enemy.index === ARCHER_INDEX) continue;
     enemy.cooldown -= dt;
@@ -745,30 +745,59 @@ function rangedEngagement(run,room,range,priority) {
   return {target,threat};
 }
 
-const strafeSides = new WeakMap();
-
-function strafe(run,enemy,target,room,dt) {
-  const {hero} = run;
-  const dx = hero.x-enemy.x;
-  const dy = hero.y-enemy.y;
-  const distance = Math.hypot(dx,dy);
-  const step = dt*1.65;
-  const side = strafeSides.get(hero) ?? 1;
-  const tangentX = distance ? -dy/distance : 0;
-  const tangentY = distance ? dx/distance : 1;
-  const margin = .22;
-  for (const turn of [side,-side]) {
-    const point = {x:hero.x+tangentX*step*turn,y:hero.y+tangentY*step*turn};
-    if (point.x < room.left+margin || point.x > room.left+room.width-margin
-        || point.y < room.top+margin || point.y > room.top+room.height-margin) continue;
-    const facing = Math.sign(target.x-point.x) || hero.facing;
-    moveToward(hero,point,step);
-    hero.facing = facing;
-    strafeSides.set(hero,turn);
-    run.goal = null;
-    run.path.length = 0;
-    return;
+function pickReposition(hero,threat,room) {
+  const away = Math.atan2(hero.y-threat.y,hero.x-threat.x);
+  const margin = .28;
+  let destination = null;
+  let bestScore = -Infinity;
+  for (const offset of [Math.PI/4,-Math.PI/4,0,Math.PI/2,-Math.PI/2]) {
+    const angle = away+offset;
+    const point = {
+      x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,hero.x+Math.cos(angle)*4)),
+      y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,hero.y+Math.sin(angle)*4)),
+    };
+    const travel = gap(hero,point);
+    const separation = gap(threat,point)-gap(threat,hero);
+    if (travel < .65 || separation < .15) continue;
+    const score = separation + (Math.abs(offset) === Math.PI/4 ? .65 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      destination = point;
+    }
   }
+  return destination;
+}
+
+function actRanged(run,ranged,priority,room,dt,random,tookDamage) {
+  const {hero} = run;
+  const threat = ranged.threat ?? ranged.target;
+  if (room && threat && tookDamage && hero.repositionReady !== false && !hero.reposition) {
+    const destination = pickReposition(hero,threat,room);
+    if (destination) {
+      hero.reposition = destination;
+      hero.repositionReady = false;
+      run.goal = null;
+      run.path.length = 0;
+      attacks.delete(hero);
+    }
+  }
+  if (hero.reposition) {
+    const distance = gap(hero,hero.reposition);
+    const step = dt*5.6;
+    moveToward(hero,hero.reposition,step,distance);
+    if (distance <= step) hero.reposition = null;
+    return true;
+  }
+  if (ranged.target) {
+    if (run.cooldown <= 0 && !ranged.target.rising) hero.repositionReady = true;
+    strike(run,ranged.target,random);
+    return true;
+  }
+  if (priority) {
+    moveToward(hero,priority,dt * 4.8);
+    return true;
+  }
+  return false;
 }
 
 function revive(run,corpse,source) {
@@ -976,22 +1005,15 @@ export function tick(run,dt,random = Math.random) {
   const priority = caster?.hasCast ? caster : firstMinion;
   const range = heroClass(run.classId).range;
   const ranged = range ? rangedEngagement(run,room,range,priority) : null;
-  if (nearby.length || ranged?.target) {
-    fight(run,nearby,dt,random,priority,ranged);
-  }
+  if (!ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
+  if (nearby.length) enemyStrikes(run,nearby,dt,random);
   if (run.phase !== 'running') return run;
-  if (ranged) {
-    if (hero.strafeRoom !== room?.cell) hero.strafeRoom = null;
-    if (room && run.hp < hpBeforeCombat) hero.strafeRoom = room.cell;
-    if (ranged.target && room && hero.strafeRoom === room.cell) {
-      strafe(run,ranged.threat ?? ranged.target,ranged.target,room,dt);
-    }
-  }
+  const rangedActed = ranged && actRanged(run,ranged,priority,room,dt,random,run.hp < hpBeforeCombat);
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
   if (run.phase === 'encounter') return run;
   shootArrows(run,room,dt,random);
-  if (nearby.length || ranged?.target) return run;
+  if (nearby.length || rangedActed) return run;
   if (priority) {
     moveToward(hero,priority,dt * 4.8);
     return run;
