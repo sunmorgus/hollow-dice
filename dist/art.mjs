@@ -4,6 +4,7 @@ const shades = {
   '.': null, k: '#10191a', a: '#273638', c: '#446361', d: '#a7d5bb',
   m: '#39664a', g: '#6ca068', l: '#a7c475', o: '#c77d44',
   y: '#ffe09a', w: '#e6debf', b: '#5f517c', p: '#a080b5',
+  q: '#67778b', v: '#9aabba', u: '#f1f1e9', i: '#8ce4ff',
   r: '#8f444b', t: '#b67865', s: '#6e7165', f: '#74d991', j: '#bcf8a6',
 };
 
@@ -12,6 +13,21 @@ const sprites = {
     '.......kkk......','......kccck.....','.....kccccck....','....kccaddck....','...kccaaddak....','..kccccaaak.....','..kkkkkkkk......',
     '.....kwykak.....','.....ktttak.....','....kccck........','...kccccck..k...','...kcdccck.kwk..','..kccddcckkwkk..','..kcccccckwk....',
     '..kcccccckk.....','.kcccccccck.....','.kcccaaccck.....','..kkk..kkk......','..kak..kak......','.kkkk..kkkk.....',
+  ],
+  husky: [
+    '.............k..k..',
+    '............kqkkqk.',
+    '.kk.........kukkqk.',
+    'kquk.......kqqqqqk.',
+    'kqk........kqukiuk.',
+    '.kqkk.....kqquuuukk',
+    '..kuqkkkkkquuuuqaak',
+    '...kqqqqqquukkkk...',
+    '...kqqqqquurk......',
+    '...kvvuuuuuk.......',
+    '....kukkukuk.......',
+    '....kukk.kuk.......',
+    '....kkk..kkk.......',
   ],
   moss: [
     '......k...........','.....kgk..........','......kgk....k....','...kk..kggkkgk....','..kgmkggggggk.....','..kgmggggggggk....',
@@ -64,6 +80,50 @@ const sprites = {
 
 const TILE = 25;
 const floorLayers = new WeakMap();
+const huskies = new WeakMap();
+const leashDistance = .95;
+
+function huskyFor(run) {
+  const {hero,map} = run;
+  const cached = huskies.get(hero);
+  if (cached) return cached;
+  // Start on a walkable tile, then follow the hero's actual route.
+  const facing = hero.facing || 1;
+  const offsets = [[-facing,0],[0,1],[0,-1],[facing,0]];
+  const trailStart = offsets.map(([dx,dy]) => ({
+    x:hero.x+dx*leashDistance,y:hero.y+dy*leashDistance,
+  })).find(({x,y}) => x >= 0 && x < SIZE && y >= 0 && y < SIZE && map[Math.floor(y)*SIZE+Math.floor(x)]) ?? hero;
+  const pose = {x:trailStart.x,y:trailStart.y,facing,walking:false};
+  const trail = [
+    {x:pose.x,y:pose.y,distance:-leashDistance},
+    {x:hero.x,y:hero.y,distance:0},
+  ];
+  const husky = {pose,trail};
+  huskies.set(hero,husky);
+  return husky;
+}
+
+export function followHusky(run) {
+  const {pose,trail} = huskyFor(run);
+  const last = trail.at(-1);
+  const {x,y} = run.hero;
+  const stride = Math.hypot(x-last.x,y-last.y);
+  pose.walking = false;
+  if (stride < .04) return;
+  const distance = last.distance+stride;
+  trail.push({x,y,distance});
+  const follow = distance-leashDistance;
+  while (trail[1].distance <= follow) trail.shift();
+  const [behind,ahead] = trail;
+  const progress = (follow-behind.distance)/(ahead.distance-behind.distance);
+  const nextX = behind.x+(ahead.x-behind.x)*progress;
+  const nextY = behind.y+(ahead.y-behind.y)*progress;
+  if (Math.abs(nextX-pose.x) > .01) pose.facing = Math.sign(nextX-pose.x);
+  pose.walking = nextX !== pose.x || nextY !== pose.y;
+  pose.x = nextX;
+  pose.y = nextY;
+}
+
 
 const floorThemes = [
   {kind:'dungeon',stone:['#302b3d','#3a3248','#352e43','#3c334c'],mortar:'#251f31',
@@ -525,9 +585,13 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     }
     ctx.restore();
   }
-  const entities = [hero,...run.enemies.filter(enemy => enemy.hp && visible(enemy))].sort((a,b) => a.y-b.y);
+  const {pose:husky} = huskyFor(run);
+  const entities = [hero,husky,...run.enemies.filter(enemy => enemy.hp && visible(enemy))].sort((a,b) => a.y-b.y);
   for (const item of entities) {
-    if (item === hero) {
+    if (item === husky) {
+      const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
+      sprite(item,'husky',2,trot,item.facing);
+    } else if (item === hero) {
       const pos = sprite(hero,'hero',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
     } else {

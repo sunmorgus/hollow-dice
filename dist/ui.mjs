@@ -1,6 +1,6 @@
 import { ENCOUNTER_DICE, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
-import { drawEnemyPortrait, drawScene } from './art.mjs';
+import { drawEnemyPortrait, drawScene, followHusky } from './art.mjs';
 
 const elements = new Map();
 const byId = id => {
@@ -238,6 +238,7 @@ function frame(time) {
     simulationTime += dt * speed;
     while (simulationTime >= step && run.phase === 'running') {
       run = tick(run,step);
+      followHusky(run);
       simulationTime -= step;
     }
     if (floor !== run.floor) best = Math.max(best,run.floor);
