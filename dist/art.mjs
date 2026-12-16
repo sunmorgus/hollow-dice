@@ -65,74 +65,163 @@ const sprites = {
 const TILE = 25;
 const floorLayers = new WeakMap();
 
-function stoneTheme(hue,shape) {
-  const color = (saturation,lightness) => `hsl(${hue},${saturation}%,${lightness}%)`;
-  return {
-    shape,
-    stone:[19,21,23,25].map(light => color(27,light)),
-    mortar:color(30,12),
-    edge:color(39,33),
-    detail:color(58,52),
-    wall:color(28,14),
-  };
-}
-
 const floorThemes = [
-  {shape:1,stone:['#302b3d','#3a3248','#352e43','#3c334c'],mortar:'#251f31',
-    edge:'#574665',detail:'#b19378',wall:'#242737'},
-  stoneTheme(274,0), // Violet inlay
-  stoneTheme(30,1),  // Sandstone
-  stoneTheme(146,0), // Moss inlay
-  stoneTheme(345,1), // Crimson brick
-  stoneTheme(194,2), // Cracked blue slabs
+  {kind:'dungeon',stone:['#302b3d','#3a3248','#352e43','#3c334c'],mortar:'#251f31',
+    edge:'#574665',detail:'#b19378',wall:'#242737',lamp:['#d27a3b','#ffdea0','#ffab5445']},
+  {kind:'violet',stone:['#382645','#442a56','#492f5c','#412b52'],mortar:'#281b39',
+    edge:'#694981',detail:'#bd89e4',wall:'#291e3b',lamp:['#7955be','#e8c6ff','#ad75ed55']},
+  {kind:'lava',stone:['#34292e','#3d2e32','#46333a','#3d3036'],mortar:'#211d26',
+    edge:'#76504b',detail:'#e59563',wall:'#3a2229',backdrop:'#351923',shade:'#30101a99'},
+  {kind:'grove',stone:['#8f7d50','#958458','#a08e60','#96855b'],mortar:'#434c2c',
+    edge:'#78804c',detail:'#b1b775',wall:'#293e26',backdrop:'#202f23',shade:'#10291a70'},
+  {kind:'ruins',stone:['#5a4939','#65503d','#5f4c39','#6e5740'],mortar:'#44362e',
+    edge:'#927251',detail:'#d7b577',wall:'#453529',lamp:['#cd913d','#fff0af','#ffc66945']},
+  {kind:'ice',stone:['#344c5d','#3d5668','#415c6c','#3b5265'],mortar:'#263d51',
+    edge:'#6a91a2',detail:'#b1dce3',wall:'#27394b',backdrop:'#1d3041',shade:'#101e397a'},
 ];
 
 function drawDepthTile(box,left,top,variation,theme) {
-  box(left,top,TILE,TILE,theme.stone[variation%4]);
-  if (theme.shape === 0) {
-    // Inlaid tiles form stepped diamonds.
-    for (let row = 0; row < 9; row++) {
-      const span = 2 + 2*Math.min(row,8-row);
-      box(left+12-span,top+4+row*2,span*2+1,2,row%2 ? theme.edge : theme.mortar);
+  const ink = (x,y,w,h,color) => box(left+x,top+y,w,h,color);
+  ink(0,0,TILE,TILE,theme.stone[variation%4]);
+  switch (theme.kind) {
+    case 'violet':
+      // Stepped mosaic with a rune in its center.
+      for (let row=0;row<7;row++) {
+        const span = 2+2*Math.min(row,6-row);
+        ink(12-span,5+row*2,span*2+1,2,row%2 ? theme.edge : theme.mortar);
+      }
+      ink(11,9,3,8,theme.detail);
+      ink(8,12,9,2,theme.detail);
+      break;
+    case 'lava': {
+      // Irregular plates with occasional hot seams.
+      const seam = variation%5 === 0 ? theme.detail : theme.mortar;
+      const offset = variation%9+4;
+      ink(0,0,TILE,2,theme.edge);
+      ink(offset,2,2,8,seam);
+      ink(offset,10,7,2,seam);
+      ink(offset+5,12,2,13,theme.mortar);
+      ink(1,18,8,1,theme.edge);
+      break;
     }
-    if (variation%5 === 0) box(left+11,top+11,3,3,theme.detail);
-  } else if (theme.shape === 1) {
-    // Scored sandstone sits in offset bands.
-    box(left,top,TILE,2,theme.mortar);
-    box(left,top+8,TILE,1,theme.mortar);
-    box(left,top+17,TILE,1,theme.mortar);
-    box(left+(variation%3)*7+4,top+2,1,6,theme.mortar);
-    box(left+12,top+9,1,8,theme.mortar);
-    box(left+5,top+18,1,7,theme.mortar);
-    box(left+3,top+3,8,1,theme.edge);
-    if (variation%7 === 0) box(left+15,top+13,7,2,theme.detail);
-  } else {
-    // Thin cracks cross uneven slabs.
-    box(left,top,TILE,1,theme.edge);
-    box(left,top,1,TILE,theme.mortar);
-    box(left+8,top+2,1,7,theme.mortar);
-    box(left+8,top+9,7,1,theme.mortar);
-    box(left+14,top+10,1,8,theme.mortar);
-    box(left+15,top+17,10,1,theme.mortar);
-    if (variation%5 === 0) {
-      box(left+4,top+12,3,8,theme.edge);
-      box(left+5,top+13,1,4,theme.detail);
-    }
+    case 'grove':
+      // Worn paths, with grass and flowers breaking through.
+      ink(3+variation%7,6,9,3,'#ad9b6c');
+      ink(9,17,7,2,'#b6a67a');
+      if (variation%3 !== 0) {
+        ink(1,19,8,5,'#697746');
+        ink(3,16,2,6,theme.edge);
+      }
+      if (variation%4 === 0) {
+        ink(19,3,2,5,'#586641');
+        ink(18,2,4,2,'#e2c388');
+      }
+      break;
+    case 'ruins':
+      // Broad sandstone blocks with remnants of a blue border.
+      ink(0,0,TILE,2,theme.mortar);
+      ink(0,14,TILE,2,theme.mortar);
+      ink(variation%13+4,2,2,12,theme.mortar);
+      ink(0,2,TILE,1,theme.edge);
+      if (variation%3 === 0) {
+        ink(3,18,19,3,'#547972');
+        ink(5+variation%10,18,3,3,theme.detail);
+      }
+      break;
+    case 'ice':
+      // Frosted edges and sharp blue fracture lines.
+      ink(0,0,TILE,2,theme.edge);
+      ink(3,3,2,7,theme.detail);
+      ink(5,10,9,2,theme.mortar);
+      ink(14,11,2,8,theme.mortar);
+      ink(16,18,9,2,theme.edge);
+      if (variation%4 === 0) ink(18,4,4,3,theme.detail);
+      break;
+    default:
+      // Offset masonry and worn corners.
+      ink(0,0,TILE,2,theme.mortar);
+      ink(0,8,TILE,1,theme.mortar);
+      ink(0,17,TILE,1,theme.mortar);
+      ink((variation%3)*7+4,2,1,6,theme.mortar);
+      ink(12,9,1,8,theme.mortar);
+      ink(5,18,1,7,theme.mortar);
+      ink(3,3,8,1,theme.edge);
+      if (variation%7 === 0) ink(15,13,7,2,theme.detail);
   }
 }
 
-function terrainLayer(run) {
+function drawBorderTile(box,left,top,variation,theme,aboveFloor) {
+  const ink = (x,y,w,h,color) => box(left+x,top+y,w,h,color);
+  switch (theme.kind) {
+    case 'lava': {
+      // Lava pools surround the raised platforms.
+      const offset = variation%8;
+      ink(0,0,TILE,TILE,variation%3 ? '#a6412f' : '#bd4e31');
+      ink(0,4+offset,17,3,'#e96c3b');
+      ink(9,7+offset,16,3,'#f18742');
+      ink(3,20,10,2,'#762b2a');
+      if (variation%4 === 0) ink(15,3,5,3,'#ffb64f');
+      if (aboveFloor) {
+        ink(0,18,TILE,7,theme.mortar);
+        ink(0,18,TILE,2,theme.edge);
+      }
+      break;
+    }
+    case 'grove':
+      // Leafy canopies, trunks and patches of undergrowth.
+      ink(0,0,TILE,TILE,theme.wall);
+      if (variation%3 !== 0) {
+        ink(11,15,4,9,'#594631');
+        ink(4,4,17,13,'#3e6135');
+        ink(1,8,23,6,'#3e6135');
+        ink(7,2,12,10,'#5c7942');
+        ink(6,6,6,3,'#77944c');
+        ink(13,15,6,2,'#304d2f');
+      } else {
+        ink(2,16,8,4,'#4e6839');
+        ink(16,5,6,5,'#536d3c');
+        ink(19,5,2,3,'#879b56');
+      }
+      break;
+    case 'ice':
+      ink(0,0,TILE,TILE,theme.wall);
+      ink(0,3,TILE,3,'#415c76');
+      ink(0,16,TILE,2,'#597f95');
+      if (aboveFloor || variation%4 === 0) {
+        ink(7,10,12,11,'#547b99');
+        ink(10,5,8,13,'#85b2c7');
+        ink(12,3,4,12,'#c6e8ee');
+        ink(5,16,16,4,'#a9cfdd');
+      }
+      break;
+    default:
+      ink(0,0,TILE,TILE,theme.wall);
+      ink(0,0,TILE,3,theme.edge);
+      ink(0,11,TILE,2,theme.mortar);
+      ink(10+variation%4,5,2,6,theme.mortar);
+      ink(4,13,2,10,theme.mortar);
+      ink(0,21,TILE,2,theme.edge);
+      ink(0,23,TILE,2,theme.mortar);
+      if (theme.kind === 'ruins' && variation%3 === 0) {
+        ink(5,5,15,3,theme.edge);
+        ink(8,8,9,13,theme.edge);
+        ink(10,8,2,13,theme.detail);
+      }
+  }
+}
+
+function terrainLayer(run,theme) {
   const cached = floorLayers.get(run.map);
   if (cached) return cached;
   const surface = document.createElement('canvas');
   surface.width = surface.height = SIZE*TILE;
   const ctx = surface.getContext('2d');
-  const theme = floorThemes[(run.floor-1)%floorThemes.length];
   function box(x,y,w,h,color) {
     ctx.fillStyle = color;
     ctx.fillRect(x,y,w,h);
   }
   const walkable = (x,y) => x >= 0 && x < SIZE && y >= 0 && y < SIZE && run.map[y*SIZE+x];
+  if (theme.backdrop) box(0,0,surface.width,surface.height,theme.backdrop);
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       const left = x*TILE;
@@ -144,29 +233,22 @@ function terrainLayer(run) {
           const f = (variation + i*157) >>> 0;
           box(left+2+f%21,top+2+(f>>>6)%21,1+(f%2),1,i%2 ? '#ffffff0f' : '#100d1d28');
         }
-        if (!walkable(x,y-1)) box(left,top,TILE,4,'#100e1e6e');
+        if (theme.kind !== 'grove' && !walkable(x,y-1)) box(left,top,TILE,4,'#100e1e6e');
         continue;
       }
       const aboveFloor = walkable(x,y+1);
       if (!aboveFloor && !walkable(x,y-1) && !walkable(x+1,y) && !walkable(x-1,y)) continue;
-      box(left,top,TILE,TILE,theme.wall);
-      box(left,top,TILE,3,theme.edge);
-      box(left,top+4,TILE,1,'#e0bda921');
-      box(left,top+11,TILE,2,'#10121e');
-      box(left+10+(variation%4),top+5,2,6,'#151523');
-      box(left+4,top+13,2,10,'#151523');
-      box(left,top+21,TILE,2,theme.edge);
-      box(left,top+23,TILE,2,'#14121e');
-      if (aboveFloor && variation%5 === 0) {
-        box(left+8,top+10,9,12,'#121720');
-        box(left+10,top+10,5,11,'#594b3f');
-        box(left+9,top+7,7,7,'#418864');
-        box(left+11,top+8,4,5,'#a9e987');
-        box(left+12,top+5,2,6,'#73c78b');
-        box(left+12,top+10,2,3,'#d2f4aa');
+      drawBorderTile(box,left,top,variation,theme,aboveFloor);
+      if (theme.lamp && aboveFloor && variation%5 === 0) {
+        const [flame,core,halo] = theme.lamp;
+        box(left+8,top+10,9,12,theme.mortar);
+        box(left+11,top+10,4,10,theme.edge);
+        box(left+9,top+7,7,7,flame);
+        box(left+11,top+8,4,5,core);
+        box(left+12,top+5,2,6,flame);
         const glow = ctx.createRadialGradient(left+12,top+12,1,left+12,top+12,29);
-        glow.addColorStop(0,'#9cf68f45');
-        glow.addColorStop(1,'#79c98900');
+        glow.addColorStop(0,halo);
+        glow.addColorStop(1,halo.slice(0,7)+'00');
         box(left-17,top-17,58,58,glow);
       }
     }
@@ -227,20 +309,20 @@ function effectImage(text,color) {
   return image;
 }
 
-function lightingLayer(canvas) {
+function lightingLayer(canvas,shade) {
   const radius = Math.ceil(Math.max(canvas.width,canvas.height)*.64);
   const cached = lightingLayers.get(canvas);
-  if (cached?.radius === radius) return cached;
+  if (cached?.radius === radius && cached.shade === shade) return cached;
   const image = document.createElement('canvas');
   image.width = image.height = radius*2;
   const ctx = image.getContext('2d');
   const glow = ctx.createRadialGradient(radius,radius,12,radius,radius,radius);
   glow.addColorStop(0,'#e4bd9b22');
   glow.addColorStop(.48,'#121e2600');
-  glow.addColorStop(1,'#0b1019c9');
+  glow.addColorStop(1,shade);
   ctx.fillStyle = glow;
   ctx.fillRect(0,0,image.width,image.height);
-  const layer = {image,radius};
+  const layer = {image,radius,shade};
   lightingLayers.set(canvas,layer);
   return layer;
 }
@@ -255,9 +337,10 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x),Math.round(y),w,h);
   }
-  box(0,0,width,height,'#100e19');
+  const theme = floorThemes[((run?.floor ?? 1)-1)%floorThemes.length];
+  box(0,0,width,height,theme.backdrop ?? '#100e19');
   if (!hero) return;
-  ctx.drawImage(terrainLayer(run),-origin.x,-origin.y);
+  ctx.drawImage(terrainLayer(run,theme),-origin.x,-origin.y);
 
   function coordinates(item) {
     return [Math.round(item.x*TILE-origin.x),Math.round(item.y*TILE-origin.y)];
@@ -268,14 +351,15 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     return x >= -100 && x <= width+100 && y >= -100 && y <= height+120;
   }
   const [hx,hy] = coordinates(hero);
-  const light = lightingLayer(canvas);
+  const shade = theme.shade ?? '#0b1019c9';
+  const light = lightingLayer(canvas,shade);
   const lightLeft = hx-light.radius;
   const lightTop = hy-light.radius;
   ctx.drawImage(light.image,lightLeft,lightTop);
-  if (lightLeft > 0) box(0,0,lightLeft,height,'#0b1019c9');
-  if (lightTop > 0) box(0,0,width,lightTop,'#0b1019c9');
-  if (lightLeft+light.image.width < width) box(lightLeft+light.image.width,0,width-lightLeft-light.image.width,height,'#0b1019c9');
-  if (lightTop+light.image.height < height) box(0,lightTop+light.image.height,width,height-lightTop-light.image.height,'#0b1019c9');
+  if (lightLeft > 0) box(0,0,lightLeft,height,shade);
+  if (lightTop > 0) box(0,0,width,lightTop,shade);
+  if (lightLeft+light.image.width < width) box(lightLeft+light.image.width,0,width-lightLeft-light.image.width,height,shade);
+  if (lightTop+light.image.height < height) box(0,lightTop+light.image.height,width,height-lightTop-light.image.height,shade);
   function health(x,y,ratio,color) {
     box(x-14,y,28,5,'#10191b');
     if (ratio > 0) box(x-13,y+1,Math.ceil(26*ratio),3,color);

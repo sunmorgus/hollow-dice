@@ -31,7 +31,7 @@ New runs start with **8 attack, 40 max health, and 75% accuracy**. Health carrie
 | After every 4th floor | Rowan’s workshop opens. |
 | Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a large arena beyond a small entry room. Every boss can summon or revive minions and enrages at half health. |
 | From floor 10 on regular floors | Gravecallers retreat from the hero, start with four minions, and can repeatedly raise them. Watch for the green resurrection effect, and defeat the Gravecaller to stop the revivals. |
-| Every floor | The dungeon rotates through six classic tile styles. |
+| Every floor | The dungeon cycles through torchlit stone, violet runes, lava platforms, a woodland grove, sandstone ruins, and ice caverns. Lava and other scenery mark areas outside the walking paths. |
 
 Runs, pending dice choices, and rolled results save in your browser. To resume a local run, use the same browser and address.
 
