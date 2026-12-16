@@ -46,9 +46,9 @@ export const UPGRADES = {
 };
 export const HERO_CLASSES = {
   knight:{name:'Knight',weapon:'Sword',attack:8,health:40,accuracy:75,interval:.43,animation:'slash'},
-  amazon:{name:'Amazon',weapon:'Bow',attack:7,health:34,accuracy:88,interval:.40,range:5.5,animation:'bow'},
+  amazon:{name:'Amazon',weapon:'Bow',attack:6,health:34,accuracy:88,interval:.40,range:5.5,animation:'bow'},
   barbarian:{name:'Barbarian',weapon:'Axe',attack:12,health:52,accuracy:65,interval:.56,animation:'axe'},
-  necromancer:{name:'Necromancer',weapon:'Green fireball',attack:10,health:32,accuracy:78,interval:.52,range:6.5,animation:'green-fire'},
+  necromancer:{name:'Necromancer',weapon:'Green fireball',attack:6,health:32,accuracy:78,interval:.52,range:6.5,animation:'green-fire'},
 };
 
 export function heroClass(id) {
