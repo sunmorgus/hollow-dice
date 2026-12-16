@@ -725,19 +725,50 @@ function advanceHeroShots(run,room,dt) {
   });
 }
 
-function rangedTarget(run,room,range,priority) {
-  if (priority) return !priority.rising && gap(run.hero,priority) <= range ? priority : null;
+function rangedEngagement(run,room,range,priority) {
   let target = null;
+  let threat = null;
   let closest = range;
+  let danger = 3.25;
   for (const enemy of run.enemies) {
     if (!enemy.hp || enemy.rising || !inRoom(enemy,room)) continue;
     const distance = gap(run.hero,enemy);
-    if (distance <= closest) {
+    if (distance <= closest && (!priority || enemy === priority)) {
       closest = distance;
       target = enemy;
     }
+    if (distance < danger && enemy.index !== ARCHER_INDEX && !enemy.fleeing) {
+      danger = distance;
+      threat = enemy;
+    }
   }
-  return target;
+  return {target,threat};
+}
+
+const strafeSides = new WeakMap();
+
+function strafe(run,enemy,target,room,dt) {
+  const {hero} = run;
+  const dx = hero.x-enemy.x;
+  const dy = hero.y-enemy.y;
+  const distance = Math.hypot(dx,dy);
+  const step = dt*1.65;
+  const side = strafeSides.get(hero) ?? 1;
+  const tangentX = distance ? -dy/distance : 0;
+  const tangentY = distance ? dx/distance : 1;
+  const margin = .22;
+  for (const turn of [side,-side]) {
+    const point = {x:hero.x+tangentX*step*turn,y:hero.y+tangentY*step*turn};
+    if (point.x < room.left+margin || point.x > room.left+room.width-margin
+        || point.y < room.top+margin || point.y > room.top+room.height-margin) continue;
+    const facing = Math.sign(target.x-point.x) || hero.facing;
+    moveToward(hero,point,step);
+    hero.facing = facing;
+    strafeSides.set(hero,turn);
+    run.goal = null;
+    run.path.length = 0;
+    return;
+  }
 }
 
 function revive(run,corpse,source) {
@@ -943,11 +974,12 @@ export function tick(run,dt,random = Math.random) {
   if (caster?.kind === 'boss') enrageBoss(run,caster);
   const priority = caster?.hasCast ? caster : firstMinion;
   const range = heroClass(run.classId).range;
-  const ranged = range ? {target:rangedTarget(run,room,range,priority)} : null;
+  const ranged = range ? rangedEngagement(run,room,range,priority) : null;
   if (nearby.length || ranged?.target) {
     fight(run,nearby,dt,random,priority,ranged);
   }
   if (run.phase !== 'running') return run;
+  if (ranged?.target) strafe(run,ranged.threat ?? ranged.target,ranged.target,room,dt);
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
   if (run.phase === 'encounter') return run;
