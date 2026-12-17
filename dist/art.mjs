@@ -531,17 +531,51 @@ const TILE = 25;
 const floorLayers = new WeakMap();
 // Only offset the sprite in close quarters. Combat keeps its true melee reach.
 const allyPoses = new WeakMap();
+const slideSteps = Array.from({length:16},(_,i) => [Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
 export function allyPose(run,husky) {
+  return allyPoses.get(run.ally) ?? advanceAllyPose(run,0,husky);
+}
+
+// Update at simulation speed so slower displays and faster playback follow the same path.
+export function advanceAllyPose(run,dt,husky = huskyFor(run).pose) {
   const {ally,hero,map} = run;
-  const previous = allyPoses.get(ally) ?? ally;
+  const last = allyPoses.get(ally);
+  const previous = last ?? ally;
   function clear(x,y) {
     return x >= 0 && y >= 0 && x < SIZE && y < SIZE && map[Math.floor(y)*SIZE+Math.floor(x)]
       && (Math.abs(x-hero.x) >= 1.8 || y <= hero.y-2.45 || y >= hero.y+1.55)
       && (Math.abs(x-husky.x) >= 1.52 || Math.abs(y-husky.y) >= 1.5);
   }
+  function approach(x,y) {
+    if (!last) return {x,y,vx:0,vy:0,facing:ally.facing};
+    const dx = x-last.x, dy = y-last.y;
+    const distance = Math.hypot(dx,dy);
+    const limit = dt*11;
+    const t = Math.min(1,limit/(distance || 1));
+    const nx = last.x+dx*t, ny = last.y+dy*t;
+    let px = nx, py = ny;
+    if (!clear(nx,ny)) {
+      // Slide along the nearest free edge. Prefer the current turn direction.
+      let best = clear(last.x,last.y) ? distance**2 : Infinity;
+      if (Number.isFinite(best)) { px = last.x; py = last.y; }
+      for (const [ux,uy] of slideSteps) {
+        const tx = last.x+ux*limit;
+        const ty = last.y+uy*limit;
+        if (!clear(tx,ty)) continue;
+        const score = (x-tx)**2+(y-ty)**2 - 2*((tx-last.x)*last.vx+(ty-last.y)*last.vy);
+        if (score < best) { best = score; px = tx; py = ty; }
+      }
+    }
+    const vx = px-last.x, vy = py-last.y;
+    // Small side steps shouldn't flip the sprite back and forth.
+    const heading = .75*(last.heading ?? 0)+.25*vx;
+    return {x:px,y:py,vx,vy,heading,facing:Math.abs(heading) > .045 ? Math.sign(heading) : last.facing,
+      hidden:!clear(px,py)};
+  }
   if (clear(ally.x,ally.y)) {
-    allyPoses.delete(ally);
-    return ally;
+    const pose = approach(ally.x,ally.y);
+    allyPoses.set(ally,pose);
+    return pose;
   }
   let best = Infinity, px = ally.x, py = ally.y;
   function consider(x,y) {
@@ -570,7 +604,7 @@ export function allyPose(run,husky) {
       consider(hero.x+1.85,hero.y+i);
     }
   }
-  const pose = {x:px,y:py};
+  const pose = approach(px,py);
   allyPoses.set(ally,pose);
   return pose;
 }
@@ -1185,7 +1219,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   // In arenas keep the hero above the boss, its attacks and its minions.
   const arena = run.floor % BOSS_INTERVAL === 0;
   const minion = run.ally && allyPose(run,husky);
-  if (minion) entities.push(minion);
+  if (minion && !minion.hidden) entities.push(minion);
   if (!arena) entities.unshift(hero);
   entities.sort((a,b) => a.y-b.y);
   if (arena) entities.push(hero);
@@ -1194,7 +1228,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       const [ax,ay] = coordinates(item);
       box(ax-13,ay-2,26,3,'#3a896c');
       box(ax-9,ay-2,18,2,'#88ffc0');
-      const pos = sprite(run.ally,'bone',1,-3,run.ally.facing,115,minion);
+      const pos = sprite(run.ally,'bone',1,-3,minion.facing,115,minion);
       if (pos) health(pos.x,pos.y-5,run.ally.time/5,'#88ffc0');
     } else if (item === husky) {
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
