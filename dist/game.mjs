@@ -442,15 +442,6 @@ function retreat(enemy,hero,room,dt,distance) {
     y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,
       hero.y + (distance ? (enemy.y-hero.y)/distance : 0)*panicRange)),
   };
-  if (room.hall && enemy.index === ARCHER_INDEX && gap(target,hero) <= distance) {
-    // Along a wall, back away sideways if the direct route is blocked.
-    for (const [dx,dy] of directions) {
-      if (dx*(enemy.x-hero.x)+dy*(enemy.y-hero.y) < 0) continue;
-      const side = {x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,enemy.x+dx)),
-        y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,enemy.y+dy))};
-      if (gap(side,hero) > gap(target,hero)) Object.assign(target,side);
-    }
-  }
   if (gap(target,hero) <= distance) return;
   moveToward(enemy,target,dt*2.15);
   enemy.fleeing = enemy.walking;
@@ -624,7 +615,8 @@ function pursue(run,room,dt) {
     const distance = gap(enemy,hero);
     if (isGravecaller(enemy)) retreat(enemy,hero,room,dt,distance);
     else if (enemy.index === ARCHER_INDEX) {
-      retreat(enemy,hero,room,dt,distance);
+      if (distance < 2.5) beginReposition(enemy,hero,room);
+      enemy.fleeing = advanceReposition(enemy,dt);
       if (Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
     } else pack.push(enemy);
     ready.push(enemy);
@@ -852,27 +844,34 @@ function pickReposition(hero,threat,room) {
   return destination;
 }
 
+function beginReposition(actor,threat,room) {
+  if (actor.reposition || actor.repositionedRooms?.includes(room.cell)) return false;
+  const destination = pickReposition(actor,threat,room);
+  if (!destination) return false;
+  actor.reposition = destination;
+  (actor.repositionedRooms ??= []).push(room.cell);
+  attacks.delete(actor);
+  return true;
+}
+
+function advanceReposition(actor,dt) {
+  if (!actor.reposition) return false;
+  const distance = gap(actor,actor.reposition);
+  const step = dt*5.6;
+  moveToward(actor,actor.reposition,step,distance);
+  if (distance <= step) actor.reposition = null;
+  return true;
+}
+
 function actRanged(run,ranged,priority,room,dt,random,tookDamage) {
   const {hero} = run;
   const threat = ranged.threat ?? ranged.target;
-  if (room && threat && tookDamage && !hero.reposition && !hero.repositionedRooms?.includes(room.cell)) {
-    const destination = pickReposition(hero,threat,room);
-    if (destination) {
-      hero.reposition = destination;
-      (hero.repositionedRooms ??= []).push(room.cell);
-      run.goal = null;
-      run.path.length = 0;
-      attacks.delete(hero);
-    }
+  if (room && threat && tookDamage && beginReposition(hero,threat,room)) {
+    run.goal = null;
+    run.path.length = 0;
   }
-  if (hero.reposition) {
-    if (room && !hero.repositionedRooms) hero.repositionedRooms = [room.cell];
-    const distance = gap(hero,hero.reposition);
-    const step = dt*5.6;
-    moveToward(hero,hero.reposition,step,distance);
-    if (distance <= step) hero.reposition = null;
-    return true;
-  }
+  if (hero.reposition && room && !hero.repositionedRooms) hero.repositionedRooms = [room.cell];
+  if (advanceReposition(hero,dt)) return true;
   if (ranged.target) {
     strike(run,ranged.target,random);
     return true;
