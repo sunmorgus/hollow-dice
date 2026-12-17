@@ -153,6 +153,202 @@ const sprites = {
     '..kDqvvuuukGyyGkuuuvvqDk..',
     '..kqvuuuuuukGGkuuuuuuvqk..',
   ],
+  chest: [
+    '..kkkkkkkkk..',
+    '.kyGGyyyGGyk.',
+    'kGohGooGhoGGk',
+    'kyrhGoRGhRoyk',
+    'kGhhGhhGhhRGk',
+    'kGyGGyyyGGyGk',
+    'kHhHkykykHhHk',
+    'kGoHkGGGkHoGk',
+    'kGhhHkkkHhhGk',
+    'kGoooooooooGk',
+    'kkkkkkkkkkkkk',
+  ],
+  emptyChest: [
+    '..kkkkkkkkk..',
+    '.kGGoooooGGk.',
+    '.koHHHHHHHok.',
+    '.koHBBBBBHok.',
+    '.kohHHHHHhok.',
+    '.kHHHHHHHHHk.',
+    'kGoooooooooGk',
+    'kHBBBBBBBBBHk',
+    'koHHHsssHHHok',
+    'koHHHkkkHHHok',
+    'kHhhHHHHHhhHk',
+    'kkkkkkkkkkkkk',
+  ],
+  locked: [
+    '...kkkkkkkkk...',
+    '..kqvvvvvvvqk..',
+    '.kvqDDDDDDDqvk.',
+    'kqDkBBkkkBBkDqk',
+    'kvDkBkqBqkBkDvk',
+    'kvDkBkqBqkBkDvk',
+    'kqDkkGyyyGkkDqk',
+    'kvDkkGGkGGkkDvk',
+    'kqDkkGokoGkkDqk',
+    'kDDkkHHHHHkkDDk',
+    'kqDkBBBBBBBkDqk',
+    'kvqvDDDDDDDvqvk',
+    'kDDqqqqqqqqDDDk',
+    'kkkkkkkkkkkkkkk',
+  ],
+  descend: [
+    '...kkkkkkkkk...',
+    '..kqvvvvvvvqk..',
+    '.kvqDDDDDDDqvk.',
+    'kqDkBBBfBBBkDqk',
+    'kiTkBBBjBBBkTik',
+    'kqDkfjfjfjfkDqk',
+    'kTDkBfjjjfBkDTk',
+    'kiTkBBfjfBBkTik',
+    'kqDkBBBfBBBkDqk',
+    'kTDkTTTTTTTkDTk',
+    'kiTkdddddddkTik',
+    'kvqvTTTTTTTvqvk',
+    'kDDdddddddddDDk',
+    'kkkkkkkkkkkkkkk',
+  ],
+  skull: [
+    '........kkkkk.',
+    '.k..k..kvwwwuk',
+    '.kvvk..kwkkwkk',
+    '..kkvvkvwkkskk',
+    '.ksskkwkvswwwk',
+    'kBkksskkkswkk.',
+    '.kkkkkkkkkkkkk',
+  ],
+  sconce: [
+    '....kkk...',
+    '...kvqqk..',
+    '.kkyGGGykk',
+    '.kDkoookDk',
+    '..kkHHHkk.',
+    '...kqDqk..',
+    '...kGoGk..',
+    '....kDk...',
+    '....kkk...',
+  ],
+  banner: [
+    'kkkkkkkkkkk',
+    'GyGGyyyGGyG',
+    'kkRrRRRrRkk',
+    '.kGrRRRrGk.',
+    '.korRyRrok.',
+    '.korGyGrok.',
+    '.korGyGrok.',
+    '.korRyRrok.',
+    '.koryyyrok.',
+    '.korRyRrok.',
+    '.korRRRrok.',
+    '.kGrRRRrGk.',
+    '.kRGRRRGRk.',
+    '..kRGGGRk..',
+    '...kRGRk...',
+    '....kGk....',
+    '.....k.....',
+  ],
+  crown: [
+    '.........y........',
+    '..y.....kGk.....y.',
+    '.kGk...kGyGk...kGk',
+    '.kGGkkkGyyyGkkkGGk',
+    '..kGyGGyGRGyGGyGk.',
+    '..kGyoGyRERyGoyGk.',
+    '..kGoooGoRoGoooGk.',
+    '..kGGGGGGGGGGGGGk.',
+    '..koyGGyyuyyGGyok.',
+    '..kHoooooooooooHk.',
+    '...kkkkkkkkkkkkk..',
+  ],
+  oak: [
+    '....kmmmk....',
+    '..kmggllgk...',
+    '.kggllggggkk.',
+    '.kmggggmgllgk',
+    'kmmgmmglgggmk',
+    'kmgggmmggmmmk',
+    'kmmgmkmmmgmmk',
+    '.kmmHmmHhmmk.',
+    '..kkkHhHkkk..',
+    '....kHhHk....',
+    '....kHHHk....',
+    '...kkHHHkk...',
+  ],
+  crystals: [
+    '.......i....',
+    '......iui...',
+    '.....iuiF...',
+    '..i..iVFq...',
+    '.iui.iVFq.i.',
+    '.ivFqiFFqiui',
+    '.ivFqVFqiVFq',
+    '..qFqVFqVFqD',
+    '..qvFqFqFqD.',
+    '.kDqFFqFqDk.',
+    '..kkDDDDkk..',
+  ],
+  basalt: [
+    '......kk....',
+    '.....kDqk...',
+    '....kqRDk...',
+    '..kkqDEDDkk.',
+    '.kDqDEoEDqDk',
+    '.kqDEGGEDDDk',
+    'kDDRGyGooDDk',
+    'kDBEoGGREDBk',
+    'kBBRRERDDBBk',
+    '.kBBBBBBBBk.',
+    '..kkkkkkkk..',
+  ],
+  column: [
+    '.kHHHHHHHHHk.',
+    'kswwwwwwwwwsk',
+    '.ksooooowssk.',
+    '..kHHGyyHHk..',
+    '...kswowok...',
+    '...kswowok...',
+    '...ksHosok...',
+    '...kswHsok...',
+    '...kswowok...',
+    '..kswwwsssk..',
+    '.kHHGGGGHHHk.',
+    'kkkkkkkkkkkkk',
+  ],
+  grate: [
+    '...kkkkkkk...',
+    '..kDqqqqqDk..',
+    '.kqDkDkDkDqk.',
+    '.kDkDkDkDkDk.',
+    '.kDkDkDkDkDk.',
+    '.kDkDkDkDkDk.',
+    '.kDkDkDkDkDk.',
+    '.kDkDkDkDkDk.',
+    '.kDkDkDkDkDk.',
+    'kDqqqqqqqqqDk',
+    'kkkkkkkkkkkkk',
+  ],
+  ember: [
+    '..RRR..',
+    '.REGoR.',
+    'REGyyER',
+    'RGyuyGR',
+    'REyyGER',
+    '.RGEER.',
+    '..RRR..',
+  ],
+  soul: [
+    '..mmm..',
+    '.mffgm.',
+    'mfjjjfm',
+    'mfjujfm',
+    'mgjjjgm',
+    '.mffgm.',
+    '..mmm..',
+  ],
   moss: [
     '........k..kkk....',
     '.....kkklkklgk....',
@@ -454,57 +650,47 @@ function drawDepthTile(box,left,top,variation,theme) {
   }
 }
 
-function drawBorderTile(box,left,top,variation,theme,aboveFloor) {
+function prop(ctx,key,x,y,scale = 2) {
+  const image = spriteImage(key,scale,1,0,false);
+  ctx.drawImage(image,Math.round(x-image.width/2),Math.round(y-image.height/2));
+}
+
+function drawBorderTile(ctx,box,left,top,variation,theme,aboveFloor) {
   const ink = (x,y,w,h,color) => box(left+x,top+y,w,h,color);
-  switch (theme.kind) {
-    case 'lava':
-      // The stone lip casts a shadow over the lava below.
-      if (aboveFloor) {
-        ink(0,18,TILE,7,theme.mortar);
-        ink(0,18,TILE,2,theme.edge);
-      }
-      break;
-    case 'grove':
-      // Leafy canopies, trunks and patches of undergrowth.
-      ink(0,0,TILE,TILE,theme.wall);
-      if (variation%3 !== 0) {
-        ink(11,15,4,9,'#594631');
-        ink(4,4,17,13,'#3e6135');
-        ink(1,8,23,6,'#3e6135');
-        ink(7,2,12,10,'#5c7942');
-        ink(6,6,6,3,'#77944c');
-        ink(13,15,6,2,'#304d2f');
-      } else {
-        ink(2,16,8,4,'#4e6839');
-        ink(16,5,6,5,'#536d3c');
-        ink(19,5,2,3,'#879b56');
-      }
-      break;
-    case 'ice':
-      ink(0,0,TILE,TILE,theme.wall);
-      ink(0,3,TILE,3,'#415c76');
-      ink(0,16,TILE,2,'#597f95');
-      if (aboveFloor || variation%4 === 0) {
-        ink(7,10,12,11,'#547b99');
-        ink(10,5,8,13,'#85b2c7');
-        ink(12,3,4,12,'#c6e8ee');
-        ink(5,16,16,4,'#a9cfdd');
-      }
-      break;
-    default:
-      ink(0,0,TILE,TILE,theme.wall);
-      ink(0,0,TILE,3,theme.edge);
-      ink(0,11,TILE,2,theme.mortar);
-      ink(10+variation%4,5,2,6,theme.mortar);
-      ink(4,13,2,10,theme.mortar);
-      ink(0,21,TILE,2,theme.edge);
-      ink(0,23,TILE,2,theme.mortar);
-      if (theme.kind === 'ruins' && variation%3 === 0) {
-        ink(5,5,15,3,theme.edge);
-        ink(8,8,9,13,theme.edge);
-        ink(10,8,2,13,theme.detail);
-      }
+  const detail = key => prop(ctx,key,left+12,top+12);
+  if (theme.kind === 'lava') {
+    if (aboveFloor) {
+      ink(0,18,TILE,7,theme.mortar);
+      ink(0,18,TILE,2,theme.edge);
+    }
+    if (variation%7 === 0) detail('basalt');
+    return;
   }
+  ink(0,0,TILE,TILE,theme.wall);
+  if (theme.kind === 'grove') {
+    if (variation%3 !== 0) detail('oak');
+    else {
+      ink(2,16,8,4,'#4e6839');
+      ink(16,5,6,5,'#536d3c');
+      ink(19,5,2,3,'#879b56');
+    }
+    return;
+  }
+  if (theme.kind === 'ice') {
+    ink(0,3,TILE,3,'#415c76');
+    ink(0,16,TILE,2,'#597f95');
+    if (aboveFloor || variation%4 === 0) detail('crystals');
+    return;
+  }
+  ink(0,0,TILE,3,theme.edge);
+  ink(0,11,TILE,2,theme.mortar);
+  ink(10+variation%4,5,2,6,theme.mortar);
+  ink(4,13,2,10,theme.mortar);
+  ink(0,21,TILE,2,theme.edge);
+  ink(0,23,TILE,2,theme.mortar);
+  if (aboveFloor && theme.lamp && variation%5 === 0) return;
+  if (theme.kind === 'ruins' && variation%3 === 0) detail('column');
+  else if (aboveFloor && variation%7 === 0) detail('grate');
 }
 
 function drawArena(ctx,box,room) {
@@ -535,20 +721,10 @@ function drawArena(ctx,box,room) {
   }
 
   const center = Math.floor((left+right)/2);
-  const crownY = top+46;
-  box(center-22,crownY-16,44,30,'#391f2e');
-  box(center-16,crownY-2,32,8,'#ba844d');
-  box(center-16,crownY-11,6,13,'#d6a963');
-  box(center-3,crownY-14,6,16,'#d6a963');
-  box(center+10,crownY-11,6,13,'#d6a963');
-  box(center-15,crownY+9,30,2,'#d6a963');
-
+  prop(ctx,'crown',center,top+42,3);
   for (const x of [left+cut+12,right-cut-12]) {
-    box(x-12,top+7,24,3,'#d6a963');
-    box(x-9,top+10,18,25,'#843447');
-    box(x-7,top+10,3,25,'#a64b54');
-    box(x-5,top+35,10,5,'#843447');
-    box(x-4,top+20,8,5,'#efba70');
+    prop(ctx,'banner',x,top+24);
+    prop(ctx,'banner',x,bottom-24);
   }
 }
 
@@ -581,11 +757,10 @@ function terrainLayer(run,theme) {
       }
       const aboveFloor = walkable(x,y+1);
       if (!aboveFloor && !walkable(x,y-1) && !walkable(x+1,y) && !walkable(x-1,y)) continue;
-      drawBorderTile(box,left,top,variation,theme,aboveFloor);
+      drawBorderTile(ctx,box,left,top,variation,theme,aboveFloor);
       if (theme.lamp && aboveFloor && variation%5 === 0) {
         const halo = theme.lamp[2];
-        box(left+8,top+10,9,12,theme.mortar);
-        box(left+11,top+10,4,10,theme.edge);
+        prop(ctx,'sconce',left+12,top+17,1);
         torches.push({x:left+12,y:top+12,phase:variation%11});
         const glow = ctx.createRadialGradient(left+12,top+12,1,left+12,top+12,29);
         glow.addColorStop(0,halo);
@@ -770,9 +945,13 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       const frame = reducedMotion ? 1 : ((beat+torch.phase)*7)%5;
       const lean = frame%3-1;
       const rise = frame%2;
-      box(x-3,y-5,7,7,flame);
-      box(x-1+lean,y-7-rise,2,5+rise,flame);
-      box(x-1,y-4,3,4+rise,core);
+      box(x-4,y-4,9,5,flame);
+      box(x-3,y-7,6,5,flame);
+      box(x-1+lean,y-10-rise,3,5,flame);
+      box(x+3,y-6+lean,2,5,flame);
+      box(x-2,y-3,5,4,core);
+      box(x+lean,y-6-rise,2,5,core);
+      if (frame === 3) box(x-4,y-11,1,2,core);
     }
   }
 
@@ -863,25 +1042,17 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
 
   const [ex,ey] = coordinates(run.exit);
   const open = stairOpen(run);
-  box(ex-10,ey-9,20,18,'#141f25');
-  for (let i = 0; i < 4; i++) box(ex-8,ey-7+i*4,16,2,open ? '#80c7a7' : '#465a60');
+  prop(ctx,open ? 'descend' : 'locked',ex,ey);
   for (const chest of run.chests) {
     if (!visible(chest)) continue;
     const [x,y] = coordinates(chest);
-    box(x-10,y-14,20,14,'#141d20');
-    box(x-8,y-11,16,9,chest.opened ? '#69543e' : '#986135');
-    box(x-8,y-13,16,3,chest.opened ? '#a07c50' : '#e4b468');
-    if (!chest.opened) box(x-2,y-8,4,4,'#f6d893');
+    prop(ctx,chest.opened ? 'emptyChest' : 'chest',x,y-8);
   }
   const pendingCorpse = run.pendingRoll?.kind === 'revive' ? run.enemies[run.pendingRoll.target] : null;
   for (const item of run.enemies) {
     if (item.hp || !visible(item) || !['minion','bossMinion'].includes(item.kind)) continue;
     const [x,y] = coordinates(item);
-    box(x-11,y-5,22,5,'#181423');
-    box(x-9,y-5,13,2,'#8f8478');
-    box(x-5,y-7,2,5,'#b2a18a');
-    box(x+4,y-9,6,5,'#c1ad91');
-    box(x+7,y-8,1,2,'#302735');
+    prop(ctx,'skull',x,y-5);
     if (item === pendingCorpse) {
       box(x-9,y-12,2,3,'#65bd85');
       box(x+5,y-15,2,4,'#abea94');
@@ -956,10 +1127,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       const size = 6-i;
       box(trailX-size/2,trailY-size/2,size,size,i > 2 ? '#b8442d' : '#ee7132');
     }
-    box(x-5,y-16,10,6,'#d95627');
-    box(x-3,y-18,6,10,'#d95627');
-    box(x-3,y-16,6,6,'#ffab47');
-    box(x-1,y-15,3,4,'#fff2ae');
+    prop(ctx,'ember',x,y-13);
   }
   for (const shot of run.shots ?? []) {
     if (!visible(shot)) continue;
@@ -967,11 +1135,22 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const dx = shot.dx ?? hero.facing;
     const dy = shot.dy ?? 0;
     if (shot.kind === 'bow') {
-      for (let i=0;i<5;i++) box(x-dx*i*3,y-13-dy*i*3,3,2,i ? '#ab8957' : '#f4e4ba');
+      ctx.save();
+      ctx.translate(x,y-13);
+      ctx.rotate(Math.atan2(dy,dx));
+      box(-15,-1,15,2,'#d6a26b');
+      box(-16,-3,4,2,'#b84b35');
+      box(-16,1,4,2,'#b84b35');
+      box(-2,-3,3,6,'#96c0cc');
+      box(0,-2,3,4,'#e3f7ef');
+      box(3,-1,2,2,'#ffffff');
+      ctx.restore();
     } else {
-      box(x-5-dx*7,y-16-dy*7,8,6,'#397f60');
-      box(x-5,y-17,10,8,'#60dc91');
-      box(x-2,y-16,5,5,'#d9ffaf');
+      for (let i=3;i>0;i--) {
+        const size = 8-i*2;
+        box(x-dx*i*5-size/2,y-13-dy*i*5-size/2,size,size,i===1 ? '#60dc91' : '#397f60');
+      }
+      prop(ctx,'soul',x,y-13);
     }
   }
   for (const effect of run.effects) {
