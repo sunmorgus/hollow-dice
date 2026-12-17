@@ -1,6 +1,10 @@
-export const SIZE = 39;
 const GRID = 3;
 const CELL = 12;
+const LARGE_CELL = 21;
+export const SIZE = GRID * LARGE_CELL + 4;
+const LARGE_ROOMS = 'great-halls';
+// Scale each axis by sqrt(3) to triple floor area on the integer grid.
+const enlarge = n => Math.round(n * Math.sqrt(3));
 const MELEE_RANGE = 1.12;
 const ARCHER_INDEX = -1;
 const KING_INDEX = -2;
@@ -188,7 +192,7 @@ function archerPost(room,map) {
   return perimeter.reduce((best,point) => distanceToNearest(point) > distanceToNearest(best) ? point : best);
 }
 
-export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 ? GRAND_ARENA : 'dedicated', roomLayout = WIDER_ROOMS_LAYOUT) {
+export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 ? GRAND_ARENA : 'dedicated', roomLayout = LARGE_ROOMS) {
   const random = rng((seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0);
   const map = new Uint8Array(SIZE * SIZE);
   const rooms = [];
@@ -201,7 +205,8 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
   const dedicatedArena = grandArena || (bossFloor && arenaLayout === 'dedicated');
 
   const tall = (seed ^ floor) & 1;
-  const wider = !bossFloor && roomLayout === WIDER_ROOMS_LAYOUT;
+  const large = roomLayout === LARGE_ROOMS && (!bossFloor || grandArena);
+  const wider = !bossFloor && (large || roomLayout === WIDER_ROOMS_LAYOUT);
   const halls = wider || !bossFloor && roomLayout === 'halls';
   const firstHall = 1 + (((seed >>> 2) ^ floor) & 1);
   const secondHall = roomCount - 2;
@@ -212,10 +217,15 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     const h = size ?? 7 + random(3);
     const insetX = size ? Math.floor((11-size)/2) : random(3);
     const insetY = size ? Math.floor((11-size)/2) : random(3);
-    const width = hall ? (wider ? 11 : 11-tall) : w + Number(wider);
-    const height = hall ? (wider ? 11 : 10+tall) : h + Number(wider);
-    const left = center ? center.x - (width >> 1) : 2 + cell % GRID * CELL + (hall ? 0 : wider ? Math.min(insetX,11-width) : insetX);
-    const top = center ? center.y - (height >> 1) : 2 + Math.floor(cell / GRID) * CELL + (hall ? 0 : wider ? Math.min(insetY,11-height) : insetY);
+    const baseWidth = hall ? (wider ? 11 : 11-tall) : w + Number(wider);
+    const baseHeight = hall ? (wider ? 11 : 10+tall) : h + Number(wider);
+    const width = large ? enlarge(baseWidth) : baseWidth;
+    const height = large ? enlarge(baseHeight) : baseHeight;
+    const pitch = large ? LARGE_CELL : CELL;
+    const inset = (offset,extent) => hall ? 0 : large ? Math.min(enlarge(offset),19-extent)
+      : wider ? Math.min(offset,11-extent) : offset;
+    const left = center ? center.x - (width >> 1) : 2 + cell % GRID * pitch + inset(insetX,width);
+    const top = center ? center.y - (height >> 1) : 2 + Math.floor(cell / GRID) * pitch + inset(insetY,height);
     const room = {cell,left,top,width,height,x:left + (width >> 1),y:top + (height >> 1)};
     if (hall) room.hall = true;
     for (let y = top; y < top + height; y++) map.fill(1, tile(left,y), tile(left + width,y));
@@ -249,9 +259,10 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     const [arenaX,arenaY] = adjacent[random(adjacent.length)];
     const arenaCell = arenaY * GRID + arenaX;
     if (grandArena) {
-      // Center the arena independently of the regular 12-tile room grid.
-      const mid = SIZE >> 1;
-      const outer = addRoom(first,5,{x:mid+(x-arenaX)*15,y:mid+(y-arenaY)*15});
+      // Older saves retain the original arena center and entrance.
+      const mid = large ? SIZE >> 1 : 19;
+      const spacing = large ? enlarge(15) : 15;
+      const outer = addRoom(first,5,{x:mid+(x-arenaX)*spacing,y:mid+(y-arenaY)*spacing});
       corridor(outer,addRoom(arenaCell,19,{x:mid,y:mid}));
     } else {
       corridor(addRoom(first,5),addRoom(arenaCell,11));
@@ -297,7 +308,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     function place() {
       const positions = grandArena && bossRoom ? arenaOffsets : room.hall ? hallOffsets : offsets;
       const [dx,dy] = positions[slots.splice(random(slots.length),1)[0]];
-      return {x:room.x+dx+.5,y:room.y+dy+.5};
+      return {x:room.x+(large ? enlarge(dx) : dx)+.5,y:room.y+(large ? enlarge(dy) : dy)+.5};
     }
     function spawn(index,kind,wing) {
       const type = enemyType(index,kind);
@@ -337,11 +348,11 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     const post = (depth,side) => ({x:exit.x+dx*depth-dy*side,y:exit.y+dy*depth+dx*side});
     const boss = enemies.find(e => e.kind === 'boss');
     const guards = enemies.filter(e => e.kind === 'bossMinion');
-    boss.throne = post(7,0);
+    boss.throne = post((last.width >> 1)-2,0);
     Object.assign(boss,boss.throne,{seated:true});
-    Object.assign(guards[0],post(-3,-2));
-    Object.assign(guards[1],post(0,2));
-    Object.assign(chests.at(-1),post(5,5));
+    Object.assign(guards[0],large ? post(-6,-4) : post(-3,-2));
+    Object.assign(guards[1],large ? post(0,4) : post(0,2));
+    Object.assign(chests.at(-1),large ? post(9,9) : post(5,5));
   }
   return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
 }
@@ -989,7 +1000,8 @@ function bossCast(run,boss,room,dt,random) {
     prepareSpell(run,boss,room,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
   } else if (canSummon) {
     const positions = run.arenaLayout === GRAND_ARENA ? arenaOffsets : offsets;
-    const spots = positions.slice(1).map(([dx,dy]) => ({x:room.x+dx+.5,y:room.y+dy+.5}));
+    const spacing = run.roomLayout === LARGE_ROOMS ? enlarge : Math.round;
+    const spots = positions.slice(1).map(([dx,dy]) => ({x:room.x+spacing(dx)+.5,y:room.y+spacing(dy)+.5}));
     const open = spots.filter(spot => gap(spot,run.hero) > 1.1 && !run.enemies.some(enemy => enemy.hp && gap(spot,enemy) < .9)
       && !run.chests.some(chest => !chest.opened && gap(spot,chest) < .8));
     if (!open.length) return;

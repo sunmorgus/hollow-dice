@@ -530,19 +530,64 @@ const sprites = {
 const TILE = 25;
 const floorLayers = new WeakMap();
 const huskies = new WeakMap();
-const leashDistance = .95;
+// Leave room for both sprites, the hero's health bar and attack recoil.
+// Positions are anchored at the feet, so less space is needed below the hero.
+const leashDistance = 2.65;
+const sideGap = 2.48, aboveGap = 2.52, belowGap = 1.88;
+function clearOfHero(dx,dy) {
+  return Math.abs(dx) >= sideGap || dy <= -aboveGap || dy >= belowGap;
+}
+
+function onFloor(map,x,y) {
+  return x >= 0 && y >= 0 && x < SIZE && y < SIZE && map[Math.floor(y)*SIZE+Math.floor(x)];
+}
+
+// Pick the nearest free spot along the edge of the hero's footprint.
+// Used at spawn, on turns and when a wall blocks a step.
+function stepAside({hero,map},pose,x,y) {
+  let cost = Infinity, bestX, bestY;
+  function consider(dx,dy) {
+    const px = hero.x+dx, py = hero.y+dy;
+    if (!onFloor(map,px,py)) return;
+    const score = (px-x)**2+(py-y)**2 + .5*((px-pose.x)**2+(py-pose.y)**2);
+    if (score < cost) {
+      cost = score;
+      bestX = px;
+      bestY = py;
+    }
+  }
+  const dx = Math.max(-sideGap,Math.min(sideGap,x-hero.x));
+  const dy = Math.max(-aboveGap,Math.min(belowGap,y-hero.y));
+  consider(-sideGap,dy);
+  consider(sideGap,dy);
+  consider(dx,-aboveGap);
+  consider(dx,belowGap);
+  // Slide along the wall without snapping to a different tile.
+  consider(-sideGap,pose.y-hero.y);
+  consider(sideGap,pose.y-hero.y);
+  consider(pose.x-hero.x,-aboveGap);
+  consider(pose.x-hero.x,belowGap);
+  if (cost > 1) {
+    for (let i=-2.5;i<=2.5;i+=.5) {
+      consider(i,-aboveGap);
+      consider(i,belowGap);
+      consider(-sideGap,i);
+      consider(sideGap,i);
+    }
+  }
+  if (cost < Infinity) {
+    pose.x = bestX;
+    pose.y = bestY;
+  }
+}
 
 function huskyFor(run) {
   const {hero,map} = run;
   const cached = huskies.get(hero);
   if (cached) return cached;
-  // Start on a walkable tile, then follow the hero's actual route.
   const facing = hero.facing || 1;
-  const offsets = [[-facing,0],[0,1],[0,-1],[facing,0]];
-  const trailStart = offsets.map(([dx,dy]) => ({
-    x:hero.x+dx*leashDistance,y:hero.y+dy*leashDistance,
-  })).find(({x,y}) => x >= 0 && x < SIZE && y >= 0 && y < SIZE && map[Math.floor(y)*SIZE+Math.floor(x)]) ?? hero;
-  const pose = {x:trailStart.x,y:trailStart.y,facing,walking:false};
+  const pose = {x:hero.x-facing*leashDistance,y:hero.y,facing,walking:false};
+  if (!onFloor(map,pose.x,pose.y)) stepAside(run,pose,pose.x,pose.y);
   const trail = [
     {x:pose.x,y:pose.y,distance:-leashDistance},
     {x:hero.x,y:hero.y,distance:0},
@@ -558,21 +603,33 @@ export function followHusky(run) {
   const {x,y} = run.hero;
   const stride = Math.hypot(x-last.x,y-last.y);
   pose.walking = false;
-  if (stride < .04) return;
+  if (!stride) return;
   const distance = last.distance+stride;
   trail.push({x,y,distance});
   const follow = distance-leashDistance;
   while (trail[1].distance <= follow) trail.shift();
   const [behind,ahead] = trail;
   const progress = (follow-behind.distance)/(ahead.distance-behind.distance);
-  const nextX = behind.x+(ahead.x-behind.x)*progress;
-  const nextY = behind.y+(ahead.y-behind.y)*progress;
-  if (Math.abs(nextX-pose.x) > .01) pose.facing = Math.sign(nextX-pose.x);
-  pose.walking = nextX !== pose.x || nextY !== pose.y;
-  pose.x = nextX;
-  pose.y = nextY;
+  const oldX = pose.x, oldY = pose.y;
+  let dx = behind.x+(ahead.x-behind.x)*progress-oldX;
+  let dy = behind.y+(ahead.y-behind.y)*progress-oldY;
+  // When the hero reverses, go around the nearest corner instead of crossing through.
+  if (Math.abs(dx) > 2*sideGap-.2 && Math.abs(oldY-y) < belowGap) {
+    dy = oldY >= y ? belowGap : -aboveGap;
+    dx = 0;
+  } else if (Math.abs(dy) > aboveGap+belowGap-.2 && Math.abs(oldX-x) < sideGap) {
+    dx = oldX >= x ? sideGap : -sideGap;
+    dy = 0;
+  }
+  const fraction = Math.min(1,.14/(Math.hypot(dx,dy)||1));
+  const nextX = oldX+dx*fraction, nextY = oldY+dy*fraction;
+  if (clearOfHero(nextX-x,nextY-y) && onFloor(run.map,nextX,nextY)) {
+    pose.x = nextX;
+    pose.y = nextY;
+  } else stepAside(run,pose,nextX,nextY);
+  if (Math.abs(pose.x-oldX) > .01) pose.facing = Math.sign(pose.x-oldX);
+  pose.walking = Math.abs(oldX-pose.x)+Math.abs(oldY-pose.y) > .001;
 }
-
 
 const floorThemes = [
   {kind:'dungeon',stone:['#302b3d','#3a3248','#352e43','#3c334c'],mortar:'#251f31',
