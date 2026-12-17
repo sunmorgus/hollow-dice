@@ -5,6 +5,7 @@ export const SIZE = GRID * LARGE_CELL + 4;
 const LARGE_ROOMS = 'great-halls';
 // Scale each axis by sqrt(3) to triple floor area on the integer grid.
 const enlarge = n => Math.round(n * Math.sqrt(3));
+const ENEMY_SPEED = 1.15;
 const MELEE_RANGE = 1.12;
 const ARCHER_INDEX = -1;
 const KING_INDEX = -2;
@@ -160,7 +161,7 @@ function bossTier(floor) {
 }
 
 function bossHealth(floor) {
-  if (floor === BOSS_INTERVAL) return 92;
+  if (floor === BOSS_INTERVAL) return 110;
   return specials.boss.hp + floorEnemyHealth(floor) + floor + 10 + Math.max(0,bossTier(floor)-1) * 22;
 }
 
@@ -172,7 +173,7 @@ function restoreEnemy(enemy,floor) {
     balanceVersion:BOSS_BALANCE_VERSION};
 }
 
-function archerPost(room,map) {
+function archerPost(room,map,occupied = []) {
   const posts = [];
   const inset = Math.min(3,Math.floor(Math.min(room.width,room.height)/5));
   const doorways = [];
@@ -193,6 +194,7 @@ function archerPost(room,map) {
   // Prefer a firing lane over a corner when both are safely away from the doors.
   let best = posts[0], bestScore = -Infinity;
   for (const point of posts) {
+    if (occupied.some(other => gap(other,point) < 2.25)) continue;
     const offset = Math.min(Math.abs(point.x-room.x-.5),Math.abs(point.y-room.y-.5));
     const score = Math.min(distanceToNearest(point),Math.max(room.width,room.height)*.72) - offset*.22;
     if (score > bestScore) { best = point; bestScore = score; }
@@ -242,7 +244,10 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     return room;
   }
 
+  const entrances = new Map();
   function corridor(a,b) {
+    // Orient defenders and treasure relative to the connecting hallway.
+    entrances.set(b,{dx:b.cell%GRID-a.cell%GRID,dy:Math.floor(b.cell/GRID)-Math.floor(a.cell/GRID)});
     function line(x1,y1,x2,y2) {
       const dx = Math.sign(x2 - x1);
       const dy = Math.sign(y2 - y1);
@@ -301,6 +306,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
   const floorHealth = floorEnemyHealth(floor);
   rooms.forEach((room,i) => {
     const bossRoom = room === last && bossFloor;
+    const firstEnemy = enemies.length;
     const earlyPack = floor < BOSS_INTERVAL;
     const leaderRoom = !bossFloor && floor >= REVIVAL_FLOOR && (!earlyPack || floor % 2 === 1)
       && (i === rooms.length - 2 || (floor >= SECOND_CALLER_FLOOR && i === 3));
@@ -310,7 +316,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     else if (packRoll < (floor >= 9 ? 6 : floor >= 5 ? 5 : 4)) count = 2;
     if (room.hall) count = Math.max(count,floor < 4 ? 2 : floor < 15 ? 3 : 4);
     if (leaderRoom) count = earlyPack ? 2 : 4;
-    if (bossRoom) count = grandArena ? 2 : Math.min(2,count);
+    if (bossRoom) count = grandArena ? 3 : Math.min(2,count);
     if (dedicatedArena && i === 0) count = 0;
     const slots = [1,2,3,4,5,6];
     function place() {
@@ -324,7 +330,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
       let hp = kind === 'boss' ? bossHealth(floor) : type.hp + floorHealth + regularBonus;
       if (leaderRoom && earlyPack) hp = kind === 'leader' ? 14 : Math.ceil(hp * .36);
       const position = place();
-      const spawnPoint = index === ARCHER_INDEX ? archerPost(room,map) : position;
+      const spawnPoint = index === ARCHER_INDEX && !large ? archerPost(room,map) : position;
       const enemy = {...spawnPoint,index,kind,hp,maxHp:hp,cooldown:kind === 'boss' ? .65 : .52,hit:0};
       if (leaderRoom) enemy.packCell = room.cell;
       if (leaderRoom && earlyPack) enemy.cooldown = .95;
@@ -341,6 +347,11 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
       spawn(archer ? ARCHER_INDEX : index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined,wing);
     }
     if (bossRoom) spawn(chooseBoss(seed,floor),'boss');
+    // Reinforce a regular room without changing the seeded loot rolls.
+    if (large && !bossFloor && !leaderRoom && floor >= 3 && (i === 1 || (i === 2 && (floor !== 5 || seed%2 === 0)))) {
+      const hp = types[0].hp+floorHealth+2+Math.floor(floor/8);
+      enemies.push({index:0,hp,maxHp:hp,cooldown:.52,hit:0});
+    }
     if (leaderRoom) spawn(0,'leader');
     if (i === 0 || room === last || random(2) === 0) {
       const position = place();
@@ -348,6 +359,31 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
       const supplyRoll = (Math.imul(seed ^ floor,0x9e3779b1) + Math.imul(room.cell,0x85ebca6b)) >>> 0;
       const extraTonic = floor >= 7 && reward !== 'Tonic' && supplyRoll % 4 === 0;
       chests.push({...position,opened:false,reward,extraTonic});
+    }
+    if (large && !bossFloor && i) {
+      const {dx,dy} = entrances.get(room);
+      const depth = dx ? room.width : room.height;
+      const span = dx ? room.height : room.width;
+      const side = (seed+room.cell+floor)%2 ? 1 : -1;
+      const post = (forward,lateral) => {
+        const d = Math.round(forward*depth), l = side*Math.round(lateral*span);
+        return {x:room.x+.5+dx*d-dy*l,y:room.y+.5+dy*d+dx*l};
+      };
+      const residents = enemies.slice(firstEnemy);
+      const pack = residents.filter(e => e.index !== ARCHER_INDEX);
+      const spots = [[-.08,.19],[.28,-.22],[.06,.31],[.04,-.29],[.31,.02]];
+      pack.forEach((enemy,n) => {
+        const spot = enemy.kind === 'leader' ? [.31,.02] : pack.length === 1 ? [.18,.16] : spots[n];
+        Object.assign(enemy,post(...spot));
+        if (n === 1 && !enemy.kind) enemy.sentry = true;
+      });
+      const chest = chests.at(-1);
+      if (chest && inRoom(chest,room)) {
+        Object.assign(chest,post(.33,.32));
+        pack.push(chest);
+      }
+      const archer = residents.find(e => e.index === ARCHER_INDEX);
+      if (archer) Object.assign(archer,archerPost(room,map,pack));
     }
   });
   if (grandArena) {
@@ -359,7 +395,8 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     boss.throne = post((last.width >> 1)-2,0);
     Object.assign(boss,boss.throne,{seated:true});
     Object.assign(guards[0],large ? post(-6,-4) : post(-3,-2));
-    Object.assign(guards[1],large ? post(0,4) : post(0,2));
+    Object.assign(guards[1],large ? post(-5,4) : post(0,2));
+    Object.assign(guards[2],large ? post(4,-4) : post(4,-2),{sentry:true});
     Object.assign(chests.at(-1),large ? post(9,9) : post(5,5));
   }
   return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
@@ -545,7 +582,7 @@ function enterRoom(run,room) {
   if (!foes.length) return;
 
   // Step inside and angle toward the less crowded side of the doorway.
-  const inset = Math.min(3.5,room.width/3,room.height/3);
+  const inset = Math.min(5.5,room.width*.36,room.height*.36);
   const insideX = x => Math.max(room.left+inset,Math.min(right-inset,x));
   const insideY = y => Math.max(room.top+inset,Math.min(bottom-inset,y));
   const horizontal = hero.x-room.left <= .5 || right-hero.x <= .5;
@@ -613,7 +650,7 @@ function spreadPack(pack,hero,room,dt) {
 
 function steerAroundPack(enemy,target,pack,room,dt,speed = 2.8) {
   const before = {x:enemy.x,y:enemy.y};
-  const step = dt*speed;
+  const step = dt*speed*ENEMY_SPEED;
   const blocker = () => pack.find(other => other !== enemy && gap(enemy,other) < .64
       && gap(enemy,other) < gap(before,other));
   moveToward(enemy,target,step);
@@ -700,7 +737,7 @@ function followThroughDungeon(run,enemy,dt) {
     waypoint.x = next%SIZE+.5;
     waypoint.y = Math.floor(next/SIZE)+.5;
   }
-  moveToward(enemy,waypoint,dt*2.8);
+  moveToward(enemy,waypoint,dt*2.8*ENEMY_SPEED);
   return gap(hero,enemy) < MELEE_RANGE && clearShot(map,enemy,hero);
 }
 
@@ -723,6 +760,12 @@ function pursue(run,room,dt) {
     if (!inRoom(enemy,room)) {
       if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt)) ready.push(enemy);
       continue;
+    }
+    // Rear guards hold their ground until approached or hit. Once alerted
+    // they pursue normally, including through hallways for regular enemies.
+    if (enemy.sentry) {
+      if (enemy.hp === enemy.maxHp && gap(enemy,hero) > 6.75) continue;
+      enemy.sentry = false;
     }
     if (canPursueOutsideRoom(enemy)) {
       enemy.pursuing = true;
@@ -984,7 +1027,7 @@ function beginReposition(actor,threat,room) {
 function advanceReposition(actor,dt) {
   if (!actor.reposition) return false;
   const distance = gap(actor,actor.reposition);
-  const step = dt*5.6;
+  const step = dt*5.6*(actor.index === undefined ? 1 : ENEMY_SPEED);
   moveToward(actor,actor.reposition,step,distance);
   if (distance <= step) actor.reposition = null;
   return true;
