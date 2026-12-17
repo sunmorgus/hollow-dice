@@ -1,6 +1,6 @@
 import { ACTIONS, FIRE_ATTACK, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
-import { drawClassPortrait, drawEnemyPortrait, drawScene, followHusky } from './art.mjs';
+import { drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
 const elements = new Map();
 const byId = id => {
@@ -406,7 +406,6 @@ function frame(time) {
     simulationTime += dt * speed;
     while (simulationTime >= step && run.phase === 'running') {
       run = tick(run,step);
-      followHusky(run);
       simulationTime -= step;
     }
     if (floor !== run.floor) best = Math.max(best,run.floor);

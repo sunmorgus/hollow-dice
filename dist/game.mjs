@@ -920,7 +920,7 @@ function advanceAlly(run,room,dt,random) {
   ally.cooldown -= dt;
   let target;
   let nearest = Infinity;
-  if (room && inRoom(ally,room)) {
+  if (room) {
     for (const enemy of run.enemies) {
       if (!enemy.hp || enemy.rising || enemy.seated || enemy.sentry || !inRoom(enemy,room)) continue;
       const distance = gap(ally,enemy);
@@ -931,7 +931,11 @@ function advanceAlly(run,room,dt,random) {
     }
   }
   if (!target) {
-    moveToward(ally,run.hero,Math.min(dt*8,gap(ally,run.hero)-(inRoom(ally,room) ? 1 : 0)));
+    moveToward(ally,trailPoint(huskyFor(run).trail,allyLeash),dt*8);
+  } else if (!inRoom(ally,room)) {
+    // Follow the entrance path before breaking formation to attack.
+    const trail = huskyFor(run).trail;
+    moveToward(ally,trail.find(point => inRoom(point,room)) ?? run.hero,dt*8);
   } else if (nearest > .9) {
     moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
   } else if (ally.cooldown <= 0) {
@@ -1367,7 +1371,127 @@ export function resolveEncounterDie(run,random = Math.random) {
   return true;
 }
 
+const huskies = new WeakMap();
+// Leave room for both sprites, the hero's health bar and attack recoil.
+// Positions are anchored at the feet, so less space is needed below the hero.
+const leashDistance = 2.65;
+const sideGap = 2.48, aboveGap = 2.52, belowGap = 1.88;
+function clearOfHero(dx,dy) {
+  return Math.abs(dx) >= sideGap || dy <= -aboveGap || dy >= belowGap;
+}
+
+function onFloor(map,x,y) {
+  return x >= 0 && y >= 0 && x < SIZE && y < SIZE && map[Math.floor(y)*SIZE+Math.floor(x)];
+}
+
+// Pick the nearest free spot along the edge of the hero's footprint.
+// Used at spawn, on turns and when a wall blocks a step.
+function stepAside({hero,map},pose,x,y) {
+  let cost = Infinity, bestX, bestY;
+  function consider(dx,dy) {
+    const px = hero.x+dx, py = hero.y+dy;
+    if (!onFloor(map,px,py)) return;
+    const score = (px-x)**2+(py-y)**2 + .5*((px-pose.x)**2+(py-pose.y)**2);
+    if (score < cost) {
+      cost = score;
+      bestX = px;
+      bestY = py;
+    }
+  }
+  const dx = Math.max(-sideGap,Math.min(sideGap,x-hero.x));
+  const dy = Math.max(-aboveGap,Math.min(belowGap,y-hero.y));
+  consider(-sideGap,dy);
+  consider(sideGap,dy);
+  consider(dx,-aboveGap);
+  consider(dx,belowGap);
+  // Slide along the wall without snapping to a different tile.
+  consider(-sideGap,pose.y-hero.y);
+  consider(sideGap,pose.y-hero.y);
+  consider(pose.x-hero.x,-aboveGap);
+  consider(pose.x-hero.x,belowGap);
+  if (cost > 1) {
+    for (let i=-2.5;i<=2.5;i+=.5) {
+      consider(i,-aboveGap);
+      consider(i,belowGap);
+      consider(-sideGap,i);
+      consider(sideGap,i);
+    }
+  }
+  if (cost < Infinity) {
+    pose.x = bestX;
+    pose.y = bestY;
+  }
+}
+
+export function huskyFor(run) {
+  const {hero,map} = run;
+  const cached = huskies.get(hero);
+  if (cached) return cached;
+  const facing = hero.facing || 1;
+  const pose = {x:hero.x-facing*leashDistance,y:hero.y,facing,walking:false};
+  if (!onFloor(map,pose.x,pose.y)) stepAside(run,pose,pose.x,pose.y);
+  const trail = [
+    {x:pose.x,y:pose.y,distance:-leashDistance},
+    {x:hero.x,y:hero.y,distance:0},
+  ];
+  const husky = {pose,trail};
+  huskies.set(hero,husky);
+  return husky;
+}
+
+function followHusky(run) {
+  const {pose,trail} = huskyFor(run);
+  const last = trail.at(-1);
+  const {x,y} = run.hero;
+  const stride = Math.hypot(x-last.x,y-last.y);
+  pose.walking = false;
+  if (!stride) return;
+  const distance = last.distance+stride;
+  trail.push({x,y,distance});
+  const keep = run.classId === 'necromancer' ? allyLeash : leashDistance;
+  while (trail[1].distance <= distance-keep) trail.shift();
+  const point = trailPoint(trail,leashDistance);
+  const oldX = pose.x, oldY = pose.y;
+  let dx = point.x-oldX;
+  let dy = point.y-oldY;
+  // When the hero reverses, go around the nearest corner instead of crossing through.
+  if (Math.abs(dx) > 2*sideGap-.2 && Math.abs(oldY-y) < belowGap) {
+    dy = oldY >= y ? belowGap : -aboveGap;
+    dx = 0;
+  } else if (Math.abs(dy) > aboveGap+belowGap-.2 && Math.abs(oldX-x) < sideGap) {
+    dx = oldX >= x ? sideGap : -sideGap;
+    dy = 0;
+  }
+  const fraction = Math.min(1,.14/(Math.hypot(dx,dy)||1));
+  const nextX = oldX+dx*fraction, nextY = oldY+dy*fraction;
+  if (clearOfHero(nextX-x,nextY-y) && onFloor(run.map,nextX,nextY)) {
+    pose.x = nextX;
+    pose.y = nextY;
+  } else stepAside(run,pose,nextX,nextY);
+  if (Math.abs(pose.x-oldX) > .01) pose.facing = Math.sign(pose.x-oldX);
+  pose.walking = Math.abs(oldX-pose.x)+Math.abs(oldY-pose.y) > .001;
+}
+
+
+const allyLeash = leashDistance+1.95;
+function trailPoint(trail,offset) {
+  const follow = trail.at(-1).distance-offset;
+  if (follow <= trail[0].distance) return trail[0];
+  let i = 1;
+  while (trail[i].distance < follow) i++;
+  const behind = trail[i-1], ahead = trail[i];
+  const t = (follow-behind.distance)/(ahead.distance-behind.distance);
+  return {x:behind.x+(ahead.x-behind.x)*t,y:behind.y+(ahead.y-behind.y)*t};
+}
+
+// Keep both followers on the same trail even before a minion is raised.
 export function tick(run,dt,random = Math.random) {
+  const next = advanceRun(run,dt,random);
+  if (next.phase === 'running') followHusky(next);
+  return next;
+}
+
+function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
   if (run.shout > 0) run.shout = Math.max(0,run.shout-dt);
