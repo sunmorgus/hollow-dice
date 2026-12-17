@@ -436,7 +436,17 @@ export function restore(data) {
   const restored = {...world,...data,classId:Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight',baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
-  if (restored.phase === 'encounter' && !validRoll(restored)) {
+  // Older saves may be paused on a regular Gravecaller's first revival.
+  const pending = restored.pendingRoll;
+  const caster = restored.enemies[pending?.caster];
+  if (restored.phase === 'encounter' && caster?.kind === 'leader') {
+    restored.phase = 'running';
+    restored.pendingRoll = null;
+    const corpse = restored.enemies[pending.target];
+    if (caster.hp && pending.kind === 'revive' && corpse && !corpse.hp && belongsToLeader(corpse,caster)) {
+      castSpell(restored,caster,pending);
+    }
+  } else if (restored.phase === 'encounter' && !validRoll(restored)) {
     restored.phase = 'running';
     restored.pendingRoll = null;
   }
@@ -1068,14 +1078,14 @@ function belongsToLeader(enemy,leader) {
   return enemy.kind === 'minion' && enemy.packCell === leader.packCell;
 }
 
-function raiseMinion(run,leader,room,dt,random) {
+function raiseMinion(run,leader,room,dt) {
   if (!leader?.hp || leader.fleeing) return;
   const corpse = run.enemies.find(enemy => belongsToLeader(enemy,leader) && !enemy.hp && inRoom(enemy,room));
   if (!corpse) return;
   leader.reviveTimer = (leader.reviveTimer ?? .12) - dt;
   if (leader.reviveTimer > 0) return;
   leader.reviveTimer = 2.6;
-  prepareSpell(run,leader,room,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
+  castSpell(run,leader,{kind:'revive',target:run.enemies.indexOf(corpse)});
 }
 
 function bossCast(run,boss,room,dt,random) {
@@ -1136,7 +1146,7 @@ function castSpell(run,caster,spell) {
 
 function validRoll(run) {
   const roll = run.pendingRoll;
-  return roll && run.enemies[roll.caster]?.hp && ['revive','summon'].includes(roll.kind)
+  return roll && run.enemies[roll.caster]?.kind === 'boss' && run.enemies[roll.caster].hp && ['revive','summon'].includes(roll.kind)
     && Array.isArray(roll.faces) && roll.faces.length === 2 && roll.faces.every(face => Object.hasOwn(ENCOUNTER_DICE,face));
 }
 
@@ -1283,7 +1293,7 @@ export function tick(run,dt,random = Math.random) {
   if (ranged && tookDamage) hero.approach = null;
   const rangedActed = !hero.approach && ranged && actRanged(run,ranged,priority,room,dt,random,tookDamage);
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
-  else raiseMinion(run,caster,room,dt,random);
+  else raiseMinion(run,caster,room,dt);
   if (run.phase === 'encounter') return run;
   shootArrows(run,room,dt,random);
   if (hero.approach) {
