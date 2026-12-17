@@ -432,21 +432,6 @@ function move(run,dt) {
   if (distance <= step) run.path.shift();
 }
 
-function retreat(enemy,hero,room,dt,distance) {
-  const panicRange = 2.5;
-  if (distance >= panicRange) return;
-  const margin = .25;
-  const target = {
-    x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,
-      hero.x + (distance ? (enemy.x-hero.x)/distance : 1)*panicRange)),
-    y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,
-      hero.y + (distance ? (enemy.y-hero.y)/distance : 0)*panicRange)),
-  };
-  if (gap(target,hero) <= distance) return;
-  moveToward(enemy,target,dt*2.15);
-  enemy.fleeing = enemy.walking;
-}
-
 function swarmTargets(hero,room) {
   const targets = [];
   for (const radius of [1,1.85]) {
@@ -602,7 +587,8 @@ function pursue(run,room,dt) {
     enemy.hit = Math.max(0,enemy.hit-dt);
     enemy.rising = Math.max(0,(enemy.rising ?? 0)-dt);
     enemy.walking = false;
-    if (isGravecaller(enemy) || enemy.index === ARCHER_INDEX) enemy.fleeing = false;
+    const evasive = isGravecaller(enemy) || enemy.index === ARCHER_INDEX;
+    if (evasive) enemy.fleeing = false;
     if (!enemy.hp || enemy.rising) continue;
     if (!inRoom(enemy,room)) {
       if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt)) ready.push(enemy);
@@ -613,8 +599,7 @@ function pursue(run,room,dt) {
       chaseWaypoints.delete(enemy);
     }
     const distance = gap(enemy,hero);
-    if (isGravecaller(enemy)) retreat(enemy,hero,room,dt,distance);
-    else if (enemy.index === ARCHER_INDEX) {
+    if (evasive) {
       if (distance < 2.5) beginReposition(enemy,hero,room);
       enemy.fleeing = advanceReposition(enemy,dt);
       if (Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
@@ -895,7 +880,7 @@ function revive(run,corpse,source) {
 }
 
 function raiseMinion(run,leader,room,dt,random) {
-  if (!leader?.hp) return;
+  if (!leader?.hp || leader.fleeing) return;
   const corpse = run.enemies.find(enemy => enemy.kind === 'minion' && !enemy.hp && inRoom(enemy,room));
   if (!corpse) return;
   leader.reviveTimer = (leader.reviveTimer ?? .12) - dt;
@@ -905,7 +890,7 @@ function raiseMinion(run,leader,room,dt,random) {
 }
 
 function bossCast(run,boss,room,dt,random) {
-  if (!boss?.hp) return;
+  if (!boss?.hp || boss.fleeing) return;
   boss.castTimer = (boss.castTimer ?? (bossTier(run.floor) >= 2 ? .95 : 1.5)) - dt;
   if (boss.castTimer > 0) return;
   const helpers = run.enemies.filter(enemy => enemy.kind === 'bossMinion');
