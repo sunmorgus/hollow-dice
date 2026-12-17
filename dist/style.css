@@ -114,7 +114,7 @@ button:disabled {opacity:.48;cursor:default}
 
 .hud {
   display:grid;
-  grid-template-columns:.68fr 1.25fr .78fr .68fr .85fr 1.32fr;
+  grid-template-columns:.6fr 1.28fr 1fr 1fr .7fr .7fr .9fr 1.18fr;
   gap:2px;
   padding:2px 0;
   background:var(--seam);
@@ -130,8 +130,14 @@ button:disabled {opacity:.48;cursor:default}
 }
 .stat span {color:#c3c7ca}
 .stat strong {font-size:1.12rem;color:var(--gold);white-space:nowrap}
-.life {align-content:start}
+.life,.defense,.boss-progress {align-content:start}
 .life strong {color:var(--ink)}
+.defense strong,.defense strong span {color:#a3cde4}
+.defense strong b {font-weight:normal}
+.boss-progress strong {color:#e9b98a}
+.boss-progress .meter {border-color:#8c6a5c}
+.boss-progress .meter i {background:linear-gradient(#ecc289 0 38%,#af744d 38%)}
+.boss-progress[data-arena="true"] strong {color:#ffa992}
 .enemies strong {color:#f2a389}
 .meter {
   height:7px;
@@ -336,8 +342,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   .shop-buy {padding-inline:5px}
   #activity {font-size:.875rem}
 }
-@media(max-width:520px) {
-  .hud {grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:650px) {
+  .hud {grid-template-columns:repeat(4,minmax(0,1fr))}
   .stat {font-size:.77rem;padding:5px 6px}
   .stat strong {font-size:1rem}
 }

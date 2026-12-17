@@ -21,6 +21,17 @@
     <div class="hud">
       <div class="stat floor"><span>FLOOR</span><strong id="floor">01</strong></div>
       <div class="stat life"><span>HEALTH</span><strong id="health">40 / 40</strong><div class="meter"><i id="health-bar"></i></div></div>
+      <div class="stat defense">
+        <span>DEFENSE</span>
+        <strong><span aria-hidden="true">⛨</span> <b id="defense">0</b></strong>
+      </div>
+      <div class="stat boss-progress">
+        <span>BOSS</span>
+        <strong id="boss-distance">IN 5</strong>
+        <div id="boss-progress" class="meter" role="progressbar" aria-label="Progress to boss" aria-valuemin="0">
+          <i id="boss-bar"></i>
+        </div>
+      </div>
       <div class="stat"><span>GOLD</span><strong id="gold">0</strong></div>
       <div class="stat materials"><span>MATS</span><strong id="mats">0</strong></div>
       <div class="stat"><span>CHESTS</span><strong id="chests">—</strong></div>

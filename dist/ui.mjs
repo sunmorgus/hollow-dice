@@ -1,4 +1,4 @@
-import { ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawClassPortrait, drawEnemyPortrait, drawScene, followHusky } from './art.mjs';
 
@@ -167,6 +167,18 @@ function render(remaining = enemiesLeft(run)) {
   byId('floor').textContent = String(run.floor).padStart(2,'0');
   byId('health').textContent = `${run.hp} / ${run.maxHp}`;
   byId('health-bar').style.width = `${run.hp / run.maxHp * 100}%`;
+  byId('defense').textContent = heroStats(run).defense;
+  const bossStep = (run.floor-1)%BOSS_INTERVAL+1;
+  const floorsToBoss = BOSS_INTERVAL-bossStep;
+  const bossHud = byId('boss-progress');
+  byId('boss-distance').textContent = floorsToBoss ? `IN ${floorsToBoss}` : 'HERE';
+  byId('boss-bar').style.width = `${bossStep / BOSS_INTERVAL * 100}%`;
+  bossHud.parentElement.dataset.arena = String(floorsToBoss === 0);
+  bossHud.setAttribute('aria-valuemax',BOSS_INTERVAL);
+  bossHud.setAttribute('aria-valuenow',bossStep);
+  bossHud.setAttribute('aria-valuetext',floorsToBoss
+    ? `Boss on floor ${run.floor+floorsToBoss}, ${floorsToBoss} ${floorsToBoss === 1 ? 'floor' : 'floors'} away`
+    : 'Boss on this floor');
   byId('gold').textContent = run.gold;
   byId('mats').textContent = run.mats;
   byId('chests').textContent = `${run.chests.filter(chest => chest.opened).length} / ${run.chests.length}`;
