@@ -439,16 +439,27 @@ function terrainLayer(run,theme) {
   return layer;
 }
 
+// Swap just the six-pixel-wide flame. Each pose uses the normal sprite cache.
+const staffFrames = [
+  sprites.necromancer,
+  ...[
+    ['....f.','...f..','...ff.','.ffjf.','..fjff','.fjjjf','..fuf.','.fjff.'],
+    ['......','......','.f....','..f.f.','.ffjf.','fjjjff','.fujf.','.fjff.'],
+    ['......','.f....','..f...','..ff..','..fjff','.fjjf.','fjujf.','.fjff.'],
+  ].map(flame => sprites.necromancer.map((row,y) =>
+    y >= 1 && y <= 8 ? row.slice(0,20) + flame[y-1] : row)),
+];
+const staffCycle = [0,1,0,2,3,1,3,0,2,0,3,2];
 const spriteImages = new Map();
 const lightingLayers = new WeakMap();
 const effectImages = new Map();
 const combatFont = '14px "Hollow Pixel", monospace';
 
-function spriteImage(key,scale,facing,hue,hit) {
-  const cacheKey = [key,scale,facing < 0,hue || 0,hit].join(',');
+function spriteImage(key,scale,facing,hue,hit,frame = 0) {
+  const cacheKey = [key,scale,facing < 0,hue || 0,hit,frame].join(',');
   const cached = spriteImages.get(cacheKey);
   if (cached) return cached;
-  const rows = sprites[key];
+  const rows = frame ? staffFrames[frame] : sprites[key];
   const columns = Math.max(...rows.map(row => row.length));
   const image = document.createElement('canvas');
   image.width = columns*scale;
@@ -681,7 +692,9 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const shiftY = direction && attack.kind !== 'spell' ? attack.dy/direction*recoil*push : 0;
     const facing = attack && Math.abs(attack.dx) > .06 ? Math.sign(attack.dx) : face;
     const top = y-rows.length*scale+bob+shiftY;
-    const image = spriteImage(key,scale,facing,hue,item.hit > 0);
+    const frame = key === 'necromancer' && !reducedMotion
+      ? staffCycle[Math.floor(time*9) % staffCycle.length] : 0;
+    const image = spriteImage(key,scale,facing,hue,item.hit > 0,frame);
     ctx.drawImage(image,Math.round(x+shiftX-silhouette*scale/2),Math.round(top));
     if (attack) drawAttack(x,y,attack,scale);
     return {x,y:top};
