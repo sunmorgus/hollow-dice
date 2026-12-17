@@ -748,13 +748,14 @@ function rangedEngagement(run,room,range,priority) {
 function pickReposition(hero,threat,room) {
   const away = Math.atan2(hero.y-threat.y,hero.x-threat.x);
   const margin = .28;
+  const dashDistance = 2.4;
   let destination = null;
   let bestScore = -Infinity;
   for (const offset of [Math.PI/4,-Math.PI/4,0,Math.PI/2,-Math.PI/2]) {
     const angle = away+offset;
     const point = {
-      x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,hero.x+Math.cos(angle)*4)),
-      y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,hero.y+Math.sin(angle)*4)),
+      x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,hero.x+Math.cos(angle)*dashDistance)),
+      y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,hero.y+Math.sin(angle)*dashDistance)),
     };
     const travel = gap(hero,point);
     const separation = gap(threat,point)-gap(threat,hero);
@@ -771,17 +772,18 @@ function pickReposition(hero,threat,room) {
 function actRanged(run,ranged,priority,room,dt,random,tookDamage) {
   const {hero} = run;
   const threat = ranged.threat ?? ranged.target;
-  if (room && threat && tookDamage && hero.repositionReady !== false && !hero.reposition) {
+  if (room && threat && tookDamage && !hero.reposition && !hero.repositionedRooms?.includes(room.cell)) {
     const destination = pickReposition(hero,threat,room);
     if (destination) {
       hero.reposition = destination;
-      hero.repositionReady = false;
+      (hero.repositionedRooms ??= []).push(room.cell);
       run.goal = null;
       run.path.length = 0;
       attacks.delete(hero);
     }
   }
   if (hero.reposition) {
+    if (room && !hero.repositionedRooms) hero.repositionedRooms = [room.cell];
     const distance = gap(hero,hero.reposition);
     const step = dt*5.6;
     moveToward(hero,hero.reposition,step,distance);
@@ -789,7 +791,6 @@ function actRanged(run,ranged,priority,room,dt,random,tookDamage) {
     return true;
   }
   if (ranged.target) {
-    if (run.cooldown <= 0 && !ranged.target.rising) hero.repositionReady = true;
     strike(run,ranged.target,random);
     return true;
   }
