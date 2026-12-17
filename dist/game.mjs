@@ -29,7 +29,8 @@ function advanceAttack(actor,dt) {
 export const SHOP_INTERVAL = 4;
 export const BOSS_INTERVAL = 6;
 const BOSS_BALANCE_VERSION = 3;
-export const REVIVAL_FLOOR = 10;
+export const REVIVAL_FLOOR = 3;
+const SECOND_CALLER_FLOOR = 10;
 export const ENCOUNTER_DICE = {
   guard:{name:'Guard',glyph:'⛨',text:'Block 2 hits on 3–4 or 3 hits on 5–6.',tiers:[1,2,3]},
   silence:{name:'Silence',glyph:'⊘',text:'Cancel the spell on 3–6. Roll 5–6 to slow the next cast.',tiers:[0,1,2]},
@@ -90,8 +91,8 @@ const types = [
   {name:'Mossling', sprite:'moss', hp:16, strike:3, interval:1.15, armor:0},
   {name:'Lantern Bat', sprite:'bat', hp:18, strike:4, interval:.65, armor:0},
   {name:'Bone Guard', sprite:'bone', hp:24, strike:5, interval:1.2, armor:3},
-  {name:'Ash Sentinel', sprite:'king', hp:33, strike:10, interval:1.6, armor:1},
-  {name:'Spore Knight', sprite:'moss', hp:38, strike:8, interval:1.0, armor:4},
+  {name:'Ash Sentinel', sprite:'ash', hp:33, strike:10, interval:1.6, armor:1},
+  {name:'Spore Knight', sprite:'spore', hp:38, strike:8, interval:1.0, armor:4},
 ];
 
 const specials = {
@@ -136,7 +137,7 @@ function chooseBoss(seed,floor) {
   const pool = Array.from({length:unlocked(floor)+1},(_,index) => index);
   pool.push(KING_INDEX);
   if (floor >= 5) pool.push(ARCHER_INDEX);
-  if (floor >= REVIVAL_FLOOR) pool.push(GRAVECALLER_INDEX);
+  if (floor >= SECOND_CALLER_FLOOR) pool.push(GRAVECALLER_INDEX);
   const random = rng(Math.imul(seed,0x85ebca6b) ^ Math.imul(floor,0x9e3779b1));
   return pool[random(pool.length)];
 }
@@ -281,13 +282,15 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
   const floorHealth = floorEnemyHealth(floor);
   rooms.forEach((room,i) => {
     const bossRoom = room === last && bossFloor;
-    const leaderRoom = !dedicatedArena && floor >= REVIVAL_FLOOR && i === rooms.length - 2;
+    const earlyPack = floor < BOSS_INTERVAL;
+    const leaderRoom = !bossFloor && floor >= REVIVAL_FLOOR && (!earlyPack || floor % 2 === 1)
+      && (i === rooms.length - 2 || (floor >= SECOND_CALLER_FLOOR && i === 3));
     const packRoll = i ? random(12) : 11;
     let count = 1;
     if (i && floor >= 15 && packRoll < 2) count = 3;
     else if (packRoll < (floor >= 9 ? 6 : floor >= 5 ? 5 : 4)) count = 2;
     if (room.hall) count = Math.max(count,floor < 4 ? 2 : floor < 15 ? 3 : 4);
-    if (leaderRoom) count = 4;
+    if (leaderRoom) count = earlyPack ? 2 : 4;
     if (bossRoom) count = Math.min(2,count);
     if (dedicatedArena && i === 0) count = 0;
     const slots = [1,2,3,4,5,6];
@@ -299,10 +302,13 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     function spawn(index,kind,wing) {
       const type = enemyType(index,kind);
       const regularBonus = kind === 'boss' || kind === 'leader' ? 0 : 2 + Math.floor(floor/8);
-      const hp = kind === 'boss' ? bossHealth(floor) : type.hp + floorHealth + regularBonus;
+      let hp = kind === 'boss' ? bossHealth(floor) : type.hp + floorHealth + regularBonus;
+      if (leaderRoom && earlyPack) hp = kind === 'leader' ? 14 : Math.ceil(hp * .36);
       const position = place();
       const spawnPoint = index === ARCHER_INDEX ? archerPost(room,map) : position;
       const enemy = {...spawnPoint,index,kind,hp,maxHp:hp,cooldown:kind === 'boss' ? .65 : .52,hit:0};
+      if (leaderRoom) enemy.packCell = room.cell;
+      if (leaderRoom && earlyPack) enemy.cooldown = .95;
       if (wing && index !== ARCHER_INDEX) enemy.wing = wing;
       if (kind === 'boss') enemy.balanceVersion = BOSS_BALANCE_VERSION;
       enemies.push(enemy);
@@ -311,7 +317,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
       const debut = floor % 5 === 0 && (dedicatedArena ? bossRoom && n === 0 : i === 0);
       const index = debut ? newest : random(newest+1);
       const firstArcher = floor >= 5 && i === (halls ? firstHall : 1);
-      const archer = !bossRoom && (firstArcher && n === 0 || leaderRoom && n === 3);
+      const archer = !bossRoom && (leaderRoom ? n === 3 : firstArcher && n === 0);
       const wing = room.hall && n > (firstArcher ? 1 : 0) ? (n%2 ? 1 : -1) : 0;
       spawn(archer ? ARCHER_INDEX : index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined,wing);
     }
@@ -937,9 +943,13 @@ function revive(run,corpse,source) {
   flash(run,corpse,'RESURRECTED','#b0e792');
 }
 
+function belongsToLeader(enemy,leader) {
+  return enemy.kind === 'minion' && enemy.packCell === leader.packCell;
+}
+
 function raiseMinion(run,leader,room,dt,random) {
   if (!leader?.hp || leader.fleeing) return;
-  const corpse = run.enemies.find(enemy => enemy.kind === 'minion' && !enemy.hp && inRoom(enemy,room));
+  const corpse = run.enemies.find(enemy => belongsToLeader(enemy,leader) && !enemy.hp && inRoom(enemy,room));
   if (!corpse) return;
   leader.reviveTimer = (leader.reviveTimer ?? .12) - dt;
   if (leader.reviveTimer > 0) return;
@@ -1127,7 +1137,7 @@ export function tick(run,dt,random = Math.random) {
   const nearby = pursue(run,room,dt);
   const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
   const firstMinion = caster?.kind === 'leader' && !caster.hasCast
-    ? run.enemies.find(enemy => enemy.kind === 'minion' && enemy.index !== ARCHER_INDEX && enemy.hp && inRoom(enemy,room))
+    ? run.enemies.find(enemy => belongsToLeader(enemy,caster) && enemy.index !== ARCHER_INDEX && enemy.hp && inRoom(enemy,room))
     : undefined;
   if (caster?.kind === 'boss') enrageBoss(run,caster);
   const priority = caster?.hasCast ? caster : firstMinion;
