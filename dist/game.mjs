@@ -7,7 +7,7 @@ const KING_INDEX = -2;
 const GRAVECALLER_INDEX = -3;
 const SWARM_ANGLES = Array.from({length:8},(_,i) => [Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const CHASE_DISTANCE = .78;
-const LARGE_ROOM_LAYOUT = 'halls';
+const WIDER_ROOMS_LAYOUT = 'wide-halls';
 const hallOffsets = [[0,0],[3,0],[-3,0],[0,-3],[0,3],[-3,3],[3,-3]];
 const attacks = new WeakMap();
 
@@ -178,7 +178,7 @@ function archerPost(room,map) {
   return perimeter.reduce((best,point) => distanceToNearest(point) > distanceToNearest(best) ? point : best);
 }
 
-export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = LARGE_ROOM_LAYOUT) {
+export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = WIDER_ROOMS_LAYOUT) {
   const random = rng((seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0);
   const map = new Uint8Array(SIZE * SIZE);
   const rooms = [];
@@ -190,7 +190,8 @@ export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = LA
   const dedicatedArena = bossFloor && arenaLayout === 'dedicated';
 
   const tall = (seed ^ floor) & 1;
-  const halls = !bossFloor && roomLayout === LARGE_ROOM_LAYOUT;
+  const wider = !bossFloor && roomLayout === WIDER_ROOMS_LAYOUT;
+  const halls = wider || !bossFloor && roomLayout === 'halls';
   const firstHall = 1 + (((seed >>> 2) ^ floor) & 1);
   const secondHall = roomCount - 2;
 
@@ -200,10 +201,10 @@ export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = LA
     const h = size ?? 7 + random(3);
     const insetX = size ? Math.floor((11-size)/2) : random(3);
     const insetY = size ? Math.floor((11-size)/2) : random(3);
-    const width = hall ? 11-tall : w;
-    const height = hall ? 10+tall : h;
-    const left = 2 + cell % GRID * CELL + (hall ? 0 : insetX);
-    const top = 2 + Math.floor(cell / GRID) * CELL + (hall ? 0 : insetY);
+    const width = hall ? (wider ? 11 : 11-tall) : w + Number(wider);
+    const height = hall ? (wider ? 11 : 10+tall) : h + Number(wider);
+    const left = 2 + cell % GRID * CELL + (hall ? 0 : wider ? Math.min(insetX,11-width) : insetX);
+    const top = 2 + Math.floor(cell / GRID) * CELL + (hall ? 0 : wider ? Math.min(insetY,11-height) : insetY);
     const room = {cell,left,top,width,height,x:left + (width >> 1),y:top + (height >> 1)};
     if (hall) room.hall = true;
     for (let y = top; y < top + height; y++) map.fill(1, tile(left,y), tile(left + width,y));
@@ -531,6 +532,76 @@ function isGravecaller(enemy) {
   return enemy.kind === 'leader' || enemy.index === GRAVECALLER_INDEX;
 }
 
+function positionTile(point) {
+  return tile(Math.floor(point.x),Math.floor(point.y));
+}
+
+function clearShot(map,from,to) {
+  const dx = to.x-from.x;
+  const dy = to.y-from.y;
+  const steps = Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))*5);
+  for (let i=1;i<steps;i++) {
+    if (!map[tile(Math.floor(from.x+dx*i/steps),Math.floor(from.y+dy*i/steps))]) return false;
+  }
+  return true;
+}
+
+const chaseRoutes = new WeakMap();
+const chaseWaypoints = new WeakMap();
+
+// One route field serves every enemy chasing the hero through corridors.
+function routesToHero(map,heroTile) {
+  let route = chaseRoutes.get(map);
+  if (!route) {
+    route = {goal:-1,steps:new Int16Array(map.length),queue:new Int16Array(map.length)};
+    chaseRoutes.set(map,route);
+  }
+  if (route.goal === heroTile) return route.steps;
+  const {steps,queue} = route;
+  route.goal = heroTile;
+  steps.fill(-1);
+  steps[heroTile] = heroTile;
+  queue[0] = heroTile;
+  let length = 1;
+  for (let i=0;i<length;i++) {
+    const current = queue[i];
+    const x = current%SIZE;
+    const y = Math.floor(current/SIZE);
+    for (const [dx,dy] of directions) {
+      if (x+dx < 0 || x+dx >= SIZE) continue;
+      const next = tile(x+dx,y+dy);
+      if (!map[next] || steps[next] !== -1) continue;
+      steps[next] = current;
+      queue[length++] = next;
+    }
+  }
+  return steps;
+}
+
+function followThroughDungeon(run,enemy,dt) {
+  const {hero,map} = run;
+  if (gap(hero,enemy) < MELEE_RANGE && clearShot(map,enemy,hero)) return true;
+  const current = positionTile(enemy);
+  const heroTile = positionTile(hero);
+  let waypoint = chaseWaypoints.get(enemy);
+  if (!waypoint) {
+    waypoint = {x:current%SIZE+.5,y:Math.floor(current/SIZE)+.5};
+    chaseWaypoints.set(enemy,waypoint);
+  }
+  if (gap(enemy,waypoint) < .001) {
+    const next = routesToHero(map,heroTile)[current];
+    if (next < 0 || next === current) return false;
+    waypoint.x = next%SIZE+.5;
+    waypoint.y = Math.floor(next/SIZE)+.5;
+  }
+  moveToward(enemy,waypoint,dt*2.8);
+  return gap(hero,enemy) < MELEE_RANGE && clearShot(map,enemy,hero);
+}
+
+function canPursueOutsideRoom(enemy) {
+  return enemy.kind !== 'boss' && enemy.kind !== 'bossMinion' && !isGravecaller(enemy) && enemy.index !== ARCHER_INDEX;
+}
+
 function pursue(run,room,dt) {
   const hero = run.hero;
   const pack = [];
@@ -541,7 +612,15 @@ function pursue(run,room,dt) {
     enemy.rising = Math.max(0,(enemy.rising ?? 0)-dt);
     enemy.walking = false;
     if (isGravecaller(enemy) || enemy.index === ARCHER_INDEX) enemy.fleeing = false;
-    if (!enemy.hp || enemy.rising || !inRoom(enemy,room)) continue;
+    if (!enemy.hp || enemy.rising) continue;
+    if (!inRoom(enemy,room)) {
+      if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt)) ready.push(enemy);
+      continue;
+    }
+    if (canPursueOutsideRoom(enemy)) {
+      enemy.pursuing = true;
+      chaseWaypoints.delete(enemy);
+    }
     const distance = gap(enemy,hero);
     if (isGravecaller(enemy)) retreat(enemy,hero,room,dt,distance);
     else if (enemy.index === ARCHER_INDEX) {
@@ -709,7 +788,9 @@ function advanceHeroShots(run,room,dt) {
   if (!run.shots.length) return;
   run.shots = run.shots.filter(shot => {
     const target = run.enemies[shot.target];
-    if (!target?.hp || !inRoom(shot,room) || !inRoom(target,room)) return false;
+    if (!target?.hp) return false;
+    const sameRoom = inRoom(shot,room) && inRoom(target,room);
+    if (!sameRoom && (!target.pursuing || !canPursueOutsideRoom(target) || !clearShot(run.map,shot,target))) return false;
     const distance = gap(shot,target);
     const step = dt*(shot.kind === 'bow' ? 22 : 15);
     if (distance > step) {
@@ -731,8 +812,10 @@ function rangedEngagement(run,room,range,priority) {
   let closest = range;
   let danger = 3.25;
   for (const enemy of run.enemies) {
-    if (!enemy.hp || enemy.rising || !inRoom(enemy,room)) continue;
+    if (!enemy.hp || enemy.rising) continue;
     const distance = gap(run.hero,enemy);
+    if (!inRoom(enemy,room) && (!enemy.pursuing || !canPursueOutsideRoom(enemy)
+        || distance > range || !clearShot(run.map,run.hero,enemy))) continue;
     if (distance <= closest && (!priority || enemy === priority)) {
       closest = distance;
       target = enemy;
