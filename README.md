@@ -38,7 +38,7 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 | When | What happens |
 | --- | --- |
 | After every 4th floor | Rowan’s workshop opens. |
-| Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a marked arena beyond a small entry room. Bosses and their minions stay inside the arena. Every boss can summon or revive minions and enrages at half health. |
+| Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a marked arena beyond a small entry room. Defeat both guards and approach within four tiles of the throne to wake the boss. Bosses and their minions stay inside the arena. Every boss can summon or revive minions and enrages at half health. |
 | Floors 3 and 5 | One Gravecaller leads two weaker minions. |
 | Regular floors from 7 onward | Each Gravecaller leads four minions. From floor 10, two packs appear in separate rooms. Each leader can repeatedly raise its own fallen minions until defeated. |
 | Every floor | The dungeon cycles through classic stone, purple masonry with green torchlight, lava platforms, a woodland grove, sandstone ruins, and ice caverns. Lava and other scenery mark areas outside the walking paths. |

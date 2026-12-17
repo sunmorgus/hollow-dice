@@ -291,7 +291,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     else if (packRoll < (floor >= 9 ? 6 : floor >= 5 ? 5 : 4)) count = 2;
     if (room.hall) count = Math.max(count,floor < 4 ? 2 : floor < 15 ? 3 : 4);
     if (leaderRoom) count = earlyPack ? 2 : 4;
-    if (bossRoom) count = Math.min(2,count);
+    if (bossRoom) count = grandArena ? 2 : Math.min(2,count);
     if (dedicatedArena && i === 0) count = 0;
     const slots = [1,2,3,4,5,6];
     function place() {
@@ -331,6 +331,18 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
       chests.push({...position,opened:false,reward,extraTonic});
     }
   });
+  if (grandArena) {
+    // Rotate the same formation for all four entrances.
+    const dx = Math.sign(exit.x-start.x), dy = Math.sign(exit.y-start.y);
+    const post = (depth,side) => ({x:exit.x+dx*depth-dy*side,y:exit.y+dy*depth+dx*side});
+    const boss = enemies.find(e => e.kind === 'boss');
+    const guards = enemies.filter(e => e.kind === 'bossMinion');
+    boss.throne = post(7,0);
+    Object.assign(boss,boss.throne,{seated:true});
+    Object.assign(guards[0],post(-3,-2));
+    Object.assign(guards[1],post(0,2));
+    Object.assign(chests.at(-1),post(5,5));
+  }
   return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
 }
 
@@ -411,8 +423,12 @@ function plan(run) {
   }
   if (stairOpen(run)) mark(run.exit,'exit');
   else {
-    for (const chest of run.chests) if (!chest.opened) mark(chest,'chest');
-    for (const enemy of run.enemies) if (enemy.hp) mark(enemy,'enemy');
+    const seated = run.floor % BOSS_INTERVAL === 0 && run.enemies.find(e => e.seated);
+    if (!seated || !inRoom(run.hero,run.rooms.at(-1))) {
+      for (const chest of run.chests) if (!chest.opened) mark(chest,'chest');
+    }
+    const guarded = seated && run.enemies.some(e => e.kind === 'bossMinion' && e.hp);
+    for (const enemy of run.enemies) if (enemy.hp && !(guarded && enemy.seated)) mark(enemy,'enemy');
   }
   for (let i = 0; i < queued; i++) {
     const cell = queue[i];
@@ -645,7 +661,7 @@ function pursue(run,room,dt) {
     enemy.walking = false;
     const evasive = isGravecaller(enemy) || enemy.index === ARCHER_INDEX;
     if (evasive) enemy.fleeing = false;
-    if (!enemy.hp || enemy.rising) continue;
+    if (!enemy.hp || enemy.rising || enemy.seated) continue;
     if (!inRoom(enemy,room)) {
       if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt)) ready.push(enemy);
       continue;
@@ -791,7 +807,7 @@ function hurtHero(run,damage,source) {
 function shootArrows(run,room,dt,random) {
   if (!room) return;
   for (const archer of run.enemies) {
-    if (archer.index !== ARCHER_INDEX || !archer.hp || archer.rising || !inRoom(archer,room)) continue;
+    if (archer.index !== ARCHER_INDEX || !archer.hp || archer.seated || archer.rising || !inRoom(archer,room)) continue;
     archer.cooldown -= dt;
     const type = enemyType(archer.index,archer.kind);
     const distance = gap(archer,run.hero);
@@ -853,7 +869,7 @@ function rangedEngagement(run,room,range,priority) {
   let closest = range;
   let danger = 3.25;
   for (const enemy of run.enemies) {
-    if (!enemy.hp || enemy.rising) continue;
+    if (!enemy.hp || enemy.rising || enemy.seated) continue;
     const distance = gap(run.hero,enemy);
     if (!inRoom(enemy,room) && (!enemy.pursuing || !canPursueOutsideRoom(enemy)
         || distance > range || !clearShot(run.map,run.hero,enemy))) continue;
@@ -958,7 +974,7 @@ function raiseMinion(run,leader,room,dt,random) {
 }
 
 function bossCast(run,boss,room,dt,random) {
-  if (!boss?.hp || boss.fleeing) return;
+  if (!boss?.hp || boss.seated || boss.fleeing) return;
   boss.castTimer = (boss.castTimer ?? (bossTier(run.floor) >= 2 ? .95 : 1.5)) - dt;
   if (boss.castTimer > 0) return;
   const helpers = run.enemies.filter(enemy => enemy.kind === 'bossMinion');
@@ -1134,8 +1150,13 @@ export function tick(run,dt,random = Math.random) {
   advanceArrows(run,room,dt);
   if (run.phase === 'lost') return run;
   advanceHeroShots(run,room,dt);
-  const nearby = pursue(run,room,dt);
   const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
+  if (caster?.seated && gap(hero,caster) <= 4 &&
+      !run.enemies.some(e => e.kind === 'bossMinion' && e.hp)) {
+    caster.seated = false;
+    run.message = `${enemyType(caster.index,caster.kind).name} rises from the throne`;
+  }
+  const nearby = pursue(run,room,dt);
   const firstMinion = caster?.kind === 'leader' && !caster.hasCast
     ? run.enemies.find(enemy => belongsToLeader(enemy,caster) && enemy.index !== ARCHER_INDEX && enemy.hp && inRoom(enemy,room))
     : undefined;

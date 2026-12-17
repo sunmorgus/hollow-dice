@@ -108,24 +108,24 @@ const sprites = {
     '.....kkkkkkkkkkkkkkk..k...',
   ],
   husky: [
-    '...............k.....k..',
-    '..............kDk...kDk.',
-    '..............kvrkkkvrk.',
-    '..kkkk........kqvDDDDqk.',
-    '.kvuuuk......kqDDqvDqDk.',
-    'kuvkkuk......kDuuqvuuvk.',
-    'kuqk.kk.....kqvkiuukiuk.',
-    'kvDk........kvuFiuvFiuvk',
-    '.kvDkkkkkkkkkvuuvuuuuukk',
-    '.kuvqDDDDDqqqvuukkuukkk.',
-    '..kvDqqDDqqqqvuuuuruk...',
-    '...kDqvvvvvvuERRREEk....',
-    '...kqvuuuuuuuuGGuk......',
-    '...kvuuukkkvuvyyuk......',
-    '..kvuqvk...kvukvuk......',
-    '..kukkvk...kukkvuk......',
-    '..kuukvuk..kuukvuk......',
-    '..kkkkkkk..kkkkkkk......',
+    '..............k....k.......',
+    '.............kDk..kDk......',
+    '.............kvrkkqqk......',
+    '..kkkk.......kvtrDqDqk.....',
+    '.kvuuuk......kqvDqDDqvk....',
+    'kuvkkuk.....kqDqqvuuvqk....',
+    'kuqk.kk.....kDqvuuikkvuk...',
+    'kvDk........kqvuuuiFuuuvkkk',
+    '.kvDkkkkkkkkqvuuuuuuuuuvkkk',
+    '.kuvqDDDDDqqvuuuuvkkvvuvvk.',
+    '..kvDqqDDqqqvuuuuuuvkkkkk..',
+    '...kDqvvvvvvuERRREEk.......',
+    '...kqvuuuuuuuuGGuk.........',
+    '...kvuuukkkvuvyyuk.........',
+    '..kvuqvk...kvukvuk.........',
+    '..kukkvk...kukkvuk.........',
+    '..kuukvuk..kuukvuk.........',
+    '..kkkkkkk..kkkkkkk.........',
   ],
   thteve: [
     '....kk..............kk....',
@@ -693,7 +693,48 @@ function drawBorderTile(ctx,box,left,top,variation,theme,aboveFloor) {
   else if (aboveFloor && variation%7 === 0) detail('grate');
 }
 
-function drawArena(ctx,box,room) {
+function drawThrone(ctx,box,room,throne) {
+  const x = Math.round(throne.x*TILE), y = Math.round(throne.y*TILE);
+  const dx = Math.sign(room.x+.5-throne.x), dy = Math.sign(room.y+.5-throne.y);
+  // A runner leads from the dais toward the center, clear of the stairwell.
+  for (let i=0;i<132;i+=4) {
+    const stripe = (width,color) => box(x+dx*i-(dy ? width/2 : 0),
+      y+dy*i-(dx ? width/2 : 0),dy ? width : 4,dx ? width : 4,color);
+    stripe(56,'#381d2b');
+    stripe(50,'#b78246');
+    stripe(46,'#72253b');
+    stripe(36,i%24 ? '#8c3042' : '#a75145');
+  }
+  const slab = (width,top,height,color) => box(x-width/2,y+top,width,height,color);
+  slab(116,-8,28,'#1b1622');
+  slab(110,9,6,'#775459');
+  slab(104,-12,22,'#402835');
+  slab(100,2,4,'#b27847');
+  slab(84,-88,84,'#241522');
+  slab(76,-84,76,'#d19246');
+  slab(70,-80,70,'#542139');
+  slab(62,-76,66,'#8a2a42');
+  for (let i=-2;i<=2;i++) for (let j=0;j<4;j++) {
+    box(x+i*12-2,y-70+j*14+Math.abs(i%2)*6,4,4,'#c77d44');
+  }
+  prop(ctx,'crown',x,y-88,2);
+  slab(88,-24,16,'#ba4754');
+  slab(88,-18,10,'#662437');
+  slab(84,-8,4,'#e3a74f');
+  for (const side of [-1,1]) {
+    const post = x+side*40;
+    box(post-6,y-86,12,86,'#291827');
+    box(post-4,y-82,8,76,'#98613b');
+    box(post-2,y-82,3,76,'#edb653');
+    for (const top of [-86,-30]) {
+      box(post-8,y+top,16,12,'#6e3e30');
+      box(post-6,y+top,12,8,'#de9940');
+      box(post-3,y+top-3,6,6,'#ffe29a');
+    }
+  }
+}
+
+function drawArena(ctx,box,room,throne) {
   const left = room.left*TILE+12;
   const top = room.top*TILE+12;
   const right = (room.left+room.width)*TILE-12;
@@ -721,7 +762,8 @@ function drawArena(ctx,box,room) {
   }
 
   const center = Math.floor((left+right)/2);
-  prop(ctx,'crown',center,top+42,3);
+  if (throne) drawThrone(ctx,box,room,throne);
+  else prop(ctx,'crown',center,top+42,3);
   for (const x of [left+cut+12,right-cut-12]) {
     prop(ctx,'banner',x,top+24);
     prop(ctx,'banner',x,bottom-24);
@@ -769,7 +811,7 @@ function terrainLayer(run,theme) {
       }
     }
   }
-  if (run.floor % BOSS_INTERVAL === 0) drawArena(ctx,box,run.rooms.at(-1));
+  if (run.floor % BOSS_INTERVAL === 0) drawArena(ctx,box,run.rooms.at(-1),run.enemies.find(e => e.kind === 'boss')?.throne);
   const layer = {surface,torches};
   floorLayers.set(run.map,layer);
   return layer;
@@ -1091,10 +1133,10 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
     } else {
       const type = enemyType(item.index,item.kind);
-      const bob = type.sprite === 'bat' ? -4-Math.round(3*Math.sin(time*7+item.x))
+      const bob = item.seated ? -12 : type.sprite === 'bat' ? -4-Math.round(3*Math.sin(time*7+item.x))
         : item.walking ? -Math.round(2*Math.abs(Math.sin(time*13))) : 0;
       const boss = item.kind === 'boss';
-      const scale = boss ? 4 : 2;
+      const scale = item.seated ? 3 : boss ? 4 : 2;
       const rise = item.rising ? Math.round(item.rising*16) : 0;
       if (item.rising) ctx.globalAlpha = Math.max(.35,1-item.rising*.55);
       const pos = sprite(item,type.sprite,scale,bob+rise,
