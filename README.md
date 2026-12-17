@@ -18,7 +18,7 @@ Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**
 
 ## How to play
 
-1. **Descend.** The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Larger halls give melee packs room to rush the hero from the front and flank from the sides. Archers can fire from farther away in these halls. Sword swings, enemy lunges, fireball releases, and summoning or revival spells each have their own combat animation. Starting on floor 5, Soot Archers post up away from room entrances, fire blazing shots, and retreat when approached. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
+1. **Descend.** The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Wider rooms and halls give melee packs room to rush and flank. Once they spot the hero, regular melee enemies can chase through corridors into other rooms. Archers can fire from farther away in these halls. Sword swings, enemy lunges, fireball releases, and summoning or revival spells each have their own combat animation. Starting on floor 5, Soot Archers post up away from room entrances, fire blazing shots, and retreat when approached. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
 2. **Choose a tactic and roll.** When a boss or Gravecaller prepares its first spell, pick one of two offered tactics and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. Tap **Continue** to resume combat.
 3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense. Health upgrades add 8 max HP and heal 30% of the new max HP.
 
@@ -38,7 +38,7 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 | When | What happens |
 | --- | --- |
 | After every 4th floor | Rowan’s workshop opens. |
-| Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a large arena beyond a small entry room. Every boss can summon or revive minions and enrages at half health. |
+| Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a marked arena beyond a small entry room. Bosses and their minions stay inside the arena. Every boss can summon or revive minions and enrages at half health. |
 | From floor 10 on regular floors | Gravecallers retreat from the hero, start with four minions, and can repeatedly raise them. Watch for the green resurrection effect, and defeat the Gravecaller to stop the revivals. |
 | Every floor | The dungeon cycles through classic stone, purple masonry with green torchlight, lava platforms, a woodland grove, sandstone ruins, and ice caverns. Lava and other scenery mark areas outside the walking paths. |
 
