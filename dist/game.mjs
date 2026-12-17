@@ -3,6 +3,8 @@ const CELL = 12;
 const LARGE_CELL = 21;
 export const SIZE = GRID * LARGE_CELL + 4;
 const LARGE_ROOMS = 'great-halls';
+const ENTRY_ROOMS = 'antechamber';
+const SHOUT_ATTACKS = 5;
 // Scale each axis by sqrt(3) to triple floor area on the integer grid.
 const enlarge = n => Math.round(n * Math.sqrt(3));
 const ENEMY_SPEED = 1.15;
@@ -68,7 +70,7 @@ const FIRE_ARROWS = 5;
 
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
-  return {attack:run.power + attack * UPGRADES.attack.amount + (run.shout > 0 ? 3 : 0)
+  return {attack:run.power + attack * UPGRADES.attack.amount + (run.shoutAttacks > 0 ? 3 : 0)
       + (run.fireArrows > 0 ? FIRE_ATTACK : 0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
     defense:run.defense,maxDefense:Math.max(run.shieldCapacity ?? 0,defense * UPGRADES.defense.amount)};
@@ -210,7 +212,7 @@ function archerPost(room,map,occupied = []) {
   return best;
 }
 
-export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 ? GRAND_ARENA : 'dedicated', roomLayout = LARGE_ROOMS) {
+export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 ? GRAND_ARENA : 'dedicated', roomLayout = ENTRY_ROOMS) {
   const random = rng((seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0);
   const map = new Uint8Array(SIZE * SIZE);
   const rooms = [];
@@ -223,7 +225,8 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
   const dedicatedArena = grandArena || (bossFloor && arenaLayout === 'dedicated');
 
   const tall = (seed ^ floor) & 1;
-  const large = roomLayout === LARGE_ROOMS && (!bossFloor || grandArena);
+  const entry = roomLayout === ENTRY_ROOMS;
+  const large = (entry || roomLayout === LARGE_ROOMS) && (!bossFloor || grandArena);
   const wider = !bossFloor && (large || roomLayout === WIDER_ROOMS_LAYOUT);
   const halls = wider || !bossFloor && roomLayout === 'halls';
   const firstHall = 1 + (((seed >>> 2) ^ floor) & 1);
@@ -272,6 +275,15 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     line(corner.x,corner.y,b.x,b.y);
   }
 
+  // Reserve one neighboring cell without consuming a combat room or loot roll.
+  let entryCell;
+  if (entry && !bossFloor) {
+    const neighbors = directions.map(([dx,dy]) => [first%GRID+dx,Math.floor(first/GRID)+dy])
+      .filter(([x,y]) => x >= 0 && x < GRID && y >= 0 && y < GRID);
+    const [x,y] = neighbors[((seed ^ floor) >>> 0) % neighbors.length];
+    entryCell = y*GRID+x;
+    seen.add(entryCell);
+  }
   if (dedicatedArena) {
     const x = first % GRID;
     const y = Math.floor(first / GRID);
@@ -405,7 +417,19 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     Object.assign(guards[0],large ? post(-6,-4) : post(-3,-2));
     Object.assign(guards[1],large ? post(-5,4) : post(0,2));
     Object.assign(guards[2],large ? post(4,-4) : post(4,-2),{sentry:true});
+    // Keep the opening tonic available just inside the arena.
+    if (entry) Object.assign(chests[0],post(2-(last.width >> 1),0));
     Object.assign(chests.at(-1),large ? post(9,9) : post(5,5));
+  }
+  if (entryCell != null) {
+    const firstRoom = rooms[0];
+    const x = firstRoom.x + (entryCell%GRID-first%GRID)*LARGE_CELL;
+    const y = firstRoom.y + (Math.floor(entryCell/GRID)-Math.floor(first/GRID))*LARGE_CELL;
+    const outer = {cell:entryCell,left:x-3,top:y-3,width:7,height:7,x,y};
+    for (let row=y-3;row<=y+3;row++) map.fill(1,tile(x-3,row),tile(x+4,row));
+    corridor(outer,firstRoom);
+    rooms.unshift(outer);
+    Object.assign(start,{x:x+.5,y:y+.5});
   }
   return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
 }
@@ -427,8 +451,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,fireArrows,shieldCapacity,autoRoll} = run;
-  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,fireArrows,shieldCapacity,autoRoll};
+  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll} = run;
+  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll};
 }
 
 export function restore(data,random = Math.random) {
@@ -444,6 +468,10 @@ export function restore(data,random = Math.random) {
   const restored = {...world,...data,classId:Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight',baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
+  if (data.shout > 0 && data.shoutAttacks == null) {
+    restored.shoutAttacks = Math.min(SHOUT_ATTACKS,Math.ceil(data.shout));
+    restored.corpseNotice = null;
+  }
   // Convert the former timed summon once. Keep wounded allies wounded on reload.
   if (restored.ally && restored.ally.hp == null) {
     const {x,y,facing,cooldown} = restored.ally;
@@ -824,6 +852,8 @@ function strike(run,enemy,random) {
   const weapon = heroClass(run.classId);
   run.cooldown = tactics?.quick ? weapon.interval*.27/.43 : weapon.interval;
   animateAttack(hero,weapon.animation,enemy,.24);
+  // Stats already include the bonus for this swing, even on the last charge.
+  if (run.shoutAttacks > 0) run.shoutAttacks--;
   if (tactics?.quick) tactics.quick--;
   const hit = random() * 100 < stats.accuracy;
   if (!hit && !weapon.range) {
@@ -856,7 +886,7 @@ function heroDamage(run,enemy,stats,tactics,random) {
 
 export const ACTIONS = {
   knight:['Prayer','+3 HP','#ffda78'],
-  barbarian:['Shout','+3 ATK · 5s','#ff9276'],
+  barbarian:['Shout','+3 ATK · 5 swings','#ff9276'],
   amazon:['Burn',`${FIRE_ARROWS} fire arrows · +${FIRE_ATTACK} ATK`,'#ffc16c'],
   necromancer:['Raise',`Minion · ${MINION_HP} HP`,'#88ffc0'],
 };
@@ -901,7 +931,7 @@ function applySkill(run,body,random) {
         result = heal ? '+'+heal+' HP' : 'Full HP';
         break;
       }
-      case 'barbarian': run.shout = 5; break;
+      case 'barbarian': run.shoutAttacks = SHOUT_ATTACKS; break;
       case 'amazon':
         run.fireArrows = (run.fireArrows ?? 0) + FIRE_ARROWS;
         break;
@@ -1249,7 +1279,7 @@ function bossCast(run,boss,room,dt,random) {
     prepareSpell(run,boss,room,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
   } else if (canSummon) {
     const positions = run.arenaLayout === GRAND_ARENA ? arenaOffsets : offsets;
-    const spacing = run.roomLayout === LARGE_ROOMS ? enlarge : Math.round;
+    const spacing = (run.roomLayout === ENTRY_ROOMS || run.roomLayout === LARGE_ROOMS) ? enlarge : Math.round;
     const spots = positions.slice(1).map(([dx,dy]) => ({x:room.x+spacing(dx)+.5,y:room.y+spacing(dy)+.5}));
     const open = spots.filter(spot => gap(spot,run.hero) > 1.1 && !run.enemies.some(enemy => enemy.hp && gap(spot,enemy) < .9)
       && !run.chests.some(chest => !chest.opened && gap(spot,chest) < .8));
@@ -1525,7 +1555,6 @@ export function tick(run,dt,random = Math.random) {
 function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
-  if (run.shout > 0) run.shout = Math.max(0,run.shout-dt);
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
   if (run.corpseNotice && (run.corpseNotice.time -= dt) <= 0) run.corpseNotice = null;
   advanceAttack(hero,dt);

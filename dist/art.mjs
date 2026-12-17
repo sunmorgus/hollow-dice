@@ -1245,7 +1245,9 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
           box(pos.x+Math.cos(angle)*radius-2,pos.y+20+Math.sin(angle)*radius-2,4,4,color);
         }
       }
-      if (pos && run.shout > 0) health(pos.x,pos.y-13,run.shout/5,'#ff9276');
+      if (pos && run.shoutAttacks > 0) {
+        for (let i=0;i<5;i++) box(pos.x-12+i*5,pos.y-13,4,3,i < run.shoutAttacks ? '#ff9276' : '#422b36');
+      }
     } else {
       const type = enemyType(item.index,item.kind);
       const bob = item.seated ? -12 : type.sprite === 'bat' ? -4-Math.round(3*Math.sin(time*7+item.x))

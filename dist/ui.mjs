@@ -242,13 +242,13 @@ function renderEncounter() {
 function activeSkill() {
   if (run.fireArrows > 0) return `${run.fireArrows} fire arrow${run.fireArrows === 1 ? '' : 's'} · +${FIRE_ATTACK} ATK`;
   if (run.ally) return `Minion · ${run.ally.hp}/${run.ally.maxHp} HP`;
-  return run.shout > 0 ? '+3 ATK · '+Math.ceil(run.shout)+'s' : '';
+  return run.shoutAttacks > 0 ? `+3 ATK · ${run.shoutAttacks} swing${run.shoutAttacks === 1 ? '' : 's'}` : '';
 }
 
 function renderSkillBanner() {
   const notice = run.corpseNotice;
   const active = activeSkill();
-  const spent = run.classId === 'amazon' && notice?.roll >= 4 && !active;
+  const spent = (run.classId === 'amazon' || run.classId === 'barbarian') && notice?.roll >= 4 && !active;
   const banner = byId('skill-banner');
   banner.hidden = spent || screen !== 'play' || run.phase !== 'running' || (!notice?.roll && !active);
   if (banner.hidden) return;

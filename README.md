@@ -18,7 +18,7 @@ Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**
 
 ## How to play
 
-1. **Descend.** The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Chests sit deep in the rooms. Some defenders rush the hero while others hold their posts until approached or hit. Reinforcements appear from floor 3 onward. Once they spot the hero, regular melee enemies can chase through corridors into other rooms. Archers can fire from farther away in these halls. Sword swings, enemy lunges, fireball releases, and summoning or revival spells each have their own combat animation. Starting on floor 5, Soot Archers post up away from room entrances, fire blazing shots, and retreat when approached. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
+1. **Descend.** Each floor starts in a small antechamber free of enemies and chests. The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Chests sit deep in the rooms. Some defenders rush the hero while others hold their posts until approached or hit. Reinforcements appear from floor 3 onward. Once they spot the hero, regular melee enemies can chase through corridors into other rooms. Archers can fire from farther away in these halls. Sword swings, enemy lunges, fireball releases, and summoning or revival spells each have their own combat animation. Starting on floor 5, Soot Archers post up away from room entrances, fire blazing shots, and retreat when approached. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
 2. **Choose a tactic and roll.** Gravecallers automatically roll a separate d6 for each revival attempt. A 4–6 raises a fallen minion. A 1–3 spends the cast without reviving it. This also applies to Gravecaller bosses. When a boss prepares its first spell, pick one of two offered tactics and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. Tap **Continue** to resume combat.
 3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense. Health upgrades add 8 max HP and heal 30% of the new max HP. Defense upgrades add 16 shield points that absorb enemy damage before HP. Unspent shield carries over between floors.
 
@@ -37,16 +37,16 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 
 Each first kill inside a room has a 25% chance to drop a corpse until one drops. Each room can drop only one, even if the skill fails. Revived and summoned enemies never drop another. Gravecallers can still attempt revivals independently of drops.
 
-Auto roll starts on. Toggle it in class selection or at the lower left of the dungeon. Your choice carries across runs. With Auto roll off, combat pauses when a corpse drops. Tap **Roll d6**, then **Continue** to resume. The skill banner shows your roll, reward and active timer. This setting only affects class skills. A 1–3 has no effect. A 4–6 activates the class skill.
+Auto roll starts on. Toggle it in class selection or at the lower left of the dungeon. Your choice carries across runs. With Auto roll off, combat pauses when a corpse drops. Tap **Roll d6**, then **Continue** to resume. The skill banner shows your roll, reward and remaining charges. This setting only affects class skills. A 1–3 has no effect. A 4–6 activates the class skill.
 
 | Class | Skill |
 | --- | --- |
 | Knight | Prayer restores up to 3 HP. |
-| Barbarian | Shout adds 3 attack for 5 seconds. |
+| Barbarian | Shout adds 3 attack for the next 5 swings. Misses use a charge. |
 | Amazon | Burn adds 5 fire arrows with +3 attack each. Each shot spends one, even on a miss. Unused arrows stack and carry over between floors. |
 | Necromancer | Raise summons a 3 HP skeleton. It can take melee hits and fireballs and keeps its remaining health across floors until slain. Another successful Raise restores it to full health. |
 
-Another successful Shout refreshes its duration.
+Unused swings carry across floors. Another successful Shout resets the count to five.
 
 ### Floor milestones
 
