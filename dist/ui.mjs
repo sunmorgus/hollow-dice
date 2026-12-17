@@ -121,6 +121,8 @@ function renderShop() {
     purchase.disabled = capped || run.mats < cost;
   }
   if (!shop.open) {
+    byId('shop-hero').dataset.hero = run.classId;
+    byId('shop-class').textContent = heroClass(run.classId).name;
     byId('shop-status').textContent = 'Unspent materials carry over.';
     shop.showModal();
     byId('shop-title').focus({preventScroll:true});

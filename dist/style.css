@@ -199,8 +199,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
     linear-gradient(155deg,#422c34,#242432 52%,#181d29);
   border-color:#ae7f58;
 }
-.shop-header,.shopkeeper {display:flex;align-items:center;gap:9px}
-.shop-header {justify-content:space-between;flex-wrap:wrap}
+.shop-header {display:flex;align-items:center;gap:9px;justify-content:space-between;flex-wrap:wrap}
 .balance {
   display:flex;
   gap:6px;
@@ -213,13 +212,19 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 }
 .balance strong {font-weight:normal}
 .shopkeeper {
-  padding:6px 8px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  text-align:center;
+  line-height:1.25;
+  padding:8px 2px;
   margin-top:10px;
   border:2px solid #825f4a;
   background:linear-gradient(90deg,#402936,#292535);
   box-shadow:inset 0 0 0 2px #1f1824;
 }
-.shopkeeper img {
+.shopkeeper > div + div {border-left:2px solid #624550}
+.shopkeeper img,#shop-hero {
+  margin:0 auto 5px;
   display:block;
   width:76px;
   height:76px;
@@ -228,7 +233,14 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   image-rendering:pixelated;
   clip-path:var(--cut);
 }
-.shopkeeper strong {display:block;font-size:1.16rem;color:var(--gold)}
+#shop-hero {background:#201c2a url("shop-heroes.webp") no-repeat 0 0 / 200% 200%}
+#shop-hero[data-hero="amazon"] {background-position:100% 0}
+#shop-hero[data-hero="barbarian"] {background-position:0 100%}
+#shop-hero[data-hero="necromancer"] {background-position:100% 100%}
+.shopkeeper strong {display:block;font-size:clamp(.8rem,4.2vw,1.1rem);color:var(--gold)}
+@media(max-height:650px) {
+  .shopkeeper img,#shop-hero {width:56px;height:56px}
+}
 .shop-upgrades {display:grid;gap:2px;margin-top:10px;background:#11131e;border:2px solid #614c54;padding:2px}
 .shop-row {
   display:grid;
