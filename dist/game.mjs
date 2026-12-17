@@ -48,7 +48,7 @@ export const HERO_CLASSES = {
   knight:{name:'Knight',weapon:'Sword',attack:8,health:40,accuracy:75,interval:.43,animation:'slash'},
   amazon:{name:'Amazon',weapon:'Bow',attack:6,health:34,accuracy:88,interval:.60,range:5.5,animation:'bow'},
   barbarian:{name:'Barbarian',weapon:'Axe',attack:12,health:52,accuracy:65,interval:.56,animation:'axe'},
-  necromancer:{name:'Necromancer',weapon:'Green fireball',attack:6,health:32,accuracy:78,interval:.52,range:6.5,animation:'green-fire'},
+  necromancer:{name:'Necromancer',weapon:'Green fireball',attack:6,health:32,accuracy:82,interval:.52,range:6.5,animation:'green-fire'},
 };
 
 export function heroClass(id) {
@@ -139,7 +139,12 @@ function chooseBoss(seed,floor) {
   return pool[random(pool.length)];
 }
 
+// The opening stretch leads to the shop, then bats and archers on floor 5.
+// These offsets are added before the regular enemy HP bonus.
+const openingHealthOffsets = [-6,-4,-3,-3,6];
+
 function floorEnemyHealth(floor) {
+  if (floor <= openingHealthOffsets.length) return openingHealthOffsets[floor-1];
   return floor > 1 ? 3 + Math.floor((floor - 1) * 1.65) : 0;
 }
 
@@ -148,6 +153,7 @@ function bossTier(floor) {
 }
 
 function bossHealth(floor) {
+  if (floor === BOSS_INTERVAL) return 92;
   return specials.boss.hp + floorEnemyHealth(floor) + floor + 10 + Math.max(0,bossTier(floor)-1) * 22;
 }
 
@@ -733,7 +739,8 @@ function enemyStrikes(run,nearby,dt,random) {
     const depthDamage = Math.floor((run.floor - 1) / 4);
     const tierDamage = enemy.kind === 'boss' ? bossTier(run.floor) * 2 - 1 : 0;
     const regularDamage = enemy.kind === 'boss' || enemy.kind === 'leader' ? 0 : Math.floor((run.floor-1)/8);
-    const base = type.strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
+    const strike = run.floor <= SHOP_INTERVAL ? 2.3 : type.strike;
+    const base = strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random));
     animateAttack(enemy,'lunge',run.hero,.25);
     hurtHero(run,damage,enemy);
