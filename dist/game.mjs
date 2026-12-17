@@ -212,7 +212,7 @@ function archerPost(room,map,occupied = []) {
   return best;
 }
 
-export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 ? GRAND_ARENA : 'dedicated', roomLayout = ENTRY_ROOMS) {
+export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 ? GRAND_ARENA : 'dedicated', roomLayout = (floor === 1 || floor % BOSS_INTERVAL === 0) ? ENTRY_ROOMS : LARGE_ROOMS) {
   const random = rng((seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0);
   const map = new Uint8Array(SIZE * SIZE);
   const rooms = [];
