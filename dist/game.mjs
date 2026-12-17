@@ -42,7 +42,7 @@ export const UPGRADES = {
   attack:{label:'Attack', gear:'Weapon', amount:2, effect:'+2 damage per hit'},
   health:{label:'Health', gear:'Vitality gear', amount:8, healPercent:30, effect:'+8 max HP and heal 30% of max HP'},
   accuracy:{label:'Accuracy', gear:'Scope', amount:2, effect:'+2 percentage points to hit chance'},
-  defense:{label:'Defense', gear:'Armor', amount:1, effect:'−1 damage from each enemy hit'},
+  defense:{label:'Defense', gear:'Armor', amount:16, effect:'+16 shield to absorb enemy damage'},
 };
 export const HERO_CLASSES = {
   knight:{name:'Knight',weapon:'Sword',attack:8,health:40,accuracy:75,interval:.43,animation:'slash'},
@@ -59,7 +59,7 @@ export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
   return {attack:run.power + attack * UPGRADES.attack.amount, health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
-    defense:defense * UPGRADES.defense.amount};
+    defense:run.defense,maxDefense:defense * UPGRADES.defense.amount};
 }
 
 export function upgradeCost(run,stat) {
@@ -72,6 +72,7 @@ export function upgradeGear(run,stat) {
   if (run.mats < cost || (stat === 'accuracy' && heroStats(run).accuracy === 100)) return false;
   run.mats -= cost;
   run.gear[stat]++;
+  if (stat === 'defense') run.defense += UPGRADES.defense.amount;
   if (stat === 'health') {
     const {amount,healPercent} = UPGRADES.health;
     run.maxHp += amount;
@@ -314,7 +315,7 @@ export function generate(seed, floor, arenaLayout = 'dedicated', roomLayout = WI
 export function startRun(seed = Math.floor(Math.random() * 4294967296), classId = 'knight') {
   const {attack,health,accuracy} = heroClass(classId);
   return loadFloor({seed,classId:Object.hasOwn(HERO_CLASSES,classId) ? classId : 'knight',
-    floor:1,hp:health,maxHp:health,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
+    floor:1,hp:health,maxHp:health,defense:0,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
 
@@ -328,8 +329,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots} = run;
-  return {seed,classId,floor,hp,maxHp,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots};
+  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots} = run;
+  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots};
 }
 
 export function restore(data) {
@@ -338,9 +339,12 @@ export function restore(data) {
   if (!Array.isArray(data.enemies) || !Array.isArray(data.chests) || !data.hero) return null;
   const legacyArena = data.enemies.some(enemy => enemy.kind === 'boss') ? 'expanded' : 'classic';
   const world = loadFloor(data,data.arenaLayout ?? legacyArena,data.roomLayout ?? 'classic');
+  const gear = {attack:0,health:0,accuracy:0,defense:0,...data.gear};
+  const maxDefense = gear.defense * UPGRADES.defense.amount;
+  const defense = Math.max(0,Math.min(data.defense ?? maxDefense,maxDefense));
   // Older saves used 94% base accuracy before it became a saved stat.
   const restored = {...world,...data,classId:Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight',baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
-    gear:{attack:0,health:0,accuracy:0,defense:0,...data.gear},hero:{...data.hero,walking:false},
+    gear,defense,hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
   if (restored.phase === 'encounter' && !validRoll(restored)) {
     restored.phase = 'running';
@@ -700,7 +704,7 @@ function enemyStrikes(run,nearby,dt,random) {
     const tierDamage = enemy.kind === 'boss' ? bossTier(run.floor) * 2 - 1 : 0;
     const regularDamage = enemy.kind === 'boss' || enemy.kind === 'leader' ? 0 : Math.floor((run.floor-1)/8);
     const base = type.strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
-    const damage = Math.max(1,damageRoll(base,random) - heroStats(run).defense);
+    const damage = Math.max(1,damageRoll(base,random));
     animateAttack(enemy,'lunge',run.hero,.25);
     hurtHero(run,damage,enemy);
     if (run.phase === 'lost') return;
@@ -711,6 +715,13 @@ function hurtHero(run,damage,source) {
   if (run.tactics?.guard) {
     run.tactics.guard--;
     flash(run,run.hero,'Blocked','#aedcc2');
+    return;
+  }
+  const absorbed = Math.min(run.defense,damage);
+  run.defense -= absorbed;
+  damage -= absorbed;
+  if (!damage) {
+    flash(run,run.hero,`Shield −${absorbed}`,'#a3cde4');
     return;
   }
   run.hp = Math.max(0,run.hp-damage);
@@ -739,7 +750,7 @@ function shootArrows(run,room,dt,random) {
     const depthDamage = Math.floor((run.floor-1)/6);
     const tierDamage = archer.kind === 'boss' ? bossTier(run.floor) * 2 - 1 : 0;
     const base = type.strike + depthDamage + tierDamage + (archer.enraged ? 3 : 0);
-    const damage = Math.max(1,damageRoll(base,random)-heroStats(run).defense);
+    const damage = Math.max(1,damageRoll(base,random));
     animateAttack(archer,'fireball',target,.26);
     run.arrows.push({x:archer.x,y:archer.y,dx,dy,range:distance+.55,room:room.cell,damage,source:{index:archer.index,kind:archer.kind}});
     archer.cooldown = archer.enraged ? .8 : type.interval;
@@ -1060,7 +1071,7 @@ export function tick(run,dt,random = Math.random) {
   const room = run.rooms.find(room => inRoom(hero,room));
   if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
   if (run.revival && (run.revival.time -= dt) <= 0) run.revival = null;
-  const hpBeforeCombat = run.hp;
+  const protectionBeforeCombat = run.hp + run.defense;
   advanceArrows(run,room,dt);
   if (run.phase === 'lost') return run;
   advanceHeroShots(run,room,dt);
@@ -1076,7 +1087,7 @@ export function tick(run,dt,random = Math.random) {
   if (!ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
   if (nearby.length) enemyStrikes(run,nearby,dt,random);
   if (run.phase !== 'running') return run;
-  const rangedActed = ranged && actRanged(run,ranged,priority,room,dt,random,run.hp < hpBeforeCombat);
+  const rangedActed = ranged && actRanged(run,ranged,priority,room,dt,random,run.hp + run.defense < protectionBeforeCombat);
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
   if (run.phase === 'encounter') return run;

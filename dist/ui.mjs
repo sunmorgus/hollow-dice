@@ -167,7 +167,9 @@ function render(remaining = enemiesLeft(run)) {
   byId('floor').textContent = String(run.floor).padStart(2,'0');
   byId('health').textContent = `${run.hp} / ${run.maxHp}`;
   byId('health-bar').style.width = `${run.hp / run.maxHp * 100}%`;
-  byId('defense').textContent = heroStats(run).defense;
+  const {defense,maxDefense} = heroStats(run);
+  byId('defense').textContent = `${defense} / ${maxDefense}`;
+  byId('defense-bar').style.width = `${maxDefense ? defense / maxDefense * 100 : 0}%`;
   const bossStep = (run.floor-1)%BOSS_INTERVAL+1;
   const floorsToBoss = BOSS_INTERVAL-bossStep;
   const bossHud = byId('boss-progress');
@@ -296,7 +298,7 @@ function frame(time) {
     }
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.gold,run.loot,run.mats,remaining,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);

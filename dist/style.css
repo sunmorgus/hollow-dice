@@ -132,8 +132,9 @@ button:disabled {opacity:.48;cursor:default}
 .stat strong {font-size:1.12rem;color:var(--gold);white-space:nowrap}
 .life,.defense,.boss-progress {align-content:start}
 .life strong {color:var(--ink)}
-.defense strong,.defense strong span {color:#a3cde4}
-.defense strong b {font-weight:normal}
+.defense strong {color:#a3cde4}
+.defense .meter {border-color:#668aa0}
+.defense .meter i {background:linear-gradient(#a3cde4 0 38%,#547d99 38%)}
 .boss-progress strong {color:#e9b98a}
 .boss-progress .meter {border-color:#8c6a5c}
 .boss-progress .meter i {background:linear-gradient(#ecc289 0 38%,#af744d 38%)}
