@@ -886,6 +886,26 @@ const staffFrames = [
 ];
 const staffCycle = [0,1,0,2,3,1,3,0,2,0,3,2];
 const spriteImages = new Map();
+// Build the contrast rim once per hero pose, including mirrored attacks.
+const heroRims = new WeakMap();
+function rimFor(image) {
+  let rim = heroRims.get(image);
+  if (rim) return rim;
+  rim = document.createElement('canvas');
+  rim.width = image.width+4;
+  rim.height = image.height+4;
+  const ctx = rim.getContext('2d');
+  ctx.drawImage(image,0,2);
+  ctx.drawImage(image,4,2);
+  ctx.drawImage(image,2,0);
+  ctx.drawImage(image,2,4);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#ffe39a';
+  ctx.fillRect(0,0,rim.width,rim.height);
+  heroRims.set(image,rim);
+  return rim;
+}
+
 const lightingLayers = new WeakMap();
 const effectImages = new Map();
 const combatFont = '14px "Hollow Pixel", monospace';
@@ -1116,6 +1136,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.restore();
   }
 
+  let bossBounds;
   function sprite(item,key,scale,bob,face,hue) {
     const [x,y] = coordinates(item);
     if (x < -60 || x > width+60 || y < -10 || y > height+100) return;
@@ -1134,7 +1155,15 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const frame = key === 'necromancer' && !reducedMotion
       ? staffCycle[Math.floor(time*9) % staffCycle.length] : 0;
     const image = spriteImage(key,scale,facing,hue,item.hit > 0,frame);
-    ctx.drawImage(image,Math.round(x+shiftX-silhouette*scale/2),Math.round(top));
+    const left = Math.round(x+shiftX-silhouette*scale/2);
+    const row = Math.round(top);
+    if (item.kind === 'boss') {
+      bossBounds = {left,top:row,right:left+image.width,bottom:row+image.height};
+    } else if (item === hero && bossBounds && left < bossBounds.right && left+image.width > bossBounds.left
+        && row < bossBounds.bottom && row+image.height > bossBounds.top) {
+      ctx.drawImage(rimFor(image),left-2,row-2);
+    }
+    ctx.drawImage(image,left,row);
     if (attack) drawAttack(x,y,attack,scale);
     return {x,y:top};
   }
@@ -1180,7 +1209,12 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.restore();
   }
   const {pose:husky} = huskyFor(run);
-  const entities = [hero,husky,...run.enemies.filter(enemy => enemy.hp && visible(enemy))].sort((a,b) => a.y-b.y);
+  const entities = [husky,...run.enemies.filter(enemy => enemy.hp && visible(enemy))];
+  // In arenas keep the hero above the boss, its attacks and its minions.
+  const arena = run.floor % BOSS_INTERVAL === 0;
+  if (!arena) entities.unshift(hero);
+  entities.sort((a,b) => a.y-b.y);
+  if (arena) entities.push(hero);
   for (const item of entities) {
     if (item === husky) {
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
@@ -1200,6 +1234,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         item.facing ?? (hero.x < item.x ? -1 : 1),type.hue);
       ctx.globalAlpha = 1;
       if (pos) {
+        // Keep the boss bar and crown above the hero during vertical overlap.
+        if (boss && Math.abs(pos.x-hx) < 48 && pos.y > hy-58 && pos.y < hy+18) pos.y = hy-58;
         health(pos.x,pos.y-6,item.hp/item.maxHp,item.kind === 'leader' ? '#b0e792'
           : boss && !item.enraged ? '#ffc578' : '#ee8a7e');
         if (boss) {
