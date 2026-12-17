@@ -1,4 +1,4 @@
-import { SIZE, attackAnimation, stairOpen } from "./game.mjs";
+import { BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from "./game.mjs";
 
 const shades = {
   '.': null, k: '#10191a', a: '#273638', c: '#446361', d: '#a7d5bb',
@@ -308,6 +308,51 @@ function drawBorderTile(box,left,top,variation,theme,aboveFloor) {
   }
 }
 
+function drawArena(ctx,box,room) {
+  const left = room.left*TILE+12;
+  const top = room.top*TILE+12;
+  const right = (room.left+room.width)*TILE-12;
+  const bottom = (room.top+room.height)*TILE-12;
+  const cut = 36;
+  const corners = [
+    [left+cut,top],[right-cut,top],[right,top+cut],[right,bottom-cut],
+    [right-cut,bottom],[left+cut,bottom],[left,bottom-cut],[left,top+cut],
+  ];
+  ctx.beginPath();
+  ctx.moveTo(...corners[0]);
+  for (const corner of corners.slice(1)) ctx.lineTo(...corner);
+  ctx.closePath();
+  ctx.fillStyle = '#61283838';
+  ctx.fill();
+  ctx.strokeStyle = '#2c1928';
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  ctx.strokeStyle = '#ae7949';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  for (const [x,y] of corners) {
+    box(x-4,y-4,8,8,'#e0af68');
+    box(x-2,y-2,4,4,'#602e37');
+  }
+
+  const center = Math.floor((left+right)/2);
+  const crownY = top+46;
+  box(center-22,crownY-16,44,30,'#391f2e');
+  box(center-16,crownY-2,32,8,'#ba844d');
+  box(center-16,crownY-11,6,13,'#d6a963');
+  box(center-3,crownY-14,6,16,'#d6a963');
+  box(center+10,crownY-11,6,13,'#d6a963');
+  box(center-15,crownY+9,30,2,'#d6a963');
+
+  for (const x of [left+cut+12,right-cut-12]) {
+    box(x-12,top+7,24,3,'#d6a963');
+    box(x-9,top+10,18,25,'#843447');
+    box(x-7,top+10,3,25,'#a64b54');
+    box(x-5,top+35,10,5,'#843447');
+    box(x-4,top+20,8,5,'#efba70');
+  }
+}
+
 function terrainLayer(run,theme) {
   const cached = floorLayers.get(run.map);
   if (cached) return cached;
@@ -350,6 +395,7 @@ function terrainLayer(run,theme) {
       }
     }
   }
+  if (run.floor % BOSS_INTERVAL === 0) drawArena(ctx,box,run.rooms.at(-1));
   const layer = {surface,torches};
   floorLayers.set(run.map,layer);
   return layer;
