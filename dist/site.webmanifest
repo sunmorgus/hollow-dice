@@ -1,0 +1,12 @@
+{
+  "name": "Hollow Dice",
+  "short_name": "Hollow Dice",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#121327",
+  "theme_color": "#12191d",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}
