@@ -173,7 +173,30 @@ canvas {display:block;width:100%;height:100%;image-rendering:pixelated}
   box-shadow:inset 0 0 0 3px #0d1420,inset 0 0 0 5px var(--edge);
   clip-path:var(--cut);
 }
-.overlay-content {text-align:center;width:min(100%,380px)}
+.overlay-content {text-align:center;width:min(100%,380px);max-height:100%;overflow:auto}
+.overlay {grid-template-rows:minmax(0,1fr)}
+.companion {
+  display:grid;
+  grid-template-columns:clamp(52px,16vw,72px) 1fr;
+  align-items:center;
+  gap:9px;
+  margin:10px 0;
+  padding:5px 8px 5px 3px;
+  border:2px solid #537579;
+  box-shadow:inset 0 0 0 2px #111822;
+  background:linear-gradient(105deg,#253d48,#191d2c 60%);
+  text-align:left;
+  font-size:.9rem;
+  line-height:1.28;
+  clip-path:var(--cut);
+}
+.companion canvas {height:auto;align-self:end}
+.companion strong {display:block;color:var(--gold);text-transform:uppercase;font-weight:normal;margin-bottom:3px}
+@media(max-height:620px) {
+  .companion {grid-template-columns:48px 1fr;margin:6px 0;font-size:.82rem}
+  #killer-portrait:not([hidden]) {width:54px;height:54px}
+  .overlay-content {padding:10px}
+}
 #killer-portrait {width:84px;height:84px;margin:0 auto 6px;background:#171524;border:2px solid var(--rim)}
 .overlay-content p {color:var(--muted);margin:9px 0 15px}
 dialog {

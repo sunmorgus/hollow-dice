@@ -69,6 +69,56 @@ function persist() {
   }
 }
 
+const companionLines = {
+  ready: ["I'm Thteve. Like Steve with a lisp. I also answer to cheese."],
+  resume: [
+    "You paused. I sat. Who gets a treat?",
+    "I can hear a snack bag from three floors down.",
+    "I'm guarding the pause button. So far, no casualties.",
+    "One of us should check the kitchen. I volunteer.",
+  ],
+  choose: [
+    "Pick whoever throws the stick the farthest.",
+    "Still no Husky class? I'll speak to Rowan.",
+    "You pick the hero. I call dibs on the bones.",
+  ],
+  lost: [
+    "I dug a hole for the loot. Forgot where.",
+    "We can try again. I saved your spot.",
+    "Good news. I found the way back up.",
+  ],
+};
+const nameJokes = [
+  "It's Thteve. Like Steve with a lisp. The H is doing a lot of work.",
+  "Thteve. Steve with a lisp. Try it with a tennis ball.",
+  "Steve? No, Thteve. Say it like you're holding a sock.",
+];
+let visits = 0;
+let jokeIndex = 0;
+const lineIndex = {};
+let lastScreen;
+
+function greet(id,context) {
+  const panel = byId(id);
+  if (!panel.firstChild) {
+    const face = document.createElement('canvas');
+    face.width = face.height = 112;
+    face.setAttribute('aria-hidden','true');
+    drawClassPortrait(face,'thteve');
+    const words = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = 'Thteve';
+    words.append(name,document.createElement('span'));
+    panel.append(face,words);
+  }
+  const lines = companionLines[context];
+  const index = lineIndex[context] ?? 0;
+  const reminder = context !== 'ready' && ++visits % 5 === 0;
+  panel.lastChild.lastChild.textContent = reminder
+    ? nameJokes[jokeIndex++ % nameJokes.length] : lines[index % lines.length];
+  if (!reminder) lineIndex[context] = index+1;
+}
+
 const formatStat = (stat,value) => stat === 'accuracy' ? `${value}%` : String(value);
 
 const gearGlyphs = {attack:'⚔',health:'\ue005',accuracy:'\ue006',defense:'⛨'};
@@ -193,6 +243,8 @@ function render(remaining = enemiesLeft(run)) {
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
   const overlay = byId('overlay');
   overlay.hidden = screen === 'play';
+  if (!overlay.hidden && screen !== lastScreen) greet('run-companion',screen);
+  lastScreen = screen;
   byId('pause').disabled = screen === 'ready' || screen === 'lost';
   byId('pause').textContent = screen === 'play' ? 'Pause' : 'Resume';
   byId('restart').disabled = screen === 'ready';
@@ -255,6 +307,7 @@ for (const [id,info] of Object.entries(HERO_CLASSES)) {
 }
 
 function chooseClass() {
+  greet('class-companion','choose');
   classPicker.showModal();
   byId('class-title').focus({preventScroll:true});
 }
