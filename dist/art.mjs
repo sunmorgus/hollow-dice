@@ -1132,7 +1132,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const top = y-rows.length*scale+bob+shiftY;
     const frame = key === 'necromancer' && !reducedMotion
       ? staffCycle[Math.floor(time*9) % staffCycle.length] : 0;
-    const image = spriteImage(key,scale,facing,hue,item.hit > 0,frame);
+    // Scale whole pixels from the source sprite so Thteve stays crisp.
+    const image = spriteImage(key,key === 'husky' ? 1 : scale,facing,hue,item.hit > 0,frame);
     const left = Math.round(x+shiftX-silhouette*scale/2);
     const row = Math.round(top);
     if (item.kind === 'boss') {
@@ -1141,7 +1142,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         && row < bossBounds.bottom && row+image.height > bossBounds.top) {
       ctx.drawImage(rimFor(image),left-2,row-2);
     }
-    ctx.drawImage(image,left,row);
+    if (key === 'husky') ctx.drawImage(image,left,row,Math.round(image.width*scale),Math.round(image.height*scale));
+    else ctx.drawImage(image,left,row);
     if (attack) drawAttack(x,y,attack,scale);
     return {x,y:top};
   }
@@ -1232,7 +1234,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       if (pos) health(pos.x,pos.y-5,run.ally.hp/run.ally.maxHp,'#88ffc0');
     } else if (item === husky) {
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
-      sprite(item,'husky',2,trot,item.facing);
+      sprite(item,'husky',5/3,trot,item.facing);
     } else if (item === hero) {
       const pos = sprite(hero,run.classId ?? 'knight',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
