@@ -436,6 +436,36 @@ function move(run,dt) {
   if (distance <= step) run.path.shift();
 }
 
+// Pick a lane once on entry so a moving pack can't make the hero zigzag.
+function enterRoom(run,room) {
+  const {hero} = run;
+  if (hero.roomCell === room?.cell) return;
+  hero.roomCell = room?.cell;
+  hero.approach = null;
+  if (!room || hero.reposition) return;
+  const right = room.left + room.width, bottom = room.top + room.height;
+  if (Math.min(hero.x-room.left,right-hero.x,hero.y-room.top,bottom-hero.y) > .5) return;
+  const foes = run.enemies.filter(e => e.hp && inRoom(e,room));
+  if (!foes.length) return;
+
+  // Step inside and angle toward the less crowded side of the doorway.
+  const inset = Math.min(2.25,room.width/2,room.height/2);
+  const insideX = x => Math.max(room.left+inset,Math.min(right-inset,x));
+  const insideY = y => Math.max(room.top+inset,Math.min(bottom-inset,y));
+  const horizontal = hero.x-room.left <= .5 || right-hero.x <= .5;
+  let best = -1;
+  for (const offset of [0,-1.25,1.25]) {
+    const point = {x:insideX(hero.x+(horizontal ? 0 : offset)),y:insideY(hero.y+(horizontal ? offset : 0))};
+    const clearance = Math.min(...foes.map(e => gap(e,point)),3);
+    if (clearance > best) {
+      best = clearance;
+      hero.approach = point;
+    }
+  }
+  run.goal = null;
+  run.path.length = 0;
+}
+
 function swarmTargets(hero,room) {
   const targets = [];
   for (const radius of [1,1.85]) {
@@ -1069,6 +1099,7 @@ export function tick(run,dt,random = Math.random) {
   run.cooldown -= dt;
   run.effects = run.effects.filter(effect => (effect.time -= dt) > 0);
   const room = run.rooms.find(room => inRoom(hero,room));
+  enterRoom(run,room);
   if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
   if (run.revival && (run.revival.time -= dt) <= 0) run.revival = null;
   const protectionBeforeCombat = run.hp + run.defense;
@@ -1084,14 +1115,22 @@ export function tick(run,dt,random = Math.random) {
   const priority = caster?.hasCast ? caster : firstMinion;
   const range = heroClass(run.classId).range;
   const ranged = range ? rangedEngagement(run,room,range,priority) : null;
-  if (!ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
+  if (!hero.approach && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
   if (nearby.length) enemyStrikes(run,nearby,dt,random);
   if (run.phase !== 'running') return run;
-  const rangedActed = ranged && actRanged(run,ranged,priority,room,dt,random,run.hp + run.defense < protectionBeforeCombat);
+  const tookDamage = run.hp + run.defense < protectionBeforeCombat;
+  if (ranged && tookDamage) hero.approach = null;
+  const rangedActed = !hero.approach && ranged && actRanged(run,ranged,priority,room,dt,random,tookDamage);
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
   if (run.phase === 'encounter') return run;
   shootArrows(run,room,dt,random);
+  if (hero.approach) {
+    const distance = gap(hero,hero.approach);
+    moveToward(hero,hero.approach,dt * 4.8,distance);
+    if (distance <= dt * 4.8) hero.approach = null;
+    return run;
+  }
   if (nearby.length || rangedActed) return run;
   if (priority) {
     moveToward(hero,priority,dt * 4.8);
