@@ -64,9 +64,9 @@ export function heroClass(id) {
 
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
-  return {attack:run.power + attack * UPGRADES.attack.amount, health:run.maxHp,
+  return {attack:run.power + attack * UPGRADES.attack.amount + (run.shout > 0 ? 3 : 0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
-    defense:run.defense,maxDefense:defense * UPGRADES.defense.amount};
+    defense:run.defense,maxDefense:Math.max(run.shieldCapacity ?? 0,defense * UPGRADES.defense.amount)};
 }
 
 export function upgradeCost(run,stat) {
@@ -79,7 +79,10 @@ export function upgradeGear(run,stat) {
   if (run.mats < cost || (stat === 'accuracy' && heroStats(run).accuracy === 100)) return false;
   run.mats -= cost;
   run.gear[stat]++;
-  if (stat === 'defense') run.defense += UPGRADES.defense.amount;
+  if (stat === 'defense') {
+    run.defense += UPGRADES.defense.amount;
+    run.shieldCapacity = Math.max(run.defense,heroStats(run).maxDefense);
+  }
   if (stat === 'health') {
     const {amount,healPercent} = UPGRADES.health;
     run.maxHp += amount;
@@ -413,24 +416,24 @@ function loadFloor(run,arenaLayout,roomLayout) {
   const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    phase:'running', cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
+    phase:'running', corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots} = run;
-  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots};
+  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,shieldCapacity} = run;
+  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,shieldCapacity};
 }
 
-export function restore(data) {
+export function restore(data,random = Math.random) {
   if (!data || !Number.isInteger(data.seed) || !Number.isInteger(data.floor) || data.floor < 1) return null;
   // Keep the saved encounters and reconstruct their original floor geometry.
   if (!Array.isArray(data.enemies) || !Array.isArray(data.chests) || !data.hero) return null;
   const legacyArena = data.enemies.some(enemy => enemy.kind === 'boss') ? 'expanded' : 'classic';
   const world = loadFloor(data,data.arenaLayout ?? legacyArena,data.roomLayout ?? 'classic');
   const gear = {attack:0,health:0,accuracy:0,defense:0,...data.gear};
-  const maxDefense = gear.defense * UPGRADES.defense.amount;
+  const maxDefense = Math.max(data.shieldCapacity ?? 0,gear.defense * UPGRADES.defense.amount);
   const defense = Math.max(0,Math.min(data.defense ?? maxDefense,maxDefense));
   // Older saves used 94% base accuracy before it became a saved stat.
   const restored = {...world,...data,classId:Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight',baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
@@ -444,7 +447,7 @@ export function restore(data) {
     restored.pendingRoll = null;
     const corpse = restored.enemies[pending.target];
     if (caster.hp && pending.kind === 'revive' && corpse && !corpse.hp && belongsToLeader(corpse,caster)) {
-      castSpell(restored,caster,pending);
+      castSpell(restored,caster,pending,random);
     }
   } else if (restored.phase === 'encounter' && !validRoll(restored)) {
     restored.phase = 'running';
@@ -822,7 +825,7 @@ function strike(run,enemy,random) {
       hit:hit ? heroDamage(run,enemy,stats,tactics,random) : null});
     return;
   }
-  hitEnemy(run,enemy,heroDamage(run,enemy,stats,tactics,random));
+  hitEnemy(run,enemy,heroDamage(run,enemy,stats,tactics,random),random);
 }
 
 function heroDamage(run,enemy,stats,tactics,random) {
@@ -837,12 +840,88 @@ function heroDamage(run,enemy,stats,tactics,random) {
   return {damage,critical};
 }
 
-function hitEnemy(run,enemy,{damage,critical}) {
+export const ACTIONS = {
+  knight:['Prayer','+3 HP','#ffda78'],
+  barbarian:['Shout','+3 ATK · 5s','#ff9276'],
+  amazon:['Burn','+3 shield','#ffc16c'],
+  necromancer:['Raise','Ally · 5s','#88ffc0'],
+};
+
+function d6(random) {
+  return Math.floor(random()*6)+1;
+}
+
+// Spent drops stay recorded until descent, independent of enemy revivals.
+function tryCorpse(run,enemy,random) {
+  const room = run.rooms.find(r => inRoom(enemy,r));
+  if (!room || run.corpses.some(c => c.cell === room.cell) || random() >= .25) return;
+  const roll = d6(random);
+  run.corpses.push({cell:room.cell,x:enemy.x,y:enemy.y,roll,time:2});
+  const [name,reward,color] = ACTIONS[run.classId];
+  let result = 'Miss';
+  if (roll >= 4) {
+    result = reward;
+    switch (run.classId) {
+      case 'knight': {
+        const heal = Math.min(3,run.maxHp-run.hp);
+        run.hp += heal;
+        result = heal ? '+'+heal+' HP' : 'Full HP';
+        break;
+      }
+      case 'barbarian': run.shout = 5; break;
+      case 'amazon':
+        run.defense += 3;
+        run.shieldCapacity = Math.max(run.defense,heroStats(run).maxDefense);
+        break;
+      case 'necromancer':
+        run.ally = {x:enemy.x,y:enemy.y,facing:run.hero.facing,time:5,cooldown:0};
+        break;
+    }
+  }
+  const text = name+' · d6 '+roll+' · '+result;
+  run.corpseNotice = {text,time:2};
+  flash(run,{x:run.hero.x,y:run.hero.y-.9},text,roll >= 4 ? color : '#cedbd1');
+}
+
+function advanceAlly(run,room,dt,random) {
+  const ally = run.ally;
+  if (!ally) return;
+  if ((ally.time -= dt) <= 0) {
+    run.ally = null;
+    return;
+  }
+  advanceAttack(ally,dt);
+  ally.cooldown -= dt;
+  let target;
+  let nearest = Infinity;
+  if (room && inRoom(ally,room)) {
+    for (const enemy of run.enemies) {
+      if (!enemy.hp || enemy.rising || enemy.seated || enemy.sentry || !inRoom(enemy,room)) continue;
+      const distance = gap(ally,enemy);
+      if (distance < nearest) {
+        nearest = distance;
+        target = enemy;
+      }
+    }
+  }
+  if (!target) {
+    moveToward(ally,run.hero,Math.min(dt*8,gap(ally,run.hero)-1));
+  } else if (nearest > .9) {
+    moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
+  } else if (ally.cooldown <= 0) {
+    ally.cooldown = .85;
+    animateAttack(ally,'slash',target,.22);
+    hitEnemy(run,target,{damage:3,critical:false},random);
+  }
+}
+
+function hitEnemy(run,enemy,{damage,critical},random) {
   enemy.hp = Math.max(0,enemy.hp - damage);
   enemy.hit = .18;
   flash(run,enemy,critical ? `${damage}!` : String(damage),critical ? '#ffcf76' : '#f3ede0');
   if (!enemy.hp) {
     if (!enemy.raised) {
+      tryCorpse(run,enemy,random);
       run.kills++;
       run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
     }
@@ -952,7 +1031,7 @@ function advanceArrows(run,room,dt) {
   });
 }
 
-function advanceHeroShots(run,room,dt) {
+function advanceHeroShots(run,room,dt,random) {
   if (!run.shots.length) return;
   run.shots = run.shots.filter(shot => {
     const target = run.enemies[shot.target];
@@ -968,7 +1047,7 @@ function advanceHeroShots(run,room,dt) {
       shot.y += shot.dy*step;
       return true;
     }
-    if (shot.hit) hitEnemy(run,target,shot.hit);
+    if (shot.hit) hitEnemy(run,target,shot.hit,random);
     else flash(run,target,'Miss','#cedbd1');
     return false;
   });
@@ -1078,14 +1157,14 @@ function belongsToLeader(enemy,leader) {
   return enemy.kind === 'minion' && enemy.packCell === leader.packCell;
 }
 
-function raiseMinion(run,leader,room,dt) {
+function raiseMinion(run,leader,room,dt,random) {
   if (!leader?.hp || leader.fleeing) return;
   const corpse = run.enemies.find(enemy => belongsToLeader(enemy,leader) && !enemy.hp && inRoom(enemy,room));
   if (!corpse) return;
   leader.reviveTimer = (leader.reviveTimer ?? .12) - dt;
   if (leader.reviveTimer > 0) return;
   leader.reviveTimer = 2.6;
-  castSpell(run,leader,{kind:'revive',target:run.enemies.indexOf(corpse)});
+  castSpell(run,leader,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
 }
 
 function bossCast(run,boss,room,dt,random) {
@@ -1117,7 +1196,7 @@ function bossCast(run,boss,room,dt,random) {
 function prepareSpell(run,caster,room,spell,random) {
   const encounter = {...spell,caster:run.enemies.indexOf(caster),room:room.cell};
   if (caster.hasCast) {
-    castSpell(run,caster,encounter);
+    castSpell(run,caster,encounter,random);
     return;
   }
   const faces = Object.keys(ENCOUNTER_DICE);
@@ -1128,11 +1207,18 @@ function prepareSpell(run,caster,room,spell,random) {
   run.message = 'Choose a tactic';
 }
 
-function castSpell(run,caster,spell) {
+function castSpell(run,caster,spell,random = Math.random) {
   const {name} = enemyType(caster.index,caster.kind);
   if (spell.kind === 'revive') {
     const corpse = run.enemies[spell.target];
-    if (corpse && !corpse.hp) revive(run,corpse,name);
+    if (corpse && !corpse.hp && isGravecaller(caster)) {
+      const roll = d6(random);
+      const success = roll >= 4;
+      if (success) revive(run,corpse,name);
+      run.message = 'Gravecaller · d6 '+roll+(success ? ' · Revived' : ' · Failed');
+      run.revival = {text:run.message,time:2.3};
+      flash(run,caster,'d6 '+roll+(success ? ' · Revive' : ' · Failed'),success ? '#b0e792' : '#ffa28b');
+    } else if (corpse && !corpse.hp) revive(run,corpse,name);
   } else {
     const hp = Math.ceil((types[0].hp + run.floor * 1.5) * .5);
     const helper = {...spell.spot,index:0,kind:'bossMinion',hp,maxHp:hp,cooldown:.8,hit:0,raised:true};
@@ -1160,7 +1246,7 @@ export function selectEncounterTactic(run,slot) {
 export function rollEncounterDie(run,random = Math.random) {
   if (run.phase !== 'encounter' || !validRoll(run) || run.pendingRoll.value != null
     || ![0,1].includes(run.pendingRoll.slot)) return false;
-  run.pendingRoll.value = Math.floor(random()*6)+1;
+  run.pendingRoll.value = d6(random);
   run.pendingRoll.risky = true;
   return true;
 }
@@ -1197,7 +1283,7 @@ export function encounterOutcome(run) {
   return {face,amount,text,value:roll.value};
 }
 
-export function resolveEncounterDie(run) {
+export function resolveEncounterDie(run,random = Math.random) {
   if (run.phase !== 'encounter' || !validRoll(run)) return false;
   const outcome = encounterOutcome(run);
   if (!outcome) return false;
@@ -1218,7 +1304,7 @@ export function resolveEncounterDie(run) {
         return true;
       }
     }
-    castSpell(run,caster,roll);
+    castSpell(run,caster,roll,random);
     const summary = risk === 'backlash' ? `Backlash cost ${amount} HP` : 'Tactic fizzled';
     run.message = `Rolled ${value} · ${summary} · ${run.message}`;
     return true;
@@ -1244,7 +1330,7 @@ export function resolveEncounterDie(run) {
     run.message = `Rolled ${value} · Silence canceled the spell`;
     flash(run,caster,'Silenced','#aedcc2');
   } else {
-    castSpell(run,caster,roll);
+    castSpell(run,caster,roll,random);
     run.message = `Rolled ${value} · ${ENCOUNTER_DICE[face].name} · ${run.message}`;
   }
   return true;
@@ -1253,6 +1339,9 @@ export function resolveEncounterDie(run) {
 export function tick(run,dt,random = Math.random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
+  if (run.shout > 0) run.shout = Math.max(0,run.shout-dt);
+  for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
+  if (run.corpseNotice && (run.corpseNotice.time -= dt) <= 0) run.corpseNotice = null;
   advanceAttack(hero,dt);
   hero.walking = false;
   hero.hit = Math.max(0,hero.hit-dt);
@@ -1265,7 +1354,8 @@ export function tick(run,dt,random = Math.random) {
   const protectionBeforeCombat = run.hp + run.defense;
   advanceArrows(run,room,dt);
   if (run.phase === 'lost') return run;
-  advanceHeroShots(run,room,dt);
+  advanceAlly(run,room,dt,random);
+  advanceHeroShots(run,room,dt,random);
   const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
   if (caster?.seated && !run.enemies.some(e => e.kind === 'bossMinion' && e.hp)) {
     caster.seated = false;
@@ -1293,7 +1383,7 @@ export function tick(run,dt,random = Math.random) {
   if (ranged && tookDamage) hero.approach = null;
   const rangedActed = !hero.approach && ranged && actRanged(run,ranged,priority,room,dt,random,tookDamage);
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
-  else raiseMinion(run,caster,room,dt);
+  else raiseMinion(run,caster,room,dt,random);
   if (run.phase === 'encounter') return run;
   shootArrows(run,room,dt,random);
   if (hero.approach) {

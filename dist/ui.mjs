@@ -1,4 +1,4 @@
-import { BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { ACTIONS, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawClassPortrait, drawEnemyPortrait, drawScene, followHusky } from './art.mjs';
 
@@ -239,7 +239,7 @@ function render(remaining = enemiesLeft(run)) {
   byId('enemies-left').textContent = remaining;
   byId('best').textContent = best || '—';
   byId('reset-best-button').disabled = best === 0;
-  byId('activity').textContent = screen === 'play' ? run.revival?.text ?? run.message
+  byId('activity').textContent = screen === 'play' ? run.corpseNotice?.text ?? run.revival?.text ?? run.message
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
   const overlay = byId('overlay');
   overlay.hidden = screen === 'play';
@@ -297,7 +297,10 @@ for (const [id,info] of Object.entries(HERO_CLASSES)) {
   weapon.textContent = `${info.weapon} · ${info.range ? 'Ranged' : 'Melee'}`;
   const stats = document.createElement('span');
   stats.textContent = `${info.attack} ATK · ${info.health} HP · ${info.accuracy}% ACC`;
-  button.append(portrait,label,weapon,stats);
+  const action = document.createElement('span');
+  action.textContent = ACTIONS[id].slice(0,2).join(' · ');
+  action.style.color = ACTIONS[id][2];
+  button.append(portrait,label,weapon,stats,action);
   button.addEventListener('click',() => {
     classPicker.close();
     start(id);
@@ -353,7 +356,7 @@ function frame(time) {
     }
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,run.corpseNotice?.text,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);

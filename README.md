@@ -19,7 +19,7 @@ Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**
 ## How to play
 
 1. **Descend.** The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Chests sit deep in the rooms. Some defenders rush the hero while others hold their posts until approached or hit. Reinforcements appear from floor 3 onward. Once they spot the hero, regular melee enemies can chase through corridors into other rooms. Archers can fire from farther away in these halls. Sword swings, enemy lunges, fireball releases, and summoning or revival spells each have their own combat animation. Starting on floor 5, Soot Archers post up away from room entrances, fire blazing shots, and retreat when approached. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
-2. **Choose a tactic and roll.** Regular Gravecallers revive their minions automatically. When a boss prepares its first spell, pick one of two offered tactics and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. Tap **Continue** to resume combat.
+2. **Choose a tactic and roll.** Gravecallers automatically roll a separate d6 for each revival attempt. A 4–6 raises a fallen minion. A 1–3 spends the cast without reviving it. This also applies to Gravecaller bosses. When a boss prepares its first spell, pick one of two offered tactics and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. Tap **Continue** to resume combat.
 3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense. Health upgrades add 8 max HP and heal 30% of the new max HP. Defense upgrades add 16 shield points that absorb enemy damage before HP. Unspent shield carries over between floors.
 
 Choose a class when you start a run. The Knight and Barbarian fight up close, while the Amazon and Necromancer can attack enemies across the same room.
@@ -32,6 +32,21 @@ Choose a class when you start a run. The Knight and Barbarian fight up close, wh
 | Necromancer | Green fireball | 6 | 32 | 82% |
 
 Health carries over between floors. Tonics restore **18–30% of max HP**, capped at missing health. Use **Pause** to stop the action or tap the speed button to cycle through **1×, 1.5×, and 2×**.
+
+### Corpse skills
+
+Each first kill inside a room has a 25% chance to drop a corpse until one drops. Each room can drop only one, even if the skill fails. Revived and summoned enemies never drop another. Gravecallers can still attempt revivals independently of drops.
+
+Your hero automatically rolls a d6. A 1–3 has no effect. A 4–6 activates the class skill.
+
+| Class | Skill |
+| --- | --- |
+| Knight | Prayer restores up to 3 HP. |
+| Barbarian | Shout adds 3 attack for 5 seconds. |
+| Amazon | Burn grants 3 consumable shield points. |
+| Necromancer | Raise calls a skeleton ally for 5 seconds. |
+
+Timed skills refresh on another success.
 
 ### Floor milestones
 

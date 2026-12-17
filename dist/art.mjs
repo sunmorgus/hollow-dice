@@ -1,4 +1,4 @@
-import { BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from "./game.mjs";
+import { ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from "./game.mjs";
 
 const shades = {
   E: '#ff5c30',
@@ -1176,16 +1176,40 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const [x,y] = coordinates(chest);
     prop(ctx,chest.opened ? 'emptyChest' : 'chest',x,y-8);
   }
-  const pendingCorpse = run.pendingRoll?.kind === 'revive' ? run.enemies[run.pendingRoll.target] : null;
-  for (const item of run.enemies) {
-    if (item.hp || !visible(item) || !['minion','bossMinion'].includes(item.kind)) continue;
-    const [x,y] = coordinates(item);
+  for (const body of run.corpses) {
+    if (body.time <= 0 || !visible(body)) continue;
+    const [x,y] = coordinates(body);
+    const success = body.roll >= 4;
+    const color = success ? ACTIONS[run.classId][2] : '#c1b5af';
+    const pulse = reducedMotion ? 0 : Math.round(2*Math.sin(time*12));
+    ctx.globalAlpha = Math.min(1,body.time*3);
     prop(ctx,'skull',x,y-5);
-    if (item === pendingCorpse) {
-      box(x-9,y-12,2,3,'#65bd85');
-      box(x+5,y-15,2,4,'#abea94');
-      box(x+2,y-10,2,2,'#83dc99');
+    if (success) {
+      if (run.classId === 'amazon') {
+        for (const dx of [-6,0,6]) {
+          box(x+dx-2,y-14+pulse,5,12,'#ed5622');
+          box(x+dx-1,y-9-pulse,3,8,color);
+        }
+      } else if (run.classId === 'knight') {
+        box(x-1,y-24+pulse,3,12,color);
+        box(x-5,y-21+pulse,11,3,color);
+      } else if (run.classId === 'necromancer') {
+        prop(ctx,'soul',x,y-20+pulse);
+      } else {
+        for (const side of [-1,1]) for (const n of [11,16])
+          box(x+side*(n+pulse),y-13,2,10,color);
+      }
     }
+    // Show the settled roll just below the drop.
+    box(x-9,y+1,18,18,'#18131f');
+    box(x-7,y+3,14,14,color);
+    const face = body.roll;
+    const pip = (dx,dy) => box(x+dx-1,y+dy+9,3,3,'#211927');
+    if (face%2) pip(0,0);
+    if (face >= 2) { pip(-4,-4); pip(4,4); }
+    if (face >= 4) { pip(4,-4); pip(-4,4); }
+    if (face === 6) { pip(-4,0); pip(4,0); }
+    ctx.globalAlpha = 1;
   }
   for (const item of run.enemies) {
     if (!item.rising || !visible(item)) continue;
@@ -1212,16 +1236,21 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   const entities = [husky,...run.enemies.filter(enemy => enemy.hp && visible(enemy))];
   // In arenas keep the hero above the boss, its attacks and its minions.
   const arena = run.floor % BOSS_INTERVAL === 0;
+  if (run.ally) entities.push(run.ally);
   if (!arena) entities.unshift(hero);
   entities.sort((a,b) => a.y-b.y);
   if (arena) entities.push(hero);
   for (const item of entities) {
-    if (item === husky) {
+    if (item === run.ally) {
+      const pos = sprite(item,'bone',1,-3,item.facing,115);
+      if (pos) health(pos.x,pos.y-5,item.time/5,'#88ffc0');
+    } else if (item === husky) {
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
       sprite(item,'husky',2,trot,item.facing);
     } else if (item === hero) {
       const pos = sprite(hero,run.classId ?? 'knight',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
+      if (pos && run.shout > 0) health(pos.x,pos.y-13,run.shout/5,'#ff9276');
     } else {
       const type = enemyType(item.index,item.kind);
       const bob = item.seated ? -12 : type.sprite === 'bat' ? -4-Math.round(3*Math.sin(time*7+item.x))
