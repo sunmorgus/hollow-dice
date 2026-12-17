@@ -404,6 +404,7 @@ function terrainLayer(run,theme) {
 const spriteImages = new Map();
 const lightingLayers = new WeakMap();
 const effectImages = new Map();
+const combatFont = '14px "Hollow Pixel", monospace';
 
 function spriteImage(key,scale,facing,hue,hit) {
   const cacheKey = [key,scale,facing < 0,hue || 0,hit].join(',');
@@ -459,12 +460,13 @@ function effectImage(text,color) {
   const key = color+'|'+text;
   const cached = effectImages.get(key);
   if (cached) return cached;
+  if (document.fonts && !document.fonts.check('14px "Hollow Pixel"',text)) return null;
   const image = document.createElement('canvas');
   const ctx = image.getContext('2d');
-  ctx.font = 'bold 14px system-ui';
+  ctx.font = combatFont;
   image.width = Math.ceil(ctx.measureText(text).width)+8;
   image.height = 26;
-  ctx.font = 'bold 14px system-ui';
+  ctx.font = combatFont;
   ctx.textAlign = 'center';
   ctx.strokeStyle = '#10191b';
   ctx.lineWidth = 3;
@@ -763,8 +765,9 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   for (const effect of run.effects) {
     if (!visible(effect)) continue;
     const [x,y] = coordinates(effect);
-    ctx.globalAlpha = Math.min(1,effect.time*4);
     const image = effectImage(effect.text,effect.color);
+    if (!image) continue;
+    ctx.globalAlpha = Math.min(1,effect.time*4);
     const top = y-41-(.72-effect.time)*27;
     ctx.drawImage(image,Math.round(x-image.width/2),Math.round(top-18));
   }

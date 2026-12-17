@@ -2,6 +2,7 @@
   font-family:"Hollow Pixel";
   src:url("hollow-pixel.woff") format("woff");
   font-display:swap;
+  font-weight:normal;
 }
 
 :root {
@@ -24,7 +25,7 @@ body {
   min-height:100dvh;
   background:linear-gradient(#101620a6,#0a0d15e9),url("dungeon-hall.webp") center top/cover fixed,#101620;
   color:var(--ink);
-  font:1rem/1.4 system-ui,sans-serif;
+  font:1rem/1.55 var(--pixel);
 }
 
 .game {
@@ -291,7 +292,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   background:linear-gradient(#5a4957 0 3px,#3b3242 3px,#2b2d3d);
 }
 .die-choice strong {font-size:.94rem;line-height:1.2}
-.die-effect {font:.875rem/1.25 system-ui,sans-serif;color:var(--muted)}
+.die-effect {font-size:.875rem;line-height:1.4;color:var(--muted)}
 .die-face {
   display:grid;
   place-items:center;
