@@ -173,14 +173,15 @@ function restoreEnemy(enemy,floor) {
 }
 
 function archerPost(room,map) {
-  const perimeter = [];
+  const posts = [];
+  const inset = Math.min(3,Math.floor(Math.min(room.width,room.height)/5));
   const doorways = [];
   for (let y = room.top; y < room.top+room.height; y++) {
     for (let x = room.left; x < room.left+room.width; x++) {
-      if (x !== room.left && x !== room.left+room.width-1
-        && y !== room.top && y !== room.top+room.height-1) continue;
+      const depth = Math.min(x-room.left,room.left+room.width-1-x,y-room.top,room.top+room.height-1-y);
+      if (depth === inset) posts.push({x:x+.5,y:y+.5});
+      if (depth !== 0) continue;
       const point = {x:x+.5,y:y+.5};
-      perimeter.push(point);
       if (directions.some(([dx,dy]) => map[tile(x+dx,y+dy)]
         && !inRoom({x:point.x+dx,y:point.y+dy},room))) doorways.push(point);
     }
@@ -189,7 +190,14 @@ function archerPost(room,map) {
   const distanceToNearest = point => doorways.length
     ? Math.min(...doorways.map(door => gap(point,door)))
     : gap(point,{x:room.x+.5,y:room.y+.5});
-  return perimeter.reduce((best,point) => distanceToNearest(point) > distanceToNearest(best) ? point : best);
+  // Prefer a firing lane over a corner when both are safely away from the doors.
+  let best = posts[0], bestScore = -Infinity;
+  for (const point of posts) {
+    const offset = Math.min(Math.abs(point.x-room.x-.5),Math.abs(point.y-room.y-.5));
+    const score = Math.min(distanceToNearest(point),Math.max(room.width,room.height)*.72) - offset*.22;
+    if (score > bestScore) { best = point; bestScore = score; }
+  }
+  return best;
 }
 
 export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 ? GRAND_ARENA : 'dedicated', roomLayout = LARGE_ROOMS) {
@@ -448,7 +456,7 @@ function plan(run) {
       const path = [];
       for (let at = cell; at !== start; at = previous[at]) path.push({x:at % SIZE+.5,y:Math.floor(at/SIZE)+.5});
       path.push({x:start % SIZE+.5,y:Math.floor(start/SIZE)+.5});
-      run.path = path.reverse();
+      run.path = crossRooms(run,path.reverse());
       return;
     }
     const x = cell % SIZE;
@@ -460,6 +468,45 @@ function plan(run) {
       queue[queued++] = next;
     }
   }
+}
+
+// Keep hallway tiles and both sides of each doorway. Inside a rectangular
+// room a direct segment is always walkable, even across a diagonal.
+function crossRooms(run,path) {
+  const route = [];
+  for (let i=0;i<path.length;i++) {
+    const first = path[i];
+    const room = run.rooms.find(r => inRoom(first,r));
+    if (!room) {
+      route.push(first);
+      continue;
+    }
+    const start = i;
+    while (i+1 < path.length && inRoom(path[i+1],room)) i++;
+    if (start > 0 || i === start) route.push(first);
+    if (i === start) continue;
+    const from = start === 0 ? run.hero : first;
+    const to = path[i];
+    // Bend long perimeter routes toward the interior without forcing a
+    // detour through the center for every pickup.
+    if (gap(from,to) > 5) {
+      const mid = {x:(from.x+to.x)/2,y:(from.y+to.y)/2};
+      if (wallDistance(mid,room) < 3) {
+        const margin = Math.min(3.5,room.width/3,room.height/3);
+        route.push({
+          x:Math.max(room.left+margin,Math.min(room.left+room.width-margin,mid.x)),
+          y:Math.max(room.top+margin,Math.min(room.top+room.height-margin,mid.y)),
+        });
+      }
+    }
+    route.push(to);
+  }
+  return route;
+}
+
+function wallDistance(point,room) {
+  return Math.min(point.x-room.left,room.left+room.width-point.x,
+    point.y-room.top,room.top+room.height-point.y);
 }
 
 function inRoom(point, room) {
@@ -498,7 +545,7 @@ function enterRoom(run,room) {
   if (!foes.length) return;
 
   // Step inside and angle toward the less crowded side of the doorway.
-  const inset = Math.min(2.25,room.width/2,room.height/2);
+  const inset = Math.min(3.5,room.width/3,room.height/3);
   const insideX = x => Math.max(room.left+inset,Math.min(right-inset,x));
   const insideY = y => Math.max(room.top+inset,Math.min(bottom-inset,y));
   const horizontal = hero.x-room.left <= .5 || right-hero.x <= .5;
@@ -898,7 +945,8 @@ function rangedEngagement(run,room,range,priority) {
 
 function pickReposition(hero,threat,room) {
   const away = Math.atan2(hero.y-threat.y,hero.x-threat.x);
-  const margin = .28;
+  const archer = hero.index === ARCHER_INDEX;
+  const margin = Math.min(archer ? 2.5 : 1.75,room.width/4,room.height/4);
   const dashDistance = 2.4;
   let destination = null;
   let bestScore = -Infinity;
@@ -911,7 +959,10 @@ function pickReposition(hero,threat,room) {
     const travel = gap(hero,point);
     const separation = gap(threat,point)-gap(threat,hero);
     if (travel < .65 || separation < .15) continue;
-    const score = separation + (Math.abs(offset) === Math.PI/4 ? .65 : 0);
+    // Clamping near a corner must not send an archer through the hero.
+    if (archer && (point.x-hero.x)*(hero.x-threat.x)+(point.y-hero.y)*(hero.y-threat.y) < -1e-8) continue;
+    const space = Math.min(4,wallDistance(point,room));
+    const score = separation + (Math.abs(offset) === Math.PI/4 ? .65 : 0) + space*.85;
     if (score > bestScore) {
       bestScore = score;
       destination = point;
@@ -985,18 +1036,18 @@ function raiseMinion(run,leader,room,dt,random) {
 }
 
 function bossCast(run,boss,room,dt,random) {
-  if (!boss?.hp || boss.seated || boss.fleeing) return;
-  boss.castTimer = (boss.castTimer ?? (bossTier(run.floor) >= 2 ? .95 : 1.5)) - dt;
-  if (boss.castTimer > 0) return;
+  if (!boss?.hp || boss.seated) return;
+  boss.castTimer = (boss.castTimer ?? .65) - dt;
+  if (boss.fleeing || boss.castTimer > 0) return;
   const helpers = run.enemies.filter(enemy => enemy.kind === 'bossMinion');
   if (helpers.filter(enemy => enemy.hp).length >= 2) {
     boss.castTimer = .2;
     return;
   }
-  boss.castTimer = boss.enraged ? 2.1 : 3.6;
+  boss.castTimer = boss.enraged ? 1.4 : 2.3;
   const corpse = helpers.find(enemy => !enemy.hp);
   const canSummon = helpers.length < 4;
-  if (corpse && (!canSummon || random() < .5)) {
+  if (corpse && (!canSummon || random() < .8)) {
     prepareSpell(run,boss,room,{kind:'revive',target:run.enemies.indexOf(corpse)},random);
   } else if (canSummon) {
     const positions = run.arenaLayout === GRAND_ARENA ? arenaOffsets : offsets;
@@ -1163,9 +1214,15 @@ export function tick(run,dt,random = Math.random) {
   if (run.phase === 'lost') return run;
   advanceHeroShots(run,room,dt);
   const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
-  if (caster?.seated && gap(hero,caster) <= 4 &&
-      !run.enemies.some(e => e.kind === 'bossMinion' && e.hp)) {
+  if (caster?.seated && !run.enemies.some(e => e.kind === 'bossMinion' && e.hp)) {
     caster.seated = false;
+    // Evasive champions step off the dais sideways, keeping their combat dash.
+    if (isGravecaller(caster) || caster.index === ARCHER_INDEX) {
+      const horizontal = caster.x === room.x+.5;
+      const side = horizontal ? Math.sign(caster.x-hero.x) : Math.sign(caster.y-hero.y);
+      const shift = (side || 1)*2.8;
+      caster.reposition = {x:caster.x+(horizontal ? shift : 0),y:caster.y+(horizontal ? 0 : shift)};
+    }
     run.message = `${enemyType(caster.index,caster.kind).name} rises from the throne`;
   }
   const nearby = pursue(run,room,dt);
