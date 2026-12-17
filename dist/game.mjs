@@ -62,9 +62,13 @@ export function heroClass(id) {
   return Object.hasOwn(HERO_CLASSES,id) ? HERO_CLASSES[id] : HERO_CLASSES.knight;
 }
 
+export const FIRE_ATTACK = 3;
+const FIRE_ARROWS = 5;
+
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
-  return {attack:run.power + attack * UPGRADES.attack.amount + (run.shout > 0 ? 3 : 0), health:run.maxHp,
+  return {attack:run.power + attack * UPGRADES.attack.amount + (run.shout > 0 ? 3 : 0)
+      + (run.fireArrows > 0 ? FIRE_ATTACK : 0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
     defense:run.defense,maxDefense:Math.max(run.shieldCapacity ?? 0,defense * UPGRADES.defense.amount)};
 }
@@ -422,8 +426,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,shieldCapacity,autoRoll} = run;
-  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,shieldCapacity,autoRoll};
+  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,fireArrows,shieldCapacity,autoRoll} = run;
+  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,fireArrows,shieldCapacity,autoRoll};
 }
 
 export function restore(data,random = Math.random) {
@@ -820,8 +824,11 @@ function strike(run,enemy,random) {
     return;
   }
   if (weapon.range) {
+    // Capture the bonus at launch, including the final charged arrow.
+    const fire = weapon.animation === 'bow' && run.fireArrows > 0;
+    if (fire) run.fireArrows--;
     // Store the target by index so a shot survives saving and resuming.
-    run.shots.push({x:hero.x,y:hero.y,target:run.enemies.indexOf(enemy),kind:weapon.animation,
+    run.shots.push({x:hero.x,y:hero.y,target:run.enemies.indexOf(enemy),kind:weapon.animation,fire,
       hit:hit ? heroDamage(run,enemy,stats,tactics,random) : null});
     return;
   }
@@ -843,7 +850,7 @@ function heroDamage(run,enemy,stats,tactics,random) {
 export const ACTIONS = {
   knight:['Prayer','+3 HP','#ffda78'],
   barbarian:['Shout','+3 ATK · 5s','#ff9276'],
-  amazon:['Burn','+3 shield','#ffc16c'],
+  amazon:['Burn',`${FIRE_ARROWS} fire arrows · +${FIRE_ATTACK} ATK`,'#ffc16c'],
   necromancer:['Raise','Ally · 5s','#88ffc0'],
 };
 
@@ -889,8 +896,7 @@ function applySkill(run,body,random) {
       }
       case 'barbarian': run.shout = 5; break;
       case 'amazon':
-        run.defense += 3;
-        run.shieldCapacity = Math.max(run.defense,heroStats(run).maxDefense);
+        run.fireArrows = (run.fireArrows ?? 0) + FIRE_ARROWS;
         break;
       case 'necromancer':
         run.ally = {x:body.x,y:body.y,facing:run.hero.facing,time:5,cooldown:0,engaged:false};

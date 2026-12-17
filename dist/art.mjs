@@ -1318,10 +1318,18 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       ctx.save();
       ctx.translate(x,y-13);
       ctx.rotate(Math.atan2(dy,dx));
-      box(-15,-1,15,2,'#d6a26b');
+      if (shot.fire) {
+        box(-27,-1,22,3,'#c14421');
+        box(-22,-4,14,2,'#f67225');
+        box(-18,2,16,3,'#ff882b');
+        box(-13,-4,16,8,'#ff6321');
+        box(-8,-3,13,6,'#ffcf47');
+        box(-3,-2,10,4,'#fff7aa');
+      }
+      box(-15,-1,15,2,shot.fire ? '#ffac32' : '#d6a26b');
       box(-16,-3,4,2,'#b84b35');
       box(-16,1,4,2,'#b84b35');
-      box(-2,-3,3,6,'#96c0cc');
+      box(-2,-3,3,6,shot.fire ? '#ffea73' : '#96c0cc');
       box(0,-2,3,4,'#e3f7ef');
       box(3,-1,2,2,'#ffffff');
       ctx.restore();

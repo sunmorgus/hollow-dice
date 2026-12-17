@@ -1,4 +1,4 @@
-import { ACTIONS, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { ACTIONS, FIRE_ATTACK, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawClassPortrait, drawEnemyPortrait, drawScene, followHusky } from './art.mjs';
 
@@ -240,6 +240,7 @@ function renderEncounter() {
 }
 
 function activeSkill() {
+  if (run.fireArrows > 0) return `${run.fireArrows} fire arrow${run.fireArrows === 1 ? '' : 's'} · +${FIRE_ATTACK} ATK`;
   if (run.ally) return run.ally.engaged === false ? 'Minion ready' : 'Minion · '+Math.ceil(run.ally.time)+'s';
   return run.shout > 0 ? '+3 ATK · '+Math.ceil(run.shout)+'s' : '';
 }
@@ -247,8 +248,9 @@ function activeSkill() {
 function renderSkillBanner() {
   const notice = run.corpseNotice;
   const active = activeSkill();
+  const spent = run.classId === 'amazon' && notice?.roll >= 4 && !active;
   const banner = byId('skill-banner');
-  banner.hidden = screen !== 'play' || run.phase !== 'running' || (!notice?.roll && !active);
+  banner.hidden = spent || screen !== 'play' || run.phase !== 'running' || (!notice?.roll && !active);
   if (banner.hidden) return;
   const [name,,color] = ACTIONS[run.classId];
   const missed = notice?.roll < 4;

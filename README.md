@@ -43,7 +43,7 @@ Auto roll starts on. Toggle it in class selection or at the lower left of the du
 | --- | --- |
 | Knight | Prayer restores up to 3 HP. |
 | Barbarian | Shout adds 3 attack for 5 seconds. |
-| Amazon | Burn grants 3 consumable shield points. |
+| Amazon | Burn adds 5 fire arrows with +3 attack each. Each shot spends one, even on a miss. Unused arrows stack and carry over between floors. |
 | Necromancer | Raise calls a skeleton ally. Its five seconds start on its first attack. |
 
 Timed skills refresh on another success.
