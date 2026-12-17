@@ -422,8 +422,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,shieldCapacity} = run;
-  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,shieldCapacity};
+  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,shieldCapacity,autoRoll} = run;
+  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shout,shieldCapacity,autoRoll};
 }
 
 export function restore(data,random = Math.random) {
@@ -855,10 +855,29 @@ function d6(random) {
 function tryCorpse(run,enemy,random) {
   const room = run.rooms.find(r => inRoom(enemy,r));
   if (!room || run.corpses.some(c => c.cell === room.cell) || random() >= .25) return;
-  const roll = d6(random);
-  run.corpses.push({cell:room.cell,x:enemy.x,y:enemy.y,roll,time:2});
+  const body = {cell:room.cell,x:enemy.x,y:enemy.y,roll:null,time:3};
+  run.corpses.push(body);
+  if (run.autoRoll === false) run.phase = 'skill';
+  else applySkill(run,body,random);
+}
+
+export function rollSkill(run,random = Math.random) {
+  const body = run.corpses.at(-1);
+  if (run.phase !== 'skill' || !body || body.roll != null) return false;
+  applySkill(run,body,random);
+  return true;
+}
+
+export function finishSkill(run) {
+  if (run.phase !== 'skill' || !run.corpses.at(-1)?.roll) return false;
+  run.phase = 'running';
+  return true;
+}
+
+function applySkill(run,body,random) {
+  const roll = body.roll = d6(random);
   const [name,reward,color] = ACTIONS[run.classId];
-  let result = 'Miss';
+  let result = 'No effect';
   if (roll >= 4) {
     result = reward;
     switch (run.classId) {
@@ -874,19 +893,20 @@ function tryCorpse(run,enemy,random) {
         run.shieldCapacity = Math.max(run.defense,heroStats(run).maxDefense);
         break;
       case 'necromancer':
-        run.ally = {x:enemy.x,y:enemy.y,facing:run.hero.facing,time:5,cooldown:0};
+        run.ally = {x:body.x,y:body.y,facing:run.hero.facing,time:5,cooldown:0,engaged:false};
+        result = 'Minion ready';
         break;
     }
   }
   const text = name+' · d6 '+roll+' · '+result;
-  run.corpseNotice = {text,time:2};
+  run.corpseNotice = {text,roll,result,time:5};
   flash(run,{x:run.hero.x,y:run.hero.y-.9},text,roll >= 4 ? color : '#cedbd1');
 }
 
 function advanceAlly(run,room,dt,random) {
   const ally = run.ally;
   if (!ally) return;
-  if ((ally.time -= dt) <= 0) {
+  if (ally.engaged !== false && (ally.time -= dt) <= 1e-9) {
     run.ally = null;
     return;
   }
@@ -905,10 +925,14 @@ function advanceAlly(run,room,dt,random) {
     }
   }
   if (!target) {
-    moveToward(ally,run.hero,Math.min(dt*8,gap(ally,run.hero)-1));
+    moveToward(ally,run.hero,Math.min(dt*8,gap(ally,run.hero)-(inRoom(ally,room) ? 1 : 0)));
   } else if (nearest > .9) {
     moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
   } else if (ally.cooldown <= 0) {
+    if (ally.engaged === false) {
+      ally.engaged = true;
+      flash(run,ally,'Minion · 5s','#88ffc0');
+    }
     ally.cooldown = .85;
     animateAttack(ally,'slash',target,.22);
     hitEnemy(run,target,{damage:3,critical:false},random);
@@ -1034,6 +1058,7 @@ function advanceArrows(run,room,dt) {
 function advanceHeroShots(run,room,dt,random) {
   if (!run.shots.length) return;
   run.shots = run.shots.filter(shot => {
+    if (run.phase === 'skill') return true;
     const target = run.enemies[shot.target];
     if (!target?.hp) return false;
     const sameRoom = inRoom(shot,room) && inRoom(target,room);
@@ -1355,7 +1380,9 @@ export function tick(run,dt,random = Math.random) {
   advanceArrows(run,room,dt);
   if (run.phase === 'lost') return run;
   advanceAlly(run,room,dt,random);
+  if (run.phase === 'skill') return run;
   advanceHeroShots(run,room,dt,random);
+  if (run.phase === 'skill') return run;
   const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
   if (caster?.seated && !run.enemies.some(e => e.kind === 'bossMinion' && e.hp)) {
     caster.seated = false;
@@ -1377,11 +1404,13 @@ export function tick(run,dt,random = Math.random) {
   const range = heroClass(run.classId).range;
   const ranged = range ? rangedEngagement(run,room,range,priority) : null;
   if (!hero.approach && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
+  if (run.phase === 'skill') return run;
   if (nearby.length) enemyStrikes(run,nearby,dt,random);
   if (run.phase !== 'running') return run;
   const tookDamage = run.hp + run.defense < protectionBeforeCombat;
   if (ranged && tookDamage) hero.approach = null;
   const rangedActed = !hero.approach && ranged && actRanged(run,ranged,priority,room,dt,random,tookDamage);
+  if (run.phase === 'skill') return run;
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
   if (run.phase === 'encounter') return run;

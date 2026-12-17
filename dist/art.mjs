@@ -1200,6 +1200,10 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
           box(x+side*(n+pulse),y-13,2,10,color);
       }
     }
+    if (!body.roll) {
+      ctx.globalAlpha = 1;
+      continue;
+    }
     // Show the settled roll just below the drop.
     box(x-9,y+1,18,18,'#18131f');
     box(x-7,y+3,14,14,color);
@@ -1242,7 +1246,10 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   if (arena) entities.push(hero);
   for (const item of entities) {
     if (item === run.ally) {
-      const pos = sprite(item,'bone',1,-3,item.facing,115);
+      const [ax,ay] = coordinates(item);
+      box(ax-13,ay-2,26,3,'#3a896c');
+      box(ax-9,ay-2,18,2,'#88ffc0');
+      const pos = sprite(item,'bone',2,-3,item.facing,115);
       if (pos) health(pos.x,pos.y-5,item.time/5,'#88ffc0');
     } else if (item === husky) {
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
@@ -1250,6 +1257,15 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     } else if (item === hero) {
       const pos = sprite(hero,run.classId ?? 'knight',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
+      const notice = run.corpseNotice;
+      if (pos && notice?.roll >= 4 && notice.time > 3.4) {
+        const color = ACTIONS[run.classId][2];
+        const radius = reducedMotion ? 30 : 22+(5-notice.time)*12;
+        for (let i=0;i<12;i++) {
+          const angle = i*Math.PI/6;
+          box(pos.x+Math.cos(angle)*radius-2,pos.y+20+Math.sin(angle)*radius-2,4,4,color);
+        }
+      }
       if (pos && run.shout > 0) health(pos.x,pos.y-13,run.shout/5,'#ff9276');
     } else {
       const type = enemyType(item.index,item.kind);

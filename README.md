@@ -37,14 +37,14 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 
 Each first kill inside a room has a 25% chance to drop a corpse until one drops. Each room can drop only one, even if the skill fails. Revived and summoned enemies never drop another. Gravecallers can still attempt revivals independently of drops.
 
-Your hero automatically rolls a d6. A 1–3 has no effect. A 4–6 activates the class skill.
+Auto roll starts on. Toggle it in class selection or at the lower left of the dungeon. Your choice carries across runs. With Auto roll off, combat pauses when a corpse drops. Tap **Roll d6**, then **Continue** to resume. The skill banner shows your roll, reward and active timer. This setting only affects class skills. A 1–3 has no effect. A 4–6 activates the class skill.
 
 | Class | Skill |
 | --- | --- |
 | Knight | Prayer restores up to 3 HP. |
 | Barbarian | Shout adds 3 attack for 5 seconds. |
 | Amazon | Burn grants 3 consumable shield points. |
-| Necromancer | Raise calls a skeleton ally for 5 seconds. |
+| Necromancer | Raise calls a skeleton ally. Its five seconds start on its first attack. |
 
 Timed skills refresh on another success.
 

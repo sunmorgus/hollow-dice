@@ -1,4 +1,4 @@
-import { ACTIONS, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { ACTIONS, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawClassPortrait, drawEnemyPortrait, drawScene, followHusky } from './art.mjs';
 
@@ -23,10 +23,12 @@ const rollAction = byId('roll-action');
 const pipLayouts = [[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
 const pips = Array.from({length:9},() => document.createElement('span'));
 rolledDie.append(...pips);
+const bannerPips = pips.map(() => document.createElement('span'));
+byId('skill-die').append(...bannerPips);
 let rolling = false;
 
-function showPips(value) {
-  pips.forEach((pip,index) => pip.classList.toggle('lit',pipLayouts[value-1].includes(index)));
+function showPips(value,dots = pips) {
+  dots.forEach((pip,index) => pip.classList.toggle('lit',pipLayouts[value-1].includes(index)));
 }
 let stored;
 try {
@@ -35,7 +37,9 @@ try {
   stored = null;
 }
 let run = restore(stored?.run) ?? startRun();
-let screen = run.phase === 'lost' ? 'lost' : ['shop','encounter'].includes(run.phase) ? 'play' : stored?.run ? 'resume' : 'ready';
+let autoRoll = stored?.autoRoll ?? run.autoRoll ?? true;
+run.autoRoll = autoRoll;
+let screen = run.phase === 'lost' ? 'lost' : ['shop','encounter','skill'].includes(run.phase) ? 'play' : stored?.run ? 'resume' : 'ready';
 let best = stored?.best ?? 0;
 const speeds = [1,1.5,2];
 let speed = speeds.includes(stored?.speed) ? stored.speed : 1.5;
@@ -63,7 +67,7 @@ function invalidateScene() {
 
 function persist() {
   try {
-    localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),best,speed}));
+    localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),best,speed,autoRoll}));
   } catch {
     // A run can still be played without browser storage.
   }
@@ -179,7 +183,28 @@ function renderShop() {
   }
 }
 
+function renderSkillRoll() {
+  const [name,reward] = ACTIONS[run.classId];
+  const value = run.corpses.at(-1).roll;
+  byId('encounter-title').textContent = heroClass(run.classId).name+' · '+name;
+  byId('encounter-threat').textContent = run.classId === 'necromancer'
+    ? 'Raise a minion · 5s from its first attack' : reward;
+  byId('encounter-instruction').textContent = '1–3 · No effect     4–6 · Success';
+  byId('encounter-dice').hidden = true;
+  rollStage.hidden = !rolling && !value;
+  rollAction.disabled = rolling;
+  rollAction.textContent = rolling ? 'Rolling…' : value ? 'Continue' : 'Roll d6';
+  byId('roll-result').dataset.risk = value && value < 4 ? 'fizzle' : '';
+  byId('roll-result').textContent = rolling ? 'Rolling…' : value ? run.corpseNotice.text : '';
+  if (value && !rolling) showPips(value);
+  if (!encounter.open) {
+    encounter.showModal();
+    rollAction.focus({preventScroll:true});
+  }
+}
+
 function renderEncounter() {
+  if (run.phase === 'skill') return renderSkillRoll();
   const roll = run.pendingRoll;
   const caster = run.enemies[roll.caster];
   byId('encounter-title').textContent = enemyType(caster.index,caster.kind).name;
@@ -214,7 +239,44 @@ function renderEncounter() {
   }
 }
 
+function activeSkill() {
+  if (run.ally) return run.ally.engaged === false ? 'Minion ready' : 'Minion · '+Math.ceil(run.ally.time)+'s';
+  return run.shout > 0 ? '+3 ATK · '+Math.ceil(run.shout)+'s' : '';
+}
+
+function renderSkillBanner() {
+  const notice = run.corpseNotice;
+  const active = activeSkill();
+  const banner = byId('skill-banner');
+  banner.hidden = screen !== 'play' || run.phase !== 'running' || (!notice?.roll && !active);
+  if (banner.hidden) return;
+  const [name,,color] = ACTIONS[run.classId];
+  const missed = notice?.roll < 4;
+  banner.style.setProperty('--skill',missed ? '#ccbdba' : color);
+  byId('skill-die').hidden = !notice?.roll;
+  if (notice?.roll) showPips(notice.roll,bannerPips);
+  byId('skill-name').textContent = name+(notice?.roll ? ' · Rolled '+notice.roll : '');
+  byId('skill-detail').textContent = missed ? 'No effect'+(active ? ' · '+active : '') : active || notice.result;
+}
+
+const toggles = [byId('auto-roll'),byId('class-auto-roll')];
+function showRollMode() {
+  for (const button of toggles) {
+    button.setAttribute('aria-pressed',String(autoRoll));
+    button.textContent = autoRoll ? 'Auto roll ON' : 'Auto roll OFF';
+    button.title = 'Roll automatically for class abilities';
+  }
+}
+for (const button of toggles) button.addEventListener('click',() => {
+  run.autoRoll = autoRoll = !autoRoll;
+  showRollMode();
+  persist();
+});
+showRollMode();
+
 function render(remaining = enemiesLeft(run)) {
+  renderSkillBanner();
+  byId('auto-roll').hidden = screen !== 'play';
   invalidateScene();
   byId('floor').textContent = String(run.floor).padStart(2,'0');
   byId('health').textContent = `${run.hp} / ${run.maxHp}`;
@@ -239,7 +301,7 @@ function render(remaining = enemiesLeft(run)) {
   byId('enemies-left').textContent = remaining;
   byId('best').textContent = best || '—';
   byId('reset-best-button').disabled = best === 0;
-  byId('activity').textContent = screen === 'play' ? run.corpseNotice?.text ?? run.revival?.text ?? run.message
+  byId('activity').textContent = screen === 'play' ? run.revival?.text ?? run.message
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
   const overlay = byId('overlay');
   overlay.hidden = screen === 'play';
@@ -251,7 +313,7 @@ function render(remaining = enemiesLeft(run)) {
   byId('speed').setAttribute('aria-label',`Game speed ${speed}×. Tap to change.`);
   byId('speed').textContent = `${speed}×`;
   if (run.phase === 'shop') renderShop();
-  if (run.phase === 'encounter') renderEncounter();
+  if (run.phase === 'encounter' || run.phase === 'skill') renderEncounter();
   const portrait = byId('killer-portrait');
   const killer = screen === 'lost' ? run.defeatedBy : null;
   portrait.hidden = !killer;
@@ -274,6 +336,7 @@ function render(remaining = enemiesLeft(run)) {
 function start(classId) {
   if (classId) {
     run = startRun(undefined,classId);
+    run.autoRoll = autoRoll;
     best = Math.max(best,run.floor);
   }
   screen = 'play';
@@ -349,14 +412,14 @@ function frame(time) {
       screen = 'lost';
       persist();
     }
-    if (run.phase === 'shop' || run.phase === 'encounter') persist();
+    if (run.phase === 'shop' || run.phase === 'encounter' || run.phase === 'skill') persist();
     if (time - lastSave > 1200) {
       lastSave = time;
       persist();
     }
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,run.corpseNotice?.text,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);
@@ -420,8 +483,9 @@ dieButtons.forEach((button,slot) => {
 });
 rollAction.addEventListener('click',() => {
   if (rolling) return;
-  if (encounterOutcome(run)) {
-    if (!resolveEncounterDie(run)) return;
+  const skill = run.phase === 'skill';
+  if (skill ? run.corpses.at(-1).roll : encounterOutcome(run)) {
+    if (!(skill ? finishSkill(run) : resolveEncounterDie(run))) return;
     if (run.phase === 'lost') screen = 'lost';
     simulationTime = 0;
     encounter.close();
@@ -430,7 +494,7 @@ rollAction.addEventListener('click',() => {
     byId(screen === 'lost' ? 'enter' : 'pause').focus({preventScroll:true});
     return;
   }
-  if (!rollEncounterDie(run)) return;
+  if (!(skill ? rollSkill(run) : rollEncounterDie(run))) return;
   persist();
   if (reducedMotion.matches) {
     renderEncounter();
