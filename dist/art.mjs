@@ -1249,7 +1249,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       const [ax,ay] = coordinates(item);
       box(ax-13,ay-2,26,3,'#3a896c');
       box(ax-9,ay-2,18,2,'#88ffc0');
-      const pos = sprite(item,'bone',2,-3,item.facing,115);
+      const pos = sprite(item,'bone',1,-3,item.facing,115);
       if (pos) health(pos.x,pos.y-5,item.time/5,'#88ffc0');
     } else if (item === husky) {
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
