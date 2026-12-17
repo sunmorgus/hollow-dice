@@ -213,7 +213,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .balance strong {font-weight:normal}
 .shopkeeper {
   display:grid;
-  grid-template-columns:1fr 1fr;
+  grid-template-columns:minmax(0,3fr) minmax(0,1fr);
   text-align:center;
   line-height:1.25;
   padding:8px 2px;
@@ -222,7 +222,20 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   background:linear-gradient(90deg,#402936,#292535);
   box-shadow:inset 0 0 0 2px #1f1824;
 }
-.shopkeeper > div + div {border-left:2px solid #624550}
+.shopkeeper > div:first-child {
+  display:grid;
+  grid-template-columns:36% 1fr;
+  align-content:center;
+  align-items:center;
+  column-gap:5%;
+  padding-inline:4%;
+  text-align:left;
+}
+.shopkeeper > div + div {
+  border-left:2px solid #624550;
+  container-type:inline-size;
+  align-content:center;
+}
 .shopkeeper img,#shop-hero {
   margin:0 auto 5px;
   display:block;
@@ -233,13 +246,27 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   image-rendering:pixelated;
   clip-path:var(--cut);
 }
-#shop-hero {background:#201c2a url("shop-heroes.webp") no-repeat 0 0 / 200% 200%}
+.shopkeeper img {
+  grid-row:span 2;
+  width:100%;
+  max-width:108px;
+  height:auto;
+  margin:0;
+}
+.shopkeeper img + strong {align-self:end}
+.shopkeeper > div:first-child .shop-effect {align-self:start}
+#shop-hero {
+  width:min(76%,64px);
+  height:auto;
+  aspect-ratio:1;
+  background:#201c2a url("shop-heroes.webp") no-repeat 0 0 / 200% 200%}
 #shop-hero[data-hero="amazon"] {background-position:100% 0}
 #shop-hero[data-hero="barbarian"] {background-position:0 100%}
 #shop-hero[data-hero="necromancer"] {background-position:100% 100%}
 .shopkeeper strong {display:block;font-size:clamp(.8rem,4.2vw,1.1rem);color:var(--gold)}
 @media(max-height:650px) {
-  .shopkeeper img,#shop-hero {width:56px;height:56px}
+  .shopkeeper img {max-width:80px}
+  #shop-hero {max-width:48px}
 }
 .shop-upgrades {display:grid;gap:2px;margin-top:10px;background:#11131e;border:2px solid #614c54;padding:2px}
 .shop-row {
@@ -252,6 +279,11 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 }
 .shop-row strong {display:block;color:var(--ink);font-size:.88rem}
 .shop-effect,.shop-status {font-size:.875rem;color:var(--muted)}
+#shop-class {
+  font-size:min(.875rem,14cqi);
+  text-transform:none;
+}
+.shopkeeper > div + div .shop-effect {font-size:min(.8rem,16cqi)}
 .shop-buy {white-space:nowrap;color:var(--gold);border-color:#a5815b;font-size:.81rem}
 .shop-status {min-height:1.25rem}
 #leave-shop,.roll-action {width:100%}
