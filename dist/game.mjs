@@ -6,6 +6,7 @@ const LARGE_ROOMS = 'great-halls';
 // Scale each axis by sqrt(3) to triple floor area on the integer grid.
 const enlarge = n => Math.round(n * Math.sqrt(3));
 const ENEMY_SPEED = 1.15;
+const MINION_HP = 3;
 const MELEE_RANGE = 1.12;
 const ARCHER_INDEX = -1;
 const KING_INDEX = -2;
@@ -443,6 +444,12 @@ export function restore(data,random = Math.random) {
   const restored = {...world,...data,classId:Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight',baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
+  // Convert the former timed summon once. Keep wounded allies wounded on reload.
+  if (restored.ally && restored.ally.hp == null) {
+    const {x,y,facing,cooldown} = restored.ally;
+    restored.ally = {x,y,facing,cooldown,hp:MINION_HP,maxHp:MINION_HP};
+    restored.corpseNotice = null;
+  }
   // Older saves may be paused on a regular Gravecaller's first revival.
   const pending = restored.pendingRoll;
   const caster = restored.enemies[pending?.caster];
@@ -797,7 +804,7 @@ function pursue(run,room,dt) {
     ready.push(enemy);
   }
   spreadPack(pack,hero,room,dt);
-  return ready.filter(enemy => gap(enemy,hero) < MELEE_RANGE);
+  return ready;
 }
 
 function flash(run, target, text, color) {
@@ -851,7 +858,7 @@ export const ACTIONS = {
   knight:['Prayer','+3 HP','#ffda78'],
   barbarian:['Shout','+3 ATK · 5s','#ff9276'],
   amazon:['Burn',`${FIRE_ARROWS} fire arrows · +${FIRE_ATTACK} ATK`,'#ffc16c'],
-  necromancer:['Raise','Ally · 5s','#88ffc0'],
+  necromancer:['Raise',`Minion · ${MINION_HP} HP`,'#88ffc0'],
 };
 
 function d6(random) {
@@ -899,8 +906,12 @@ function applySkill(run,body,random) {
         run.fireArrows = (run.fireArrows ?? 0) + FIRE_ARROWS;
         break;
       case 'necromancer':
-        run.ally = {x:body.x,y:body.y,facing:run.hero.facing,time:5,cooldown:0,engaged:false};
-        result = 'Minion ready';
+        if (run.ally) {
+          run.ally.hp = run.ally.maxHp;
+          result = 'Minion at full HP';
+        } else {
+          run.ally = {x:body.x,y:body.y,facing:run.hero.facing,hp:MINION_HP,maxHp:MINION_HP,cooldown:0};
+        }
         break;
     }
   }
@@ -912,10 +923,7 @@ function applySkill(run,body,random) {
 function advanceAlly(run,room,dt,random) {
   const ally = run.ally;
   if (!ally) return;
-  if (ally.engaged !== false && (ally.time -= dt) <= 1e-9) {
-    run.ally = null;
-    return;
-  }
+  ally.hit = Math.max(0,(ally.hit ?? 0)-dt);
   advanceAttack(ally,dt);
   ally.cooldown -= dt;
   let target;
@@ -939,10 +947,6 @@ function advanceAlly(run,room,dt,random) {
   } else if (nearest > .9) {
     moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
   } else if (ally.cooldown <= 0) {
-    if (ally.engaged === false) {
-      ally.engaged = true;
-      flash(run,ally,'Minion · 5s','#88ffc0');
-    }
     ally.cooldown = .85;
     animateAttack(ally,'slash',target,.22);
     hitEnemy(run,target,{damage:3,critical:false},random);
@@ -985,9 +989,31 @@ function fightMelee(run,nearby,dt,random,priority) {
   }
 }
 
-function enemyStrikes(run,nearby,dt,random) {
-  for (const enemy of nearby) {
+function enemyTarget(run,enemy,range = Infinity) {
+  const ally = run.ally;
+  return ally && gap(enemy,ally) < Math.min(range,gap(enemy,run.hero)) && clearShot(run.map,enemy,ally)
+    ? ally : run.hero;
+}
+
+function hurtMinion(run,damage) {
+  const ally = run.ally;
+  ally.hp = Math.max(0,ally.hp-damage);
+  ally.hit = .18;
+  if (ally.hp) {
+    flash(run,ally,`−${damage}`,'#ffac9b');
+  } else {
+    flash(run,ally,'Minion fell','#ffac9b');
+    run.ally = null;
+    run.corpseNotice = null;
+    run.message = 'Minion fell';
+  }
+}
+
+function enemyStrikes(run,attackers,dt,random) {
+  for (const enemy of attackers) {
     if (!enemy.hp || enemy.fleeing || enemy.index === ARCHER_INDEX) continue;
+    const target = enemyTarget(run,enemy,MELEE_RANGE);
+    if (gap(enemy,target) >= MELEE_RANGE) continue;
     enemy.cooldown -= dt;
     if (enemy.cooldown > 0) continue;
     const type = enemyType(enemy.index,enemy.kind);
@@ -998,8 +1024,9 @@ function enemyStrikes(run,nearby,dt,random) {
     const strike = run.floor <= SHOP_INTERVAL ? 2.3 : type.strike;
     const base = strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random));
-    animateAttack(enemy,'lunge',run.hero,.25);
-    hurtHero(run,damage,enemy);
+    animateAttack(enemy,'lunge',target,.25);
+    if (target === run.ally) hurtMinion(run,damage);
+    else hurtHero(run,damage,enemy);
     if (run.phase === 'lost') return;
   }
 }
@@ -1034,10 +1061,10 @@ function shootArrows(run,room,dt,random) {
     if (archer.index !== ARCHER_INDEX || !archer.hp || archer.seated || archer.rising || !inRoom(archer,room)) continue;
     archer.cooldown -= dt;
     const type = enemyType(archer.index,archer.kind);
-    const distance = gap(archer,run.hero);
+    const target = enemyTarget(run,archer);
+    const distance = gap(archer,target);
     const range = type.range + (room.hall ? 1.5 : 0);
     if (archer.fleeing || archer.cooldown > 0 || distance > range) continue;
-    const target = {...run.hero};
     const dx = (target.x-archer.x)/(distance || 1);
     const dy = (target.y-archer.y)/(distance || 1);
     const depthDamage = Math.floor((run.floor-1)/6);
@@ -1057,6 +1084,10 @@ function advanceArrows(run,room,dt) {
     arrow.x += arrow.dx*step;
     arrow.y += arrow.dy*step;
     arrow.range -= step;
+    if (run.ally && gap(arrow,run.ally) <= .48) {
+      hurtMinion(run,arrow.damage);
+      return false;
+    }
     if (gap(arrow,run.hero) <= .48) {
       hurtHero(run,arrow.damage,arrow.source);
       return false;
@@ -1525,7 +1556,8 @@ function advanceRun(run,dt,random) {
     }
     run.message = `${enemyType(caster.index,caster.kind).name} rises from the throne`;
   }
-  const nearby = pursue(run,room,dt);
+  const attackers = pursue(run,room,dt);
+  const nearby = attackers.filter(enemy => gap(enemy,hero) < MELEE_RANGE);
   const firstMinion = caster?.kind === 'leader' && !caster.hasCast
     ? run.enemies.find(enemy => belongsToLeader(enemy,caster) && enemy.index !== ARCHER_INDEX && enemy.hp && inRoom(enemy,room))
     : undefined;
@@ -1535,7 +1567,7 @@ function advanceRun(run,dt,random) {
   const ranged = range ? rangedEngagement(run,room,range,priority) : null;
   if (!hero.approach && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
   if (run.phase === 'skill') return run;
-  if (nearby.length) enemyStrikes(run,nearby,dt,random);
+  enemyStrikes(run,run.ally ? attackers : nearby,dt,random);
   if (run.phase !== 'running') return run;
   const tookDamage = run.hp + run.defense < protectionBeforeCombat;
   if (ranged && tookDamage) hero.approach = null;

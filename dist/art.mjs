@@ -1229,7 +1229,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       box(ax-13,ay-2,26,3,'#3a896c');
       box(ax-9,ay-2,18,2,'#88ffc0');
       const pos = sprite(run.ally,'bone',1,-3,minion.facing,115,minion);
-      if (pos) health(pos.x,pos.y-5,run.ally.time/5,'#88ffc0');
+      if (pos) health(pos.x,pos.y-5,run.ally.hp/run.ally.maxHp,'#88ffc0');
     } else if (item === husky) {
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
       sprite(item,'husky',2,trot,item.facing);

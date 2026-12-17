@@ -187,8 +187,8 @@ function renderSkillRoll() {
   const [name,reward] = ACTIONS[run.classId];
   const value = run.corpses.at(-1).roll;
   byId('encounter-title').textContent = heroClass(run.classId).name+' · '+name;
-  byId('encounter-threat').textContent = run.classId === 'necromancer'
-    ? 'Raise a minion · 5s from its first attack' : reward;
+  byId('encounter-threat').textContent = run.classId === 'necromancer' && run.ally
+    ? 'Restore your minion to full HP' : reward;
   byId('encounter-instruction').textContent = '1–3 · No effect     4–6 · Success';
   byId('encounter-dice').hidden = true;
   rollStage.hidden = !rolling && !value;
@@ -241,7 +241,7 @@ function renderEncounter() {
 
 function activeSkill() {
   if (run.fireArrows > 0) return `${run.fireArrows} fire arrow${run.fireArrows === 1 ? '' : 's'} · +${FIRE_ATTACK} ATK`;
-  if (run.ally) return run.ally.engaged === false ? 'Minion ready' : 'Minion · '+Math.ceil(run.ally.time)+'s';
+  if (run.ally) return `Minion · ${run.ally.hp}/${run.ally.maxHp} HP`;
   return run.shout > 0 ? '+3 ATK · '+Math.ceil(run.shout)+'s' : '';
 }
 

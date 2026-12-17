@@ -44,9 +44,9 @@ Auto roll starts on. Toggle it in class selection or at the lower left of the du
 | Knight | Prayer restores up to 3 HP. |
 | Barbarian | Shout adds 3 attack for 5 seconds. |
 | Amazon | Burn adds 5 fire arrows with +3 attack each. Each shot spends one, even on a miss. Unused arrows stack and carry over between floors. |
-| Necromancer | Raise calls a skeleton ally. Its five seconds start on its first attack. |
+| Necromancer | Raise summons a 3 HP skeleton. It can take melee hits and fireballs and keeps its remaining health across floors until slain. Another successful Raise restores it to full health. |
 
-Timed skills refresh on another success.
+Another successful Shout refreshes its duration.
 
 ### Floor milestones
 
