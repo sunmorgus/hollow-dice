@@ -122,6 +122,10 @@ for (const base of originals) {
       else bonus.crit = (bonus.crit ?? 0)+2;
     }
     const lines = Object.entries(bonus).map(([k,v])=>describe(k,v));
+    if (base.id === 'pact') {
+      bonus.bossPact = 1;
+      lines.push('Raise or fully heal your minion on entering a boss floor');
+    }
     if (tier === 4) {
       const [trait,effect] = traits[base.slot];
       bonus[trait] = 1;

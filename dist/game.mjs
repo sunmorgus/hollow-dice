@@ -195,7 +195,7 @@ function bossTier(floor) {
 }
 
 function bossHealth(floor) {
-  if (floor === BOSS_INTERVAL) return 110;
+  if (floor === BOSS_INTERVAL) return 80;
   return specials.boss.hp + floorEnemyHealth(floor) + floor + 10 + Math.max(0,bossTier(floor)-1) * 22;
 }
 
@@ -372,6 +372,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
       const type = enemyType(index,kind);
       const regularBonus = kind === 'boss' || kind === 'leader' ? 0 : 2 + Math.floor(floor/8);
       let hp = kind === 'boss' ? bossHealth(floor) : type.hp + floorHealth + regularBonus;
+      if (bossRoom && floor === BOSS_INTERVAL && kind === 'bossMinion') hp = Math.ceil(hp * .75);
       if (leaderRoom && earlyPack) hp = kind === 'leader' ? 14 : Math.ceil(hp * .36);
       const position = place();
       const spawnPoint = index === ARCHER_INDEX && !large ? archerPost(room,map) : position;
@@ -532,6 +533,13 @@ function descend(run) {
   if (run.perks?.ward) {
     grantShield(next,3);
     gearCue(next,'ward','+3 shield',4);
+  }
+  // Only a new descent triggers the seal. Loading a save must never revive an ally.
+  if (next.floor % BOSS_INTERVAL === 0 && next.perks?.bossPact && next.classId === 'necromancer') {
+    const hp = skillStats(next.classId,next.perks).minionHp;
+    const raised = !next.ally;
+    next.ally = {...next.hero,hp,maxHp:hp,cooldown:0};
+    gearCue(next,'bossPact',raised ? 'Minion raised' : 'Minion at full HP',5);
   }
   return next;
 }

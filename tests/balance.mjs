@@ -1,4 +1,4 @@
-// node tests/balance.mjs [runs per build] [class] [first seed] [class-build|offense|hybrid]
+// node tests/balance.mjs [runs per build] [class] [first seed] [class-build|offense|hybrid|progression]
 import {startRun,tick,upgradeGear,leaveShop,HERO_CLASSES} from '../dist/game.mjs';
 import {equip,readProfile} from '../dist/armory.mjs';
 const count = Number(process.argv[2] ?? 100);
@@ -16,16 +16,21 @@ function simulate(owner,items,seed) {
   for (const id of items) if (!equip(p,owner,id)) throw Error(id);
   let run = startRun(seed,owner,p);
   run.autoRoll = true;
-  let purchases=0;
+  let purchases=0, enteredWithAlly=false, allyAttacked=false;
+
   for (let t=0;t<60*1200;t++) {
-    if (run.floor>6 || run.phase==='lost') return {floor:run.floor,purchases};
+    if (run.floor>6 || run.phase==='lost') return {floor:run.floor,purchases,enteredWithAlly,allyAttacked};
     if (run.phase==='shop') {
       const priority=run.hp<run.maxHp*.8 ? ['health','defense','attack'] : ['defense','attack','health'];
       for(const stat of priority) if (upgradeGear(run,stat)) purchases++;
       run=leaveShop(run);
     }
     if (run.phase!=='running') throw Error(run.phase);
+    const floor=run.floor;
+    const cooldown=run.ally?.cooldown ?? 0;
     run=tick(run,1/60,random);
+    if (floor===5 && run.floor===6) enteredWithAlly=!!run.ally;
+    if (floor===6 && run.ally?.cooldown>cooldown) allyAttacked=true;
   }
   throw Error('Timeout '+owner+' '+seed+' '+items+' '+run.floor);
 }
@@ -38,7 +43,11 @@ for (const owner of process.argv[3] && process.argv[3]!=='all' ? [process.argv[3
     barbarian:['hunger','bastion','tusk','might'],
     necromancer:['necromancer-iron','bastion','lich','might'],
   }[owner];
-  const options = process.argv[5]==='hybrid' ? {
+  const options = process.argv[5]==='progression' ? {
+    early:common.map((id,i)=>i===0 || i===3 ? id+'-1' : id),
+    mixed:common.map((id,i)=>id+(i===0 || i===3 ? '-2' : '-1')),
+    uncommon:common.map(id=>id+'-1'),rare:common.map(id=>id+'-2'),
+  } : process.argv[5]==='hybrid' ? {
     rare:hybrid.map(id=>id+'-2'),epic:hybrid.map(id=>id+'-3'),legendary:hybrid.map(id=>id+'-4')
   } : process.argv[5]==='offense' ? {
     uncommon:offense.map(id=>id+'-1'), rare:offense.map(id=>id+'-2'),
@@ -51,12 +60,14 @@ for (const owner of process.argv[3] && process.argv[3]!=='all' ? [process.argv[3
   };
   for (const [name,items] of Object.entries(options)) {
     const floors = Array(8).fill(0);
-    let buys=0;
+    let buys=0,withAlly=0,attacked=0;
     for(let i=first;i<first+count;i++) {
-      const {floor,purchases}=simulate(owner,items,i);
+      const {floor,purchases,enteredWithAlly,allyAttacked}=simulate(owner,items,i);
       floors[floor]++;
       buys+=purchases;
+      if (enteredWithAlly) withAlly++;
+      if (allyAttacked) attacked++;
     }
-    console.log(owner,name,count,'floors 1-7',floors.slice(1).join(','),'cleared',floors[7],'buys',buys);
+    console.log(owner,name,count,'floors 1-7',floors.slice(1).join(','),'cleared',floors[7],'buys',buys,'ally entered',withAlly,'ally attacked',attacked);
   }
 }

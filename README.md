@@ -85,7 +85,7 @@ Auto roll starts on. Toggle it in class selection or at the lower left of the du
 | Knight | Prayer restores up to 3 HP. |
 | Barbarian | Shout adds 3 attack for the next 5 swings. Misses use a charge. |
 | Amazon | Burn adds 5 fire arrows with +3 attack each. Each shot spends one, even on a miss. Unused arrows stack and carry over between floors. |
-| Necromancer | Raise summons a 3 HP skeleton. It can take melee hits and fireballs and keeps its remaining health across floors until slain. Another successful Raise restores it to full health. |
+| Necromancer | Raise summons a 3 HP skeleton. It can take melee hits and fireballs and keeps its remaining health across floors until slain. Another successful Raise restores it to full health. Equip an Uncommon or better Pact Seal to raise or fully heal one minion on entering each boss floor. |
 
 Unused swings carry across floors. Another successful Shout resets the count to five.
 
@@ -94,7 +94,7 @@ Unused swings carry across floors. Another successful Shout resets the count to 
 | When | What happens |
 | --- | --- |
 | After every 4th floor | Rowan’s workshop opens. |
-| Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a marked arena beyond a small entry room. The boss leaves the throne as soon as all three guards fall and favors reviving fallen minions. Bosses and their minions stay inside the arena. The first boss has 110 HP. Every boss can summon or revive minions and enrages at half health. |
+| Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a marked arena beyond a small entry room. The boss leaves the throne as soon as all three guards fall and favors reviving fallen minions. Bosses and their minions stay inside the arena. The first boss has 80 HP and its three starting guards have 25% less health, rounded up. Every boss can summon or revive minions and enrages at half health. |
 | Floors 3 and 5 | One Gravecaller leads two weaker minions. |
 | Regular floors from 7 onward | Each Gravecaller leads four minions. From floor 10, two packs appear in separate rooms. Each leader can repeatedly raise its own fallen minions until defeated. |
 | Every floor | The dungeon cycles through classic stone, purple masonry with green torchlight, lava platforms, a woodland grove, sandstone ruins, and ice caverns. Lava and other scenery mark areas outside the walking paths. |
@@ -117,20 +117,22 @@ Run `node tests/shop.mjs` to check stock rotation, save migration and purchases 
 
 Run `node tests/combat-gear.mjs` to check item feedback and sustained hero and minion attack rates.
 
+Run `node tests/first-boss.mjs` to check arena health, Pact Seal activation and save behavior.
+
 ### First boss benchmark
 
-Run `node tests/balance.mjs 100 all 1` for class builds. Append `offense` or `hybrid` for other loadouts. The arguments set runs per build, class, first seed and build group. Each run uses auto-roll and the game's 60 Hz simulation. On floor 4 the benchmark prioritizes health below 80% HP, otherwise defense, then buys other affordable upgrades. The seven floor counts show where runs ended, with floor 7 counting as a clear.
+Run `node tests/balance.mjs 100 all 1` for the class builds and `node tests/balance.mjs 100 all 101 progression` for the second set of seeds. The arguments set runs per build, class, first seed and build group. The other groups are `offense` and `hybrid`. Each run uses auto-roll and the game's 60 Hz simulation. On floor 4 the benchmark prioritizes health below 80% HP, otherwise defense, then buys other affordable upgrades. The seven floor counts show where runs ended, with floor 7 counting as a clear.
 
-First boss clear rates on seeds 1–100, in percent
+First boss clear rates for the same class builds across 200 seeds per tier. The mixed column uses seeds 101–200 with a Rare weapon and ring and an Uncommon chest and helm. All rates include deaths before reaching the arena.
 
-| Class | Unequipped | Class Rare | Class Epic | Offense Epic | Hybrid Legendary |
-|---|---:|---:|---:|---:|---:|
-| Knight | 0 | 51 | 62 | 70 | 78 |
-| Amazon | 1 | 49 | 61 | 66 | 75 |
-| Barbarian | 1 | 47 | 58 | 47 | 77 |
-| Necromancer | 1 | 33 | 42 | 75 | 77 |
+| Class | Uncommon | Mixed | Rare |
+|---|---:|---:|---:|
+| Knight | 50.5% | 71% | 80.5% |
+| Amazon | 56% | 74% | 79% |
+| Barbarian | 54% | 60% | 66% |
+| Necromancer | 64.5% | 77% | 78.5% |
 
-The hybrid group uses Bastion Plate and Ring of Might with a class weapon and helm. Each simulation assumes the loadout is already owned. Results measure combat performance and exclude the time required to collect the gear.
+The summon build uses Marrow Wand, Grave Shroud, Lich’s Cowl and Pact Seal. The benchmark records whether the minion entered floor 6 and attacked on that floor. Simulations assume the items are already owned and exclude the time required to collect them.
 
 ## Code map
 
