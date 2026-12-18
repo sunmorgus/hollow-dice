@@ -26,6 +26,61 @@ item('cinder','Helm','Cinder Hood',160,'+2 fire arrow attack',{fire:2},'amazon')
 item('war','Helm','War Horns',160,'+2 Shout attack',{shout:2},'barbarian');
 item('bone','Helm','Boneweaver’s Crown',140,'+4 minion HP',{minionHp:4},'necromancer');
 
+// Each design pairs a silhouette with its own material and detailing.
+function design(id,slot,name,cost,bonus,owner,shape,palette,detail) {
+  item(id,slot,name,cost,Object.entries(bonus).map(([k,v])=>describe(k,v)).join(' · '),bonus,owner);
+  catalog[id].art = {shape,palette,detail};
+}
+
+design('dawn','Weapon','Dawnblade',190,{attack:1,health:4},'knight','oath','sun','guard');
+design('thorn','Weapon','Thorn Rapier',175,{speed:12,accuracy:3},'knight','knight-iron','jade','thorn');
+design('breach','Weapon','Gatebreaker',205,{piercing:2,crit:3},'knight','knight-iron','ruby','guard');
+design('mercy','Weapon','Mercy’s Edge',220,{prayerShield:2,heal:2},'knight','oath','ice','cross');
+
+design('wind','Weapon','Windrunner',195,{speed:15},'amazon','amazon-iron','jade','fletch');
+design('gale','Weapon','Storm Recurve',185,{critChance:6,crit:2},'amazon','amazon-iron','violet','barb');
+design('ashfall','Weapon','Ashfall',235,{fire:2,arrows:1},'amazon','ember','ruby','fletch');
+design('quill','Weapon','Steel Quill',205,{piercing:2,accuracy:4},'amazon','amazon-iron','ice','spike');
+
+design('splitter','Weapon','Skull Splitter',175,{crit:5,accuracy:3},'barbarian','blood','sun','spike');
+design('hunger','Weapon','Wolfbite',210,{speed:10,critChance:4},'barbarian','barbarian-iron','ice','fangs');
+design('roar','Weapon','Thunderhead',225,{shout:2,swings:1},'barbarian','blood','violet','bolt');
+design('cleaver','Weapon','Siege Cleaver',180,{piercing:2,health:4},'barbarian','barbarian-iron','jade','guard');
+
+design('marrow','Weapon','Marrow Wand',195,{minionHp:3,minionDamage:1},'necromancer','fang','bone','fangs');
+design('hex','Weapon','Hexfire Staff',200,{speed:10,piercing:1},'necromancer','necromancer-iron','ruby','flame');
+design('dirge','Weapon','Staff of Dirges',185,{minionSpeed:25},'necromancer','fang','violet','wings');
+design('eclipse','Weapon','Eclipse Rod',220,{critChance:8,crit:2},'necromancer','necromancer-iron','ice','moon');
+
+design('bastion','Armor','Bastion Plate',200,{defense:8,health:5},null,'iron','sun','cross');
+design('silk','Armor','Spider Silk',165,{speed:8,accuracy:2},null,'scale','violet','web');
+design('ranger','Armor','Ranger’s Coat',135,{accuracy:5,health:3},null,'iron','jade','belt');
+design('salve','Armor','Herbalist’s Vest',170,{tonic:3,health:3},null,'scale','jade','cross');
+design('quarry','Armor','Miner’s Apron',145,{chestGold:6,defense:5},null,'iron','copper','belt');
+design('duel','Armor','Duelist’s Mail',175,{critChance:5,defense:4},null,'scale','ruby','spike');
+design('chapel','Armor','Chapel Guard',185,{heal:2,defense:6},'knight','iron','ice','cross');
+design('wildfire','Armor','Wildfire Hide',195,{arrows:2,health:4},'amazon','scale','sun','flame');
+design('bear','Armor','Bear Mantle',190,{swings:2,health:6},'barbarian','iron','bone','fangs');
+design('shroud','Armor','Grave Shroud',210,{minionHp:4,health:4},'necromancer','scale','night','bone');
+
+design('scout','Helm','Scout’s Hood',115,{accuracy:6},null,'cinder','jade','feather');
+design('hawk','Helm','Hawk Mask',150,{critChance:6},null,'vow','copper','wings');
+design('relic','Helm','Reliquary Helm',195,{heal:3,tonic:2},'knight','steel','sun','cross');
+design('quiver','Helm','Falcon Crest',170,{arrows:2,speed:5},'amazon','steel','ice','feather');
+design('tusk','Helm','Tusk Mask',185,{swings:2,accuracy:5},'barbarian','berserker','jade','fangs');
+design('lich','Helm','Lich’s Cowl',205,{minionDamage:1,minionSpeed:15},'necromancer','cinder','violet','bone');
+
+design('vigor','Ring','Vigor Band',105,{health:6},null,'might','jade','cross');
+design('haste','Ring','Ring of Haste',195,{speed:10},null,'precision','ice','bolt');
+design('luck','Ring','Gambler’s Loop',165,{critChance:7},null,'might','violet','dice');
+design('brew','Ring','Amber Seal',145,{tonic:3},null,'precision','sun','drop');
+design('tithe','Ring','Gilded Signet',155,{chestGold:8},null,'might','sun','coin');
+design('flint','Ring','Flint Band',135,{piercing:1,crit:2},null,'precision','night','thorn');
+design('grace','Ring','Band of Grace',165,{prayerShield:3,health:2},'knight','precision','bone','cross');
+design('spark','Ring','Sparkcoil',175,{fire:2,accuracy:2},'amazon','precision','ruby','flame');
+design('fury','Ring','Fury Knot',175,{shout:2,crit:2},'barbarian','might','copper','fangs');
+design('pact','Ring','Pact Seal',180,{minionSpeed:20,minionHp:2},'necromancer','might','night','bone');
+
 export const tiers = [
   {name:'Common',color:'#e3e1d9'},
   {name:'Uncommon',color:'#83e0a2'},
@@ -40,12 +95,13 @@ const traits = {
   Ring:['fortune','Double gold from chests'],
 };
 const originals = Object.values(catalog);
-const increment = {health:3,defense:4,accuracy:2,minionHp:2};
+const increment = {health:3,defense:4,accuracy:2,minionHp:2,speed:3,minionSpeed:5,critChance:2,chestGold:3};
 function describe(key,value) {
-  const effects = {health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
+  const effects = {speed:'% attack speed',minionSpeed:'% minion attack speed',
+    critChance:'% crit chance',tonic:'HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
     heal:'HP per Prayer',arrows:'arrows per Burn',swings:'swings per Shout',minionDamage:'minion damage',
     prayerShield:'shield per Prayer',fire:'fire arrow attack',shout:'Shout attack',minionHp:'minion HP',attack:'attack'};
-  return '+'+value+(key==='accuracy'?'':' ')+effects[key];
+  return '+'+value+(effects[key].startsWith('%')?'':' ')+effects[key];
 }
 
 // Base IDs stay unchanged so existing purchases, saves and loadouts remain valid.
@@ -58,12 +114,12 @@ for (const base of originals) {
     const bonus = {...base.bonus};
     bonus[key] += increment[key] ?? 1;
     if (tier >= 2) {
-      if (key === 'health') bonus.defense = 5;
-      else bonus.health = 4;
+      if (bonus.health && !bonus.defense) bonus.defense = 5;
+      else bonus.health = (bonus.health ?? 0)+4;
     }
     if (tier >= 3) {
-      if (key === 'crit') bonus.accuracy = 3;
-      else bonus.crit = 2;
+      if (bonus.crit && !bonus.accuracy) bonus.accuracy = 3;
+      else bonus.crit = (bonus.crit ?? 0)+2;
     }
     const lines = Object.entries(bonus).map(([k,v])=>describe(k,v));
     if (tier === 4) {
@@ -71,7 +127,7 @@ for (const base of originals) {
       bonus[trait] = 1;
       lines.push(effect);
     }
-    catalog[id] = {...base,id,tier,bonus,description:lines.join(' · ')};
+    catalog[id] = {...base,id,tier,bonus,cost:Math.round(base.cost*[1,1.6,2.6,4,6][tier]/5)*5,description:lines.join(' · ')};
   }
 }
 
@@ -110,7 +166,47 @@ export function choices(owner,slot) {
   return originals.filter(i => i.slot === slot && (!i.owner || i.owner === owner));
 }
 
-export function readProfile(saved) {
+// One stock list per visit. Shared offers are identical for all four classes.
+function restock(profile,random) {
+  const old = new Set((profile.stock ?? []).map(id=>catalog[id]?.base));
+  const stock = [];
+  function offer(slot,owner,common = false) {
+    const available = originals.filter(i=>i.slot===slot && i.owner===owner && !old.has(i.id)
+      && !stock.some(id=>catalog[id].base===i.id));
+    const base = available[Math.floor(random()*available.length)];
+    const roll = random();
+    const tier = common ? 0 : roll < .05 ? 3 : roll < .28 ? 2 : 1;
+    const variants = [tier,1,0,2,3].map(n=>n ? base.id+'-'+n : base.id);
+    stock.push(variants.find(id=>!profile.owned.includes(id)) ?? variants[0]);
+  }
+  for (const owner of classes) {
+    offer('Weapon',owner,true);
+    offer('Weapon',owner);
+  }
+  for (const slot of ['Armor','Helm','Ring']) {
+    offer(slot,null,true);
+    // Each class has two signature helms and one signature chest and ring.
+    if (slot==='Helm' || (profile.rotation%2===0)===(slot==='Armor')) {
+      for (const owner of classes) offer(slot,owner);
+    } else offer(slot,null);
+  }
+  profile.stock = stock;
+}
+
+export function finishRun(profile,run,random = Math.random) {
+  if (run.shopRefreshed) return;
+  collectDrops(profile,run);
+  profile.rotation++;
+  restock(profile,random);
+  run.shopRefreshed = true;
+}
+
+export function shopOffers(profile,owner) {
+  return slots.flatMap(slot=>profile.stock.map(id=>catalog[id])
+    .filter(item=>item.slot===slot && (!item.owner || item.owner===owner)));
+}
+
+export function readProfile(saved,random = Math.random) {
   const owned = [...new Set((Array.isArray(saved?.owned) ? saved.owned : [])
     .filter(id => typeof id === 'string' && Object.hasOwn(catalog,id)))];
   const loadouts = {};
@@ -127,7 +223,18 @@ export function readProfile(saved) {
     copies[id] = Number.isSafeInteger(count) && count > 0 ? count : 1;
   }
   const lastClass = classes.includes(saved?.lastClass) ? saved.lastClass : null;
-  return {version:2,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const rotation = Number.isSafeInteger(saved?.rotation) && saved.rotation >= 0 ? saved.rotation : 0;
+  const profile = {version:3,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const stock = saved?.stock;
+  if (Array.isArray(stock) && stock.length===20 && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
+    && new Set(stock.map(id=>catalog[id].base)).size===20
+    && classes.every(owner=>slots.every(slot=>stock.filter(id=> {
+      const item = catalog[id];
+      return item.slot===slot && (!item.owner || item.owner===owner);
+    }).length===2))) {
+    profile.stock = [...stock];
+  } else restock(profile,random);
+  return profile;
 }
 
 // Save this marker together with the wallet so reloads never pay the same kill twice.
@@ -145,7 +252,7 @@ export function equip(profile,owner,id) {
   if (gear.owner && gear.owner !== owner) return false;
   const loadout = profile.loadouts[owner];
   if (!profile.owned.includes(id)) {
-    if (gear.tier || profile.gold < gear.cost) return false;
+    if (!profile.stock.includes(id) || gear.tier===4 || profile.gold < gear.cost) return false;
     profile.gold -= gear.cost;
     profile.owned.push(id);
     profile.copies[id] = 1;

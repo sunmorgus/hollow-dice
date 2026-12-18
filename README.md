@@ -39,7 +39,13 @@ Your first visit starts with class selection. Camp remembers your last selection
 
 Gold from enemies and chests goes to one shared wallet. You keep it when you die or restart. Each class remembers its own gear, and a single shared item can serve all four classes at once. Materials and workshop purchases last for the current run only. **Gear** shows your current build and earnings. Saves are local to the browser and site address.
 
-The armory has 18 base items. Every class can use two armors, two rings and two helms. Each class also has a +1 attack weapon and these alternatives.
+The armory has 60 designs across five rarities, for 300 variants. Each class has six weapons. Chest, Helm and Ring each have 12 designs, including shared and class-specific gear. Bonuses can improve attack speed, critical chance, armor penetration, tonic healing, gold from chests and minion attack speed.
+
+Rowan offers two items per slot for your class. Dying or confirming a restart refreshes all eight offers. No design repeats from the previous stock, even at a different rarity. Reloading and switching classes preserve the rotation. Shared offers are the same for every class. Your inventory and loadouts persist.
+
+Rowan sells Common through Epic gear. Uncommon, Rare and Epic prices are 1.6×, 2.6× and 4× the Common price, rounded to the nearest five gold. Legendary items only drop in the dungeon.
+
+Here are a few examples of class-specific gear.
 
 | Class | Special weapon | Special helm |
 | --- | --- | --- |
@@ -104,6 +110,8 @@ Run `node tests/progression.mjs` from the repository root to check purchases, cl
 Run `node tests/loot.mjs` to check drop rates at their boundaries, guaranteed boss drops, saved inventory, duplicate salvage, class memory and rarity effects.
 
 Run `node tests/boss-roll.mjs` to check manual and automatic boss rolls, backlash and saved results.
+
+Run `node tests/shop.mjs` to check stock rotation, save migration and purchases across 200 runs.
 
 ## Code map
 

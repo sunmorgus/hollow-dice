@@ -5,6 +5,7 @@ import {startRun, heroStats, snapshot, restore, rollSkill, finishSkill, upgradeG
 const saved = data => JSON.parse(JSON.stringify(data));
 const reload = run => restore(saved(snapshot(run)));
 let profile = readProfile();
+profile.stock = ['bone','precision','iron'];
 let run = startRun(1,'necromancer');
 run.gold = 240;
 delete run.banked; // Pre-camp save.
@@ -31,12 +32,13 @@ assert.equal(profile.loadouts.necromancer.Ring,'precision');
 run.gold += 30;
 bank(profile,run);
 assert.equal(profile.gold,40);
-assert.equal(Object.keys(catalog).length,90);
+assert.equal(Object.keys(catalog).length,300);
 
 for (const [id,item] of Object.entries(catalog)) {
   for (const owner of ['knight','amazon','barbarian','necromancer']) {
     const p = readProfile({gold:1000});
-    const eligible = !item.tier && (!item.owner || item.owner === owner);
+    p.stock = [id];
+    const eligible = item.tier < 4 && (!item.owner || item.owner === owner);
     assert.equal(equip(p,owner,id),eligible);
     assert.equal(p.gold,1000-(eligible ? item.cost : 0));
     if (!eligible) continue;
@@ -50,6 +52,7 @@ for (const [owner,weapon,helm] of [
   ['necromancer','fang','bone'],['barbarian','blood','war'],
 ]) {
   const p = readProfile({gold:1000});
+  p.stock = [weapon,helm,'scale','might'];
   for (const id of [weapon,helm,'scale','might']) assert(equip(p,owner,id));
   const r = reload(startRun(1,owner,p));
   const attack = heroStats(r).attack;

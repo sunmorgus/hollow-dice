@@ -478,8 +478,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice} = run;
-  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice};
+  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice,shopRefreshed} = run;
+  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice,shopRefreshed};
 }
 
 export function restore(data,random = Math.random) {
@@ -884,7 +884,7 @@ function strike(run,enemy,random) {
   const stats = heroStats(run);
   const tactics = run.tactics;
   const weapon = heroClass(run.classId);
-  run.cooldown = tactics?.quick ? weapon.interval*.27/.43 : weapon.interval;
+  run.cooldown = weapon.interval*(tactics?.quick ? .27/.43 : 1)/(1+(run.perks?.speed ?? 0)/100);
   animateAttack(hero,weapon.animation,enemy,.24);
   // Stats already include the bonus for this swing, even on the last charge.
   if (run.shoutAttacks > 0) run.shoutAttacks--;
@@ -908,8 +908,9 @@ function strike(run,enemy,random) {
 
 function heroDamage(run,enemy,stats,tactics,random) {
   const type = enemyType(enemy.index,enemy.kind);
-  const critical = random() < 1/6;
-  const armor = tactics?.pierce ? 0 : type.armor + (enemy.kind === 'boss' ? bossTier(run.floor) : 0);
+  const critical = random() < 1/6+(run.perks?.critChance ?? 0)/100;
+  const armor = tactics?.pierce ? 0 : Math.max(0,type.armor
+    + (enemy.kind === 'boss' ? bossTier(run.floor) : 0) - (run.perks?.piercing ?? 0));
   const bonus = tactics?.strikeDamage ?? (tactics?.strike ? 6 : 0);
   if (tactics?.pierce) tactics.pierce--;
   if (tactics?.strike) tactics.strike--;
@@ -1020,7 +1021,7 @@ function advanceAlly(run,room,dt,random) {
   } else if (nearest > .9) {
     moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
   } else if (ally.cooldown <= 0) {
-    ally.cooldown = .85;
+    ally.cooldown = .85/(1+(run.perks?.minionSpeed ?? 0)/100);
     animateAttack(ally,'slash',target,.22);
     hitEnemy(run,target,{damage:3+(run.perks?.minionDamage ?? 0),critical:false},random);
   }
@@ -1696,11 +1697,11 @@ function advanceRun(run,dt,random) {
     target.opened = true;
     run.loot++;
     run.mats++;
-    run.gold += (target.reward === 'Gold cache' ? 18 : 5)*(run.perks?.fortune ? 2 : 1);
+    run.gold += ((target.reward === 'Gold cache' ? 18 : 5)+(run.perks?.chestGold ?? 0))*(run.perks?.fortune ? 2 : 1);
     rollDrop(run,'chest',random);
     let reward = target.reward;
     if (reward === 'Tonic' || target.extraTonic) {
-      const rolled = Math.round(run.maxHp * (.18 + random() * .12));
+      const rolled = Math.round(run.maxHp * (.18 + random() * .12))+(run.perks?.tonic ?? 0);
       const recovered = Math.min(run.maxHp-run.hp,rolled);
       run.hp += recovered;
       const tonic = `Tonic +${recovered} HP`;

@@ -536,3 +536,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .found-gear > div {display:flex;align-items:center;gap:7px;padding:4px;background:#191827;margin-top:3px;border-left:3px solid var(--tier);color:var(--tier)}
 .found-gear small,.found-gear span {display:block;color:var(--muted);font-size:.74rem}
 #earnings {max-height:120px;overflow:auto}
+
+#stock-info {font-size:.76rem;color:var(--muted);margin:-3px 0 5px}
+#stock-info:not([hidden]) + #stock:not([hidden]) {grid-template-columns:repeat(4,minmax(0,1fr));max-height:none}
+#stock-info:not([hidden]) + #stock button {aspect-ratio:auto;height:62px}
+#stock-info:not([hidden]) + #stock canvas {width:46px;height:46px;margin:0 auto}

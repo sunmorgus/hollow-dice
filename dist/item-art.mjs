@@ -1,5 +1,9 @@
 // Original 24px icons. Draw only when a gear menu opens or changes.
 const colors = {
+  sun:['#b15329','#ffb739','#fff4ac'],jade:['#137360','#41d586','#d0ffba'],
+  ruby:['#8f163d','#ff3762','#ffbe9a'],ice:['#395bb0','#60ceff','#deffff'],
+  violet:['#612baa','#b971fe','#f9d3ff'],copper:['#873f30','#dd8052','#ffdaad'],
+  night:['#302d67','#5865b9','#abffea'],
   iron:['#596489','#9cafd0','#e7f7ff'],scale:['#226061','#44ada0','#b7ffcf'],
   steel:['#3e5078','#8aadd6','#e0f1ff'],berserker:['#8c352c','#e37140','#ffca69'],
   precision:['#247778','#56ebc1','#ebffed'],might:['#aa344b','#ff6870','#fff4ba'],
@@ -9,9 +13,10 @@ const colors = {
   war:['#79432f','#d18844','#ffe4a4'],bone:['#594498','#a885e4','#cfffc5'],
   'amazon-iron':['#794129','#d48943','#ffdf8d'],'necromancer-iron':['#644994','#b891ec','#fcdeff']
 };
-export function drawItem(canvas,id) {
+export function drawItem(canvas,id,art) {
+  if (art) id = art.shape;
   const ctx=canvas.getContext('2d');
-  const [dark,mid,light]=colors[id] ?? colors.iron;
+  const [dark,mid,light]=colors[art?.palette ?? id] ?? colors.iron;
   const ink='#0c0c1a',gold='#ffca69',wood='#a76140';
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
   const dot=(x,y,c)=>rect(x,y,1,1,c);
@@ -76,5 +81,28 @@ export function drawItem(canvas,id) {
       }
       if(id==='vow'){rect(10,2,4,9,gold);jewel(12,9,mid)}
     }
+  }
+
+  if (!art) return;
+  const accent = art.palette==='sun' ? '#e75734' : gold;
+  switch (art.detail) {
+    case 'guard': mirror(3,9,3,3,accent);rect(7,16,4,2,light);break;
+    case 'thorn': for (let j=0;j<3;j++) rect(7+j*3,10-j*2,2,4,light);break;
+    case 'cross': rect(11,9,2,9,light);rect(8,11,8,2,light);dot(11,12,accent);break;
+    case 'barb': mirror(5,3,2,3,light);mirror(7,2,3,2,mid);break;
+    case 'fletch': for(const y of [8,14]) {rect(2,y,6,1,light);rect(2,y-1,2,3,mid)}break;
+    case 'spike': mirror(3,3,2,7,light);mirror(5,5,2,4,mid);break;
+    case 'fangs': mirror(6,13,3,4,light);mirror(7,17,1,3,light);break;
+    case 'bolt': for(let j=0;j<5;j++) rect(14-j,4+j*2,3,3,accent);rect(10,10,6,2,light);break;
+    case 'flame': rect(10,8,5,6,'#f43b26');rect(11,5,2,5,'#ff742e');rect(11,10,3,4,gold);break;
+    case 'moon': rect(13,2,7,7,light);rect(15,1,6,6,ink);break;
+    case 'wings': for(let j=0;j<3;j++) mirror(1+j,4+j*2,6,2,j===1?mid:light);break;
+    case 'web': for(let j=0;j<5;j++) mirror(7+j,8+j,1,6,light);break;
+    case 'belt': rect(6,14,12,3,wood);jewel(12,15,accent);break;
+    case 'bone': bar(9,9,6,5,'#efe7bd');mirror(10,11,1,2,ink);rect(10,14,4,2,light);break;
+    case 'feather': for(let j=0;j<5;j++)rect(14+j,7-j,3,2,light);break;
+    case 'dice': bar(9,4,6,6,light);dot(10,5,ink);dot(13,8,ink);break;
+    case 'drop': jewel(12,15,mid);rect(11,12,2,3,light);break;
+    case 'coin': bar(9,5,6,5,accent);rect(11,4,2,7,light);break;
   }
 }

@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { tiers, salvage, salvageValue, collectDrops, bank, bonuses, catalog, choices, equip, readProfile, slots } from './armory.mjs';
+import { tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCamp, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -75,7 +75,7 @@ function invalidateScene() {
 
 function persist() {
   bank(profile,run);
-  if (run.phase === 'lost') collectDrops(profile,run);
+  if (run.phase === 'lost') finishRun(profile,run);
   try {
     localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),profile,best,speed,autoRoll}));
     storageFailed = false;
@@ -491,7 +491,7 @@ function icon(item) {
   const canvas = node('canvas');
   canvas.width = canvas.height = 24;
   canvas.setAttribute('aria-hidden','true');
-  drawItem(canvas,item.base);
+  drawItem(canvas,item.base,item.art);
   return canvas;
 }
 
@@ -522,7 +522,8 @@ function renderArmory(message = '') {
   byId('inventory-tab').setAttribute('aria-pressed',String(stash));
   byId('shop-tab').setAttribute('aria-pressed',String(!stash));
   byId('all-slots').hidden = !selectedSlot;
-  byId('filter-title').textContent = selectedSlot ? slotLabel(selectedSlot) : stash ? 'Shared inventory' : 'Rowan’s shop';
+  byId('stock-info').hidden = stash;
+  byId('filter-title').textContent = selectedSlot ? slotLabel(selectedSlot) : stash ? 'Shared inventory' : 'Stock #'+(profile.rotation+1);
   byId('camp-status').textContent = storageFailed ? 'Storage unavailable. Changes last only this session.' : message;
   byId('slots').replaceChildren(...slots.map(slot => {
     const button = node('button');
@@ -548,7 +549,7 @@ function renderArmory(message = '') {
     return button;
   }));
   const items = (stash ? profile.owned.map(id=>catalog[id]).sort((a,b)=>b.tier-a.tier)
-    : slots.flatMap(slot=>choices(selectedClass,slot))).filter(i=>!selectedSlot || i.slot===selectedSlot);
+    : shopOffers(profile,selectedClass)).filter(i=>!selectedSlot || i.slot===selectedSlot);
   const stock = byId('stock');
   const scroll = stock.scrollTop;
   const compare = byId('compare');
@@ -798,7 +799,7 @@ byId('confirm').addEventListener('click',event => {
   event.preventDefault();
   reset.close();
   bank(profile,run);
-  collectDrops(profile,run);
+  finishRun(profile,run);
   run = startRun(undefined,profile.lastClass ?? run.classId,profile);
   screen = 'ready';
   render();

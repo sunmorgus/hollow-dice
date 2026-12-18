@@ -9,7 +9,7 @@ assert.equal(legacy.gold,100);
 assert.equal(legacy.lastClass,null);
 assert.equal(readProfile({lastClass:'unknown'}).lastClass,null);
 assert.equal(readProfile({lastClass:'amazon'}).lastClass,'amazon');
-assert.equal(choices('knight','Helm').length,3);
+assert.equal(choices('knight','Helm').length,6);
 assert.equal(salvage(legacy,'iron'),false);
 
 const rolls = {drops:[]};
