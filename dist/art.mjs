@@ -1248,7 +1248,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         }
       }
       if (pos && run.shoutAttacks > 0) {
-        for (let i=0;i<5;i++) box(pos.x-12+i*5,pos.y-13,4,3,i < run.shoutAttacks ? '#ff9276' : '#422b36');
+        const count = 5+(run.perks?.swings ?? 0);
+        for (let i=0;i<count;i++) box(pos.x-Math.floor(count*2.5)+i*5,pos.y-13,4,3,i < run.shoutAttacks ? '#ff9276' : '#422b36');
       }
     } else {
       const type = enemyType(item.index,item.kind);
@@ -1334,4 +1335,49 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.drawImage(image,Math.round(x-image.width/2),Math.round(top-18));
   }
   ctx.globalAlpha = 1;
+}
+
+// A small, static dusk scene. Only redraw it when the selected class changes.
+export function drawCamp(canvas,id) {
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const rect = (x,y,w,h,c) => {ctx.fillStyle = c;ctx.fillRect(x,y,w,h);};
+  ['#171730','#302344','#513050','#854452','#cc7156'].forEach((c,i)=>rect(0,i*10,200,10,c));
+  for (let i=1;i<48;i++) rect((i*137)%200,(i*i*17)%29,1,1,i%3?'#ac7885':'#fff1bf');
+  rect(146,5,10,14,'#ffdb97');rect(144,7,14,10,'#ffdb97');
+  rect(144,12,14,1,'#ffc284');rect(146,16,9,2,'#ffc284');
+  for (let x=0;x<200;x+=2) {
+    const y=19+Math.floor(Math.abs((x+8)%46-23)*.71)+((x*19)%3);
+    rect(x,y,2,50-y,'#3b2b47');
+  }
+  for (let i=0;i<40;i++) {
+    const x=i*5, y=15+(i*71)%21;
+    for(let j=0;j<6;j++) rect(x-j,y+3*j,2*j+1,5,'#191d33');
+    rect(x-1,y+15,3,30,'#191d33');
+  }
+  rect(0,43,200,21,'#141929');
+  for(let i=0;i<8;i++) rect(16+i*8,47+i,168-i*16,14-i*2,'#332639');
+  for(let j=0;j<26;j++) {
+    rect(30-j,22+j,42+2*j,1,j%6===0?'#985139':'#b6603f');
+    rect(30-j,22+j,2*j+1,1,'#e89653');
+    if(j>4) rect(34-j,22+j,2*j-7,1,'#411f2a');
+  }
+  rect(3,48,98,2,'#171728');
+  for(let i=0;i<70;i++) rect(i*73%198,45+i*19%18,2,1,i%2?'#513240':'#151628');
+  for (const x of [164,185]) {
+    rect(x,24,4,25,'#734237');rect(x,24,1,25,'#bc7250');
+    rect(x-2,21,8,6,'#302433');rect(x-1,22,6,4,'#ffc967');
+  }
+  rect(157,18,38,4,'#513045');rect(160,17,32,2,'#ba734c');
+  for (let i=0;i<6;i++) rect(163+i*2,29+i*3,25-i*4,3,'#251c2c');
+  rect(87,54,35,3,'#854331');rect(93,52,23,5,'#bd5a31');
+  for (let i=0;i<8;i++) rect(91+i*4,55+(i%2),4,2,'#70505a');
+  for(const [x,y] of [[98,42],[102,35],[106,39],[110,44]]) {
+    rect(x,y,3,54-y,'#e95624');rect(x-1,y+5,6,50-y,'#ffa12c');
+    rect(x,y+8,3,47-y,'#fff49b');
+  }
+  for(const [x,y] of [[103,31],[109,34],[100,39],[113,29]]) rect(x,y,1,2,'#ffbd55');
+  const hero = spriteImage(id,1,1,0,false);
+  ctx.drawImage(hero,76-Math.floor(hero.width/2),55-hero.height);
+  ctx.drawImage(spriteImage('husky',1,-1,0,false),123,37);
 }

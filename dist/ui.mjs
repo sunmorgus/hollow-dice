@@ -1,6 +1,7 @@
-import { ACTIONS, FIRE_ATTACK, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { bank, bonuses, catalog, choices, equip, readProfile, slots } from './armory.mjs';
+import { ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
-import { advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
+import { drawCamp, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
 const elements = new Map();
 const byId = id => {
@@ -37,6 +38,9 @@ try {
   stored = null;
 }
 let run = restore(stored?.run) ?? startRun();
+const profile = readProfile(stored?.profile);
+let storageFailed = false;
+bank(profile,run);
 let autoRoll = stored?.autoRoll ?? run.autoRoll ?? true;
 run.autoRoll = autoRoll;
 let screen = run.phase === 'lost' ? 'lost' : ['shop','encounter','skill'].includes(run.phase) ? 'play' : stored?.run ? 'resume' : 'ready';
@@ -66,10 +70,12 @@ function invalidateScene() {
 }
 
 function persist() {
+  bank(profile,run);
   try {
-    localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),best,speed,autoRoll}));
+    localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),profile,best,speed,autoRoll}));
+    storageFailed = false;
   } catch {
-    // A run can still be played without browser storage.
+    storageFailed = true;
   }
 }
 
@@ -184,7 +190,7 @@ function renderShop() {
 }
 
 function renderSkillRoll() {
-  const [name,reward] = ACTIONS[run.classId];
+  const {name,reward} = skillStats(run.classId,run.perks);
   const value = run.corpses.at(-1).roll;
   byId('encounter-title').textContent = heroClass(run.classId).name+' · '+name;
   byId('encounter-threat').textContent = run.classId === 'necromancer' && run.ally
@@ -240,9 +246,9 @@ function renderEncounter() {
 }
 
 function activeSkill() {
-  if (run.fireArrows > 0) return `${run.fireArrows} fire arrow${run.fireArrows === 1 ? '' : 's'} · +${FIRE_ATTACK} ATK`;
+  if (run.fireArrows > 0) return `${run.fireArrows} fire arrow${run.fireArrows === 1 ? '' : 's'} · +${skillStats(run.classId,run.perks).fire} ATK`;
   if (run.ally) return `Minion · ${run.ally.hp}/${run.ally.maxHp} HP`;
-  return run.shoutAttacks > 0 ? `+3 ATK · ${run.shoutAttacks} swing${run.shoutAttacks === 1 ? '' : 's'}` : '';
+  return run.shoutAttacks > 0 ? `+${skillStats(run.classId,run.perks).shout} ATK · ${run.shoutAttacks} swing${run.shoutAttacks === 1 ? '' : 's'}` : '';
 }
 
 function renderSkillBanner() {
@@ -297,7 +303,7 @@ function render(remaining = enemiesLeft(run)) {
   bossHud.setAttribute('aria-valuetext',floorsToBoss
     ? `Boss on floor ${run.floor+floorsToBoss}, ${floorsToBoss} ${floorsToBoss === 1 ? 'floor' : 'floors'} away`
     : 'Boss on this floor');
-  byId('gold').textContent = run.gold;
+  byId('gold').textContent = profile.gold + run.gold - (run.banked ?? 0);
   byId('mats').textContent = run.mats;
   byId('chests').textContent = `${run.chests.filter(chest => chest.opened).length} / ${run.chests.length}`;
   byId('enemies-left').textContent = remaining;
@@ -322,8 +328,8 @@ function render(remaining = enemiesLeft(run)) {
   if (killer) drawEnemyPortrait(portrait,enemyType(killer.index,killer.kind),killer.kind === 'boss');
   if (screen === 'lost') {
     byId('overlay-title').textContent = run.message || `Fell on floor ${run.floor}`;
-    byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · ${run.gold} gold`;
-    byId('enter').textContent = 'New run';
+    byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · +${run.gold} gold · ${profile.gold} in wallet`;
+    byId('enter').textContent = 'Return to camp';
   } else if (screen === 'resume') {
     byId('overlay-title').textContent = 'Run paused';
     byId('overlay-copy').textContent = `Floor ${run.floor} · ${remaining} ${remaining === 1 ? 'enemy' : 'enemies'} left`;
@@ -331,13 +337,14 @@ function render(remaining = enemiesLeft(run)) {
   } else {
     byId('overlay-title').textContent = 'The descent';
     byId('overlay-copy').textContent = 'Your hero explores, fights, and opens chests automatically.';
-    byId('enter').textContent = 'Enter dungeon';
+    byId('enter').textContent = 'Go to camp';
   }
 }
 
 function start(classId) {
   if (classId) {
-    run = startRun(undefined,classId);
+    bank(profile,run);
+    run = startRun(undefined,classId,profile);
     run.autoRoll = autoRoll;
     best = Math.max(best,run.floor);
   }
@@ -348,6 +355,7 @@ function start(classId) {
   render();
 }
 
+const classCards = {};
 for (const [id,info] of Object.entries(HERO_CLASSES)) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -359,26 +367,107 @@ for (const [id,info] of Object.entries(HERO_CLASSES)) {
   const label = document.createElement('strong');
   label.textContent = info.name;
   const weapon = document.createElement('span');
-  weapon.textContent = `${info.weapon} · ${info.range ? 'Ranged' : 'Melee'}`;
+  weapon.textContent = info.weapon+' · '+(info.range ? 'Ranged' : 'Melee');
   const stats = document.createElement('span');
-  stats.textContent = `${info.attack} ATK · ${info.health} HP · ${info.accuracy}% ACC`;
   const action = document.createElement('span');
-  action.textContent = ACTIONS[id].slice(0,2).join(' · ');
-  action.style.color = ACTIONS[id][2];
+  classCards[id] = {stats,action};
   button.append(portrait,label,weapon,stats,action);
-  button.addEventListener('click',() => {
-    classPicker.close();
-    start(id);
-    byId('pause').focus({preventScroll:true});
-  });
+  button.addEventListener('click',() => openCamp(id));
   byId('class-options').append(button);
 }
 
 function chooseClass() {
+  persist();
+  byId('camp').hidden = true;
+  byId('choose-hero').hidden = false;
+  classPicker.setAttribute('aria-labelledby','class-title');
+  for (const [id,{stats,action}] of Object.entries(classCards)) {
+    const perks = bonuses(profile.loadouts[id]);
+    const base = startingStats(id,perks);
+    const skill = skillStats(id,perks);
+    stats.textContent = `${base.attack} ATK · ${base.health} HP · ${base.accuracy}% ACC`;
+    action.textContent = skill.name+' · '+skill.reward;
+    action.style.color = skill.color;
+  }
   greet('class-companion','choose');
-  classPicker.showModal();
+  if (!classPicker.open) classPicker.showModal();
+  classPicker.scrollTop = 0;
   byId('class-title').focus({preventScroll:true});
 }
+
+let selectedClass,selectedSlot;
+function openCamp(id) {
+  selectedClass = id;
+  selectedSlot = 'Weapon';
+  byId('choose-hero').hidden = true;
+  byId('camp').hidden = false;
+  classPicker.setAttribute('aria-labelledby','camp-title');
+  byId('camp-title').textContent = heroClass(id).name+' camp';
+  drawCamp(byId('camp-view'),id);
+  renderArmory();
+  classPicker.scrollTop = 0;
+  byId('camp-title').focus({preventScroll:true});
+}
+
+function node(tag,text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+}
+
+function renderArmory(message = 'Buy once. Equip for free.') {
+  const loadout = profile.loadouts[selectedClass];
+  const perks = bonuses(loadout);
+  const stats = startingStats(selectedClass,perks);
+  const skill = skillStats(selectedClass,perks);
+  byId('wallet').textContent = profile.gold+' gold';
+  byId('camp-stats').textContent = `${stats.attack} ATK · ${stats.health} HP · ${stats.defense} DEF · ${stats.accuracy}% ACC`;
+  byId('camp-skill').textContent = skill.name+' · '+skill.reward;
+  byId('camp-skill').style.color = skill.color;
+  byId('camp-status').textContent = storageFailed ? 'Storage unavailable. Changes last only this session.' : message;
+  byId('slots').replaceChildren(...slots.map(slot => {
+    const button = node('button','');
+    const fallback = slot === 'Weapon' ? heroClass(selectedClass).weapon : 'Empty';
+    button.append(node('strong',slot),node('span',catalog[loadout[slot]]?.name ?? fallback));
+    button.setAttribute('aria-pressed',String(slot === selectedSlot));
+    button.addEventListener('click',() => {
+      selectedSlot = slot;
+      renderArmory();
+      byId('slots').children[slots.indexOf(slot)].focus({preventScroll:true});
+    });
+    return button;
+  }));
+  const items = choices(selectedClass,selectedSlot);
+  byId('stock').replaceChildren(...items.map((item,index) => {
+    const owned = profile.owned.includes(item.id);
+    const worn = loadout[selectedSlot] === item.id;
+    const row = node('div','');
+    row.className = 'shop-row';
+    row.dataset.worn = String(worn);
+    const copy = node('div','');
+    copy.append(node('strong',item.name),node('span',item.description),
+      node('small',(item.owner ? heroClass(item.owner).name : 'All classes')+(worn ? ' · Equipped' : owned ? ' · Owned' : '')));
+    const button = node('button',worn ? 'Remove' : owned ? 'Equip' : 'Buy · '+item.cost+'g');
+    button.className = 'shop-buy';
+    button.disabled = !owned && profile.gold < item.cost;
+    button.setAttribute('aria-label',button.textContent+' '+item.name);
+    button.addEventListener('click',() => {
+      if (!equip(profile,selectedClass,item.id)) return;
+      persist();
+      renderArmory(item.name+(worn ? ' removed.' : owned ? ' equipped.' : ' purchased and equipped.'));
+      byId('stock').children[index].lastChild.focus({preventScroll:true});
+    });
+    row.append(copy,button);
+    return row;
+  }));
+}
+
+byId('back-classes').addEventListener('click',chooseClass);
+byId('descend').addEventListener('click',() => {
+  classPicker.close();
+  start(selectedClass);
+  byId('pause').focus({preventScroll:true});
+});
 
 function pause() {
   if (screen === 'play') {
@@ -415,13 +504,13 @@ function frame(time) {
       persist();
     }
     if (run.phase === 'shop' || run.phase === 'encounter' || run.phase === 'skill') persist();
-    if (time - lastSave > 1200) {
+    if (run.gold > (run.banked ?? 0) || time - lastSave > 1200) {
       lastSave = time;
       persist();
     }
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);
@@ -463,6 +552,13 @@ byId('speed').addEventListener('click',() => {
 });
 byId('help').addEventListener('click',() => guide.showModal());
 byId('gear').addEventListener('click',() => {
+  bank(profile,run);
+  byId('gear-wallet').textContent = `${profile.gold} gold · +${run.gold} this run`;
+  byId('gear-loadout').replaceChildren(...slots.map(slot => {
+    const item = catalog[run.loadout?.[slot]];
+    const fallback = slot === 'Weapon' ? heroClass(run.classId).weapon : 'Empty';
+    return node('div',slot+' · '+(item ? item.name+' · '+item.description : fallback));
+  }));
   byId('gear-title').textContent = `${heroClass(run.classId).name} gear`;
   const stats = heroStats(run);
   const fields = Object.entries(UPGRADES).flatMap(([stat,upgrade]) => {

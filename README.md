@@ -33,7 +33,24 @@ Choose a class when you start a run. The Knight and Barbarian fight up close, wh
 
 Health carries over between floors. Tonics restore **18–30% of max HP**, capped at missing health. Use **Pause** to stop the action or tap the speed button to cycle through **1×, 1.5×, and 2×**.
 
+### Camp and permanent gear
+
+Choose a class, then visit Rowan at camp. Choose Weapon, Armor, Helm or Ring. Buying an item equips it immediately. Use **Remove** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
+
+Gold from enemies and chests goes to one shared wallet. You keep it when you die or restart. Each class remembers its own gear, and a single shared item can serve all four classes at once. Materials and workshop purchases last for the current run only. **Gear** shows your current build and earnings. Saves are local to the browser and site address.
+
+The armory has 18 items. Every class can use two armors, two rings and two helms. Each class also has a +1 attack weapon and these alternatives.
+
+| Class | Special weapon | Special helm |
+| --- | --- | --- |
+| Knight | Oathkeeper adds 4 HP per Prayer | Sentinel’s Visor grants 3 shield per Prayer |
+| Amazon | Emberstring Bow adds 2 arrows per Burn | Cinder Hood adds 2 attack to fire arrows |
+| Barbarian | Bloodied Axe adds 3 swings per Shout | War Horns add 2 attack during Shout |
+| Necromancer | Gravefang Staff adds 2 minion damage | Boneweaver’s Crown adds 4 minion HP |
+
 ### Corpse skills
+
+The following values are the starting skills before equipment bonuses.
 
 Each first kill inside a room has a 25% chance to drop a corpse until one drops. Each room can drop only one, even if the skill fails. Revived and summoned enemies never drop another. Gravecallers can still attempt revivals independently of drops.
 
@@ -64,11 +81,16 @@ Runs, pending dice choices, and rolled results save in your browser. The defeat 
 
 The game draws at up to 30 FPS with combat simulated at 60 steps per second. Sprites, lighting, and damage labels use cached images. Objects outside the view are skipped, and pathfinding reuses its working buffers. Paused screens draw only when needed. Hidden tabs stop simulation and rendering until you return.
 
+## Tests
+
+Run `node tests/progression.mjs` from the repository root to check purchases, class restrictions, saves, skill effects and workshop resets.
+
 ## Code map
 
 | File | What it does |
 | --- | --- |
 | [`dist/index.html`](dist/index.html) | Game screen, dice prompt, gear menu, and workshop markup |
+| [`dist/armory.mjs`](dist/armory.mjs) | Permanent equipment, class loadouts and gold wallet |
 | [`dist/game.mjs`](dist/game.mjs) | Floor generation, movement, combat, dice effects, and progression |
 | [`dist/ui.mjs`](dist/ui.mjs) | Controls, dialogs, the game loop, and browser saves |
 | [`dist/art.mjs`](dist/art.mjs) | Canvas rendering, pixel sprites, and dungeon tiles |

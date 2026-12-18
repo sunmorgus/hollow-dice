@@ -84,6 +84,7 @@
       <p>Every sixth floor has a small entry room and a large boss arena. The boss is randomly chosen from the unlocked enemy types and the Hollow King. Every boss can summon or raise minions and attacks faster below half health. Gravecallers lead two minions on floors 3 and 5, then four on regular floors from 7 onward. From floor 10, two packs appear per regular floor. Defeat each leader to stop its revivals.</p>
       <p>Gravecallers automatically roll for each revival and need 4–6 to succeed. When a boss prepares its first spell, combat pauses. Choose one of two tactics and roll a six-sided die. A 1 backfires and costs HP, a 2 has no effect, and 3–6 activate the tactic.</p>
       <p>Each first kill in a room has a 25% chance to drop a corpse, up to one per room. Turn Auto roll off to pause and roll for your skill. A 4–6 activates it. Shout grants the Barbarian +3 attack for the next five swings, including misses. The Amazon’s Burn adds five fire arrows with +3 attack each. Each shot uses one, even on a miss. The Necromancer raises a 3 HP minion that stays until slain. Another successful Raise restores its health. Boss tactics and enemy rolls are separate.</p>
+      <p>Choose a class to visit camp before a run. Spend gold at Rowan’s armory. Purchases equip immediately and stay in your stash. Each class remembers its own gear. Shared pieces can be worn by all four classes at once. Gold and gear are saved in this browser.</p>
       <p>Every chest contains 1 material. After floors 4, 8, 12, and every fourth floor after that, spend materials on gear upgrades or save them for later.</p>
       <button class="primary">Back to the dungeon</button>
     </form>
@@ -105,6 +106,8 @@
   <dialog id="equipment" aria-labelledby="gear-title">
     <form method="dialog">
       <h2 id="gear-title">Your gear</h2>
+      <div id="gear-wallet" class="balance"></div>
+      <div id="gear-loadout"></div>
       <dl id="gear-stats" class="gear-stats"></dl>
       <button class="primary">Back to the dungeon</button>
     </form>
@@ -131,17 +134,36 @@
     <button id="leave-shop" class="primary">Continue</button>
   </dialog>
   <dialog id="class-picker" aria-labelledby="class-title">
+    <section id="choose-hero">
     <h2 id="class-title" tabindex="-1">Choose your class</h2>
     <div id="class-companion" class="companion"></div>
     <p>Random corpse · Max 1 per room<br>Roll 4–6 to activate your skill</p>
     <button type="button" class="quiet auto-roll" id="class-auto-roll" aria-pressed="true">Auto roll ON</button>
     <div class="class-options" id="class-options"></div>
     <form method="dialog"><button class="quiet">Cancel</button></form>
+    </section>
+    <section id="camp" hidden>
+      <header class="shop-header">
+        <h2 id="camp-title" tabindex="-1">Camp</h2>
+        <span class="balance"><span class="coin" aria-hidden="true"></span><strong id="wallet"></strong></span>
+      </header>
+      <canvas id="camp-view" width="200" height="64" aria-label="Your hero and Thteve by the campfire"></canvas>
+      <div id="camp-stats"></div>
+      <div id="camp-skill"></div>
+      <div class="armorer"><img src="rowan.webp" alt="" width="42" height="42"><div><strong>Rowan’s armory</strong><div>Shared stash · Gear saved by class</div></div></div>
+      <div id="slots" aria-label="Equipment slots"></div>
+      <div id="stock" class="shop-upgrades"></div>
+      <div id="camp-status" role="status">Buy once. Equip for free.</div>
+      <div class="camp-actions">
+        <button id="back-classes">Classes</button>
+        <button id="descend" class="primary">Enter dungeon</button>
+      </div>
+    </section>
   </dialog>
   <dialog id="reset" aria-labelledby="reset-title">
     <form method="dialog">
       <h2 id="reset-title">Start a new run?</h2>
-      <p>This ends your current run and generates a new dungeon.</p>
+      <p>Starting a new run resets materials and workshop upgrades. You keep your gold and camp gear.</p>
       <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">Choose class</button></div>
     </form>
   </dialog>
