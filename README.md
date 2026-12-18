@@ -19,7 +19,7 @@ Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**
 ## How to play
 
 1. **Descend.** Only floor 1 and boss floors start in a small antechamber free of enemies and chests. The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Chests sit deep in the rooms. Some defenders rush the hero while others hold their posts until approached or hit. Reinforcements appear from floor 3 onward. Once they spot the hero, regular melee enemies can chase through corridors into other rooms. Archers can fire from farther away in these halls. Sword swings, enemy lunges, fireball releases, and summoning or revival spells each have their own combat animation. Starting on floor 5, Soot Archers post up away from room entrances, fire blazing shots, and retreat when approached. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
-2. **Choose a tactic and roll.** Gravecallers automatically roll a separate d6 for each revival attempt. A 4–6 raises a fallen minion. A 1–3 spends the cast without reviving it. This also applies to Gravecaller bosses. When a boss prepares its first spell, pick one of two offered tactics and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. Tap **Continue** to resume combat.
+2. **Choose a tactic and roll.** Gravecallers automatically roll a separate d6 for each revival attempt. A 4–6 raises a fallen minion. A 1–3 spends the cast without reviving it. This also applies to Gravecaller bosses. When a boss prepares its first spell, Auto roll randomly chooses one of the two offered tactics, skips Mend at full health, rolls the d6 and continues the fight. With Auto roll off, choose a tactic and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. In manual mode, tap **Continue** to resume combat.
 3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense. Health upgrades add 8 max HP and heal 30% of the new max HP. Defense upgrades add 16 shield points that absorb enemy damage before HP. Unspent shield carries over between floors.
 
 Choose a class when you start a run. The Knight and Barbarian fight up close, while the Amazon and Necromancer can attack enemies across the same room.
@@ -70,7 +70,7 @@ The following values are the starting skills before equipment bonuses.
 
 Each first kill inside a room has a 25% chance to drop a corpse until one drops. Each room can drop only one, even if the skill fails. Revived and summoned enemies never drop another. Gravecallers can still attempt revivals independently of drops.
 
-Auto roll starts on. Toggle it in class selection or at the lower left of the dungeon. Your choice carries across runs. With Auto roll off, combat pauses when a corpse drops. Tap **Roll d6**, then **Continue** to resume. The skill banner shows your roll, reward and remaining charges. This setting only affects class skills. A 1–3 has no effect. A 4–6 activates the class skill.
+Auto roll starts on. Toggle it in class selection or at the lower left of the dungeon. Your choice carries across runs. With Auto roll off, combat pauses when a corpse drops. Tap **Roll d6**, then **Continue** to resume. The skill banner shows your roll, reward and remaining charges. This setting controls both class skills and boss tactics. A 1–3 has no effect. A 4–6 activates the class skill.
 
 | Class | Skill |
 | --- | --- |
@@ -102,6 +102,8 @@ The game draws at up to 30 FPS with combat simulated at 60 steps per second. Spr
 Run `node tests/progression.mjs` from the repository root to check purchases, class restrictions, saves, skill effects and workshop resets.
 
 Run `node tests/loot.mjs` to check drop rates at their boundaries, guaranteed boss drops, saved inventory, duplicate salvage, class memory and rarity effects.
+
+Run `node tests/boss-roll.mjs` to check manual and automatic boss rolls, backlash and saved results.
 
 ## Code map
 

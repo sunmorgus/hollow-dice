@@ -1,6 +1,6 @@
 import { drawItem } from './item-art.mjs';
 import { tiers, salvage, salvageValue, collectDrops, bank, bonuses, catalog, choices, equip, readProfile, slots } from './armory.mjs';
-import { ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCamp, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
@@ -275,6 +275,17 @@ function activeSkill() {
 }
 
 function renderSkillBanner() {
+  if (run.bossNotice && screen === 'play' && run.phase === 'running') {
+    const {name,roll,result} = run.bossNotice;
+    const banner = byId('skill-banner');
+    banner.hidden = false;
+    banner.style.setProperty('--skill',roll === 1 ? '#ff9276' : roll === 2 ? '#ccbdba' : '#ffda78');
+    byId('skill-die').hidden = false;
+    showPips(roll,bannerPips);
+    byId('skill-name').textContent = name+' · Rolled '+roll;
+    byId('skill-detail').textContent = result;
+    return;
+  }
   const notice = run.corpseNotice;
   const active = activeSkill();
   const spent = (run.classId === 'amazon' || run.classId === 'barbarian') && notice?.roll >= 4 && !active;
@@ -295,7 +306,7 @@ function showRollMode() {
   for (const button of toggles) {
     button.setAttribute('aria-pressed',String(autoRoll));
     button.textContent = autoRoll ? 'Auto roll ON' : 'Auto roll OFF';
-    button.title = 'Roll automatically for class abilities';
+    button.title = 'Roll automatically for class skills and boss tactics';
   }
 }
 for (const button of toggles) button.addEventListener('click',() => {
@@ -650,6 +661,7 @@ function frame(time) {
   last = time;
   lastPaint = Number.isFinite(elapsed) ? time-elapsed%paintInterval : time;
   if (active) {
+    const previousBossNotice = run.bossNotice;
     simulationTime += dt * speed;
     while (simulationTime >= step && run.phase === 'running') {
       run = tick(run,step);
@@ -662,13 +674,13 @@ function frame(time) {
       persist();
     }
     if (run.phase === 'shop' || run.phase === 'encounter' || run.phase === 'skill') persist();
-    if (run.gold > (run.banked ?? 0) || time - lastSave > 1200) {
+    if (previousBossNotice !== run.bossNotice || run.gold > (run.banked ?? 0) || time - lastSave > 1200) {
       lastSave = time;
       persist();
     }
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.dropNotice?.id,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.dropNotice?.id,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);
@@ -812,4 +824,9 @@ for (const dialog of [guide,reset,classPicker,resetBest,equipment,shop,encounter
   dialog.addEventListener('close',invalidateScene);
 }
 reducedMotion.addEventListener('change',invalidateScene);
+// A save from before boss auto-roll may already have a chosen or rolled tactic.
+if (autoResolveBoss(run)) {
+  if (run.phase === 'lost') screen = 'lost';
+  persist();
+}
 render();

@@ -472,14 +472,14 @@ function loadFloor(run,arenaLayout,roomLayout) {
   const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    phase:'running', corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
+    phase:'running', bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice} = run;
-  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice};
+  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice} = run;
+  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice};
 }
 
 export function restore(data,random = Math.random) {
@@ -1350,6 +1350,7 @@ function prepareSpell(run,caster,room,spell,random) {
   run.pendingRoll = {...encounter,faces:[first,second]};
   run.phase = 'encounter';
   run.message = 'Choose a tactic';
+  autoResolveBoss(run,random);
 }
 
 function castSpell(run,caster,spell,random = Math.random) {
@@ -1426,6 +1427,23 @@ export function encounterOutcome(run) {
     case 'quick': text = `Your next ${amount} attacks are faster.`; break;
   }
   return {face,amount,text,value:roll.value};
+}
+
+// Use the same offers, d6, risks and spell resolution as a manual turn.
+export function autoResolveBoss(run,random = Math.random) {
+  if (run.autoRoll === false || run.phase !== 'encounter' || !validRoll(run)) return false;
+  const roll = run.pendingRoll;
+  if (roll.slot == null) {
+    const mend = roll.faces.indexOf('mend');
+    const slot = mend >= 0 && run.hp === run.maxHp ? 1-mend : Math.floor(random()*2);
+    if (!selectEncounterTactic(run,slot)) return false;
+  }
+  if (roll.value == null && !rollEncounterDie(run,random)) return false;
+  const outcome = encounterOutcome(run);
+  if (!outcome || !resolveEncounterDie(run,random)) return false;
+  run.bossNotice = {name:ENCOUNTER_DICE[outcome.face].name,roll:outcome.value,
+    result:outcome.risk === 'fizzle' ? 'No effect' : outcome.text,time:5};
+  return true;
 }
 
 export function resolveEncounterDie(run,random = Math.random) {
@@ -1605,6 +1623,7 @@ function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
+  if (run.bossNotice && (run.bossNotice.time -= dt) <= 0) run.bossNotice = null;
   if (run.dropNotice && (run.dropNotice.time -= dt) <= 0) run.dropNotice = null;
   if (run.corpseNotice && (run.corpseNotice.time -= dt) <= 0) run.corpseNotice = null;
   advanceAttack(hero,dt);
@@ -1654,7 +1673,7 @@ function advanceRun(run,dt,random) {
   if (run.phase === 'skill') return run;
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
-  if (run.phase === 'encounter') return run;
+  if (run.phase !== 'running') return run;
   shootArrows(run,room,dt,random);
   if (hero.approach) {
     const distance = gap(hero,hero.approach);
