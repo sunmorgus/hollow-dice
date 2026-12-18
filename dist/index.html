@@ -21,7 +21,6 @@
       <div class="brand"><span class="logo" aria-hidden="true">&#xe001;</span><h1>Hollow Dice</h1></div>
       <div class="controls">
         <button id="gear" class="quiet">Gear</button>
-        <button id="help" class="quiet">How to play</button>
       </div>
     </header>
     <div class="hud">
@@ -68,16 +67,28 @@
         <div id="activity" aria-live="polite">Ready to descend</div>
         <div class="record">
           <span>Deepest floor <strong id="best" aria-live="polite">—</strong></span>
-          <button id="reset-best-button" class="quiet" aria-label="Reset deepest floor">Reset</button>
         </div>
       </div>
-      <div class="controls">
-        <button id="speed" class="quiet" aria-label="Game speed 1.5×. Tap to change.">1.5×</button>
-        <button id="pause" class="quiet">Pause</button>
-        <button id="restart" class="quiet" aria-label="Start a new run" title="Start a new run">↻</button>
-      </div>
+      <button id="menu-button" class="quiet" aria-haspopup="dialog" aria-controls="game-menu">Menu</button>
     </div>
   </main>
+  <dialog id="game-menu" aria-labelledby="menu-title">
+    <h2 id="menu-title">Menu</h2>
+    <div id="menu-summary"></div>
+    <div id="menu-companion" class="companion"></div>
+    <div class="menu-actions">
+      <button class="primary" id="menu-close" autofocus>Resume</button>
+      <div class="menu-speed" role="group" aria-labelledby="speed-label">
+        <span id="speed-label">Speed</span>
+        <button class="quiet" data-speed="1">1×</button>
+        <button class="quiet" data-speed="1.5">1.5×</button>
+        <button class="quiet" data-speed="2">2×</button>
+      </div>
+      <button id="help" class="quiet" aria-haspopup="dialog">How to play</button>
+      <button id="restart" class="quiet" aria-haspopup="dialog">Reset run</button>
+      <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset deepest floor</button>
+    </div>
+  </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog">
       <h2 id="guide-title">How to play</h2>
@@ -90,7 +101,7 @@
       <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. Check Gear for this run’s finds. Gear goes to your shared inventory when the run ends.</p>
       <p>At camp, tap an item to compare it with your equipped gear. E marks equipped pieces. Tap a slot to filter. Salvage extra copies for gold. Rowan offers two items per slot, from Common to Epic. Stock changes after each run. Legendary gear only drops in the dungeon.</p>
       <p>Every chest contains 1 material. After floors 4, 8, 12, and every fourth floor after that, spend materials on gear upgrades or save them for later.</p>
-      <button class="primary">Back to the dungeon</button>
+      <button class="primary">Back to menu</button>
     </form>
   </dialog>
   <dialog id="encounter" aria-labelledby="encounter-title" aria-describedby="encounter-threat encounter-instruction">
@@ -184,7 +195,7 @@
     <form method="dialog">
       <h2 id="reset-title">Start a new run?</h2>
       <p>Returning to camp ends this run. Keep your gold and all gear found. Materials and workshop upgrades reset.</p>
-      <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">Return to camp</button></div>
+      <div class="controls"><button class="quiet">Cancel</button><button class="primary" id="confirm">Return to camp</button></div>
     </form>
   </dialog>
   <dialog id="reset-best" aria-labelledby="reset-best-title">

@@ -159,7 +159,17 @@ canvas {display:block;width:100%;height:100%;image-rendering:pixelated}
 .report {min-width:0}
 #activity {font-weight:650;line-height:1.2}
 .record {display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.875rem;margin-top:4px}
-.record button {font-size:.8rem;padding:4px 8px;min-height:28px}
+#menu-button {flex:none;min-width:78px}
+#game-menu {width:min(calc(100% - 22px),380px);text-align:center}
+#menu-title {color:var(--gold)}
+#menu-summary {color:var(--muted);font-size:.9rem;margin-top:4px}
+.menu-actions {display:grid;gap:7px}
+.menu-speed {display:grid;grid-template-columns:auto repeat(3,1fr);gap:5px;align-items:center;background:var(--night);padding:6px}
+.menu-speed span {padding:0 6px;text-transform:uppercase;font-size:.85rem}
+.menu-speed button {padding-inline:3px}
+.menu-speed [aria-pressed="true"] {color:var(--gold);border-color:var(--gold)}
+#game-menu :is(#restart,#reset-best-button) {color:#ffb199;border-color:#905959}
+#game-menu #restart {margin-top:5px}
 
 .overlay {position:absolute;inset:0;display:grid;place-items:center;background:#0910198c;padding:14px}
 .overlay[hidden],#killer-portrait[hidden],.encounter-dice[hidden],.roll-stage[hidden] {display:none}

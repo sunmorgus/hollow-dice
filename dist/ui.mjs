@@ -11,6 +11,8 @@ const byId = id => {
 };
 const key = 'hollow-dice-auto-v1';
 const canvas = byId('scene');
+const menu = byId('game-menu');
+const speedButtons = [...menu.querySelectorAll('[data-speed]')];
 const guide = byId('guide');
 const reset = byId('reset');
 const classPicker = byId('class-picker');
@@ -47,12 +49,12 @@ let storageFailed = false;
 bank(profile,run);
 let autoRoll = stored?.autoRoll ?? run.autoRoll ?? true;
 run.autoRoll = autoRoll;
-let screen = run.phase === 'lost' ? 'lost' : ['shop','encounter','skill'].includes(run.phase) ? 'play' : stored?.run ? 'resume' : 'ready';
+let screen = run.phase === 'lost' ? 'lost' : stored?.run ? 'play' : 'ready';
 let record = floorRecord(stored ?? {});
 if (record.best && stored?.run?.floor===record.best && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
   record = floorRecord(record,stored.run);
 }
-const speeds = [1,1.5,2];
+const speeds = speedButtons.map(button=>Number(button.dataset.speed));
 let speed = speeds.includes(stored?.speed) ? stored.speed : 1.5;
 let simulationTime = 0;
 const step = 1/60;
@@ -92,7 +94,7 @@ const companionLines = {
   resume: [
     "You paused. I sat. Who gets a treat?",
     "I can hear a snack bag from three floors down.",
-    "I'm guarding the pause button. So far, no casualties.",
+    "I'm guarding the menu. So far, no casualties.",
     "One of us should check the kitchen. I volunteer.",
   ],
   choose: [
@@ -389,11 +391,8 @@ function render(remaining = enemiesLeft(run)) {
   overlay.hidden = screen === 'play';
   if (!overlay.hidden && screen !== lastScreen) greet('run-companion',screen);
   lastScreen = screen;
-  byId('pause').disabled = screen === 'ready' || screen === 'lost';
-  byId('pause').textContent = screen === 'play' ? 'Pause' : 'Resume';
-  byId('restart').disabled = screen === 'ready';
-  byId('speed').setAttribute('aria-label',`Game speed ${speed}×. Tap to change.`);
-  byId('speed').textContent = `${speed}×`;
+  byId('restart').disabled = screen !== 'play';
+  for (const button of speedButtons) button.setAttribute('aria-pressed',String(Number(button.dataset.speed)===speed));
   if (run.phase === 'shop') renderShop();
   if (run.phase === 'encounter' || run.phase === 'skill') renderEncounter();
   const portrait = byId('killer-portrait');
@@ -406,10 +405,6 @@ function render(remaining = enemiesLeft(run)) {
     byId('overlay-title').textContent = run.message || `Fell on floor ${run.floor}`;
     byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · +${run.gold} gold · ${profile.gold} in wallet`;
     byId('enter').textContent = 'Return to camp';
-  } else if (screen === 'resume') {
-    byId('overlay-title').textContent = 'Run paused';
-    byId('overlay-copy').textContent = `Floor ${run.floor} · ${remaining} ${remaining === 1 ? 'enemy' : 'enemies'} left`;
-    byId('enter').textContent = 'Resume';
   } else {
     byId('overlay-title').textContent = 'The descent';
     byId('overlay-copy').textContent = 'Your hero explores, fights, and opens chests automatically.';
@@ -418,12 +413,10 @@ function render(remaining = enemiesLeft(run)) {
 }
 
 function start(classId) {
-  if (classId) {
-    bank(profile,run);
-    run = startRun(undefined,classId,profile);
-    run.autoRoll = autoRoll;
-    record = floorRecord(record,run);
-  }
+  bank(profile,run);
+  run = startRun(undefined,classId,profile);
+  run.autoRoll = autoRoll;
+  record = floorRecord(record,run);
   screen = 'play';
   camera.x = run.hero.x*25;
   camera.y = run.hero.y*25;
@@ -651,15 +644,21 @@ byId('back-classes').addEventListener('click',chooseClass);
 byId('descend').addEventListener('click',() => {
   classPicker.close();
   start(selectedClass);
-  byId('pause').focus({preventScroll:true});
+  byId('menu-button').focus({preventScroll:true});
 });
 
-function pause() {
-  if (screen === 'play') {
-    screen = 'resume';
-    persist();
-    render();
-  } else if (screen === 'resume') start();
+function openMenu() {
+  const playing = screen === 'play';
+  const remaining = enemiesLeft(run);
+  byId('menu-title').textContent = playing ? 'Run paused' : 'Menu';
+  byId('menu-summary').textContent = playing
+    ? `${heroClass(run.classId).name} · Floor ${run.floor} · ${remaining} ${remaining===1 ? 'enemy' : 'enemies'} left`
+    : 'Hollow Dice';
+  byId('menu-close').textContent = playing ? 'Resume' : 'Close';
+  greet('menu-companion',playing ? 'resume' : screen);
+  menu.showModal();
+  menu.scrollTop = 0;
+  if (playing) persist();
 }
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -667,7 +666,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function frame(time) {
   frameRequest = 0;
   if (document.hidden) return;
-  const active = screen === 'play' && run.phase === 'running' && !guide.open && !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
+  const active = screen === 'play' && run.phase === 'running' && !menu.open && !guide.open && !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
   const elapsed = time-lastPaint;
   if (active && elapsed < paintInterval-.5) {
     requestFrame();
@@ -722,17 +721,11 @@ new ResizeObserver(entries => {
   canvas.height = Math.max(1,Math.round(height/zoom));
   invalidateScene();
 }).observe(canvas);
-byId('enter').addEventListener('click',() => {
-  if (screen !== 'resume') {
-    returnToCamp();
-    return;
-  }
-  start();
-  byId('pause').focus({preventScroll:true});
-});
-byId('pause').addEventListener('click',pause);
-byId('speed').addEventListener('click',() => {
-  speed = speeds[(speeds.indexOf(speed)+1) % speeds.length];
+byId('enter').addEventListener('click',returnToCamp);
+byId('menu-button').addEventListener('click',openMenu);
+byId('menu-close').addEventListener('click',()=>menu.close());
+for (const button of speedButtons) button.addEventListener('click',() => {
+  speed = Number(button.dataset.speed);
   persist();
   render();
 });
@@ -781,7 +774,7 @@ rollAction.addEventListener('click',() => {
     encounter.close();
     persist();
     render();
-    byId(screen === 'lost' ? 'enter' : 'pause').focus({preventScroll:true});
+    byId(screen === 'lost' ? 'enter' : 'menu-button').focus({preventScroll:true});
     return;
   }
   if (!(skill ? rollSkill(run) : rollEncounterDie(run))) return;
@@ -815,12 +808,13 @@ byId('leave-shop').addEventListener('click',() => {
   record = floorRecord(record,run);
   persist();
   render();
-  byId('pause').focus({preventScroll:true});
+  byId('menu-button').focus({preventScroll:true});
 });
 byId('restart').addEventListener('click',() => reset.showModal());
 byId('confirm').addEventListener('click',event => {
   event.preventDefault();
   reset.close();
+  menu.close();
   bank(profile,run);
   finishRun(profile,run);
   run = startRun(undefined,profile.lastClass ?? run.classId,profile);
@@ -844,7 +838,7 @@ document.addEventListener('visibilitychange',() => {
     simulationTime = 0;
   } else invalidateScene();
 });
-for (const dialog of [guide,reset,classPicker,resetBest,equipment,shop,encounter]) {
+for (const dialog of [menu,guide,reset,classPicker,resetBest,equipment,shop,encounter]) {
   dialog.addEventListener('close',invalidateScene);
 }
 reducedMotion.addEventListener('change',invalidateScene);
@@ -854,3 +848,5 @@ if (autoResolveBoss(run)) {
   persist();
 }
 render();
+// Restored runs wait for Resume. Other phases have their own dialogs.
+if (screen === 'play' && run.phase === 'running') openMenu();
