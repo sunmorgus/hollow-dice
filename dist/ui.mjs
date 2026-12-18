@@ -336,8 +336,19 @@ function listGear(panel,ids,heading,inventory = false) {
 function render(remaining = enemiesLeft(run)) {
   const found = catalog[run.dropNotice?.id];
   const toast = byId('loot-toast');
-  toast.hidden = !found || screen!=='play';
-  if (!toast.hidden && toast.dataset.id!==found.id) {
+  const cue = run.gearNotice;
+  const gear = !found && cue && catalog[cue.ids[0]];
+  toast.hidden = (!found && !gear) || screen!=='play';
+  if (!toast.hidden && gear) {
+    const key = cue.ids.join('/')+cue.text;
+    if (toast.dataset.id!==key) {
+      toast.dataset.id = key;
+      paintTier(toast,gear);
+      const label = node('span',cue.ids.length===1 ? gear.name : 'Gear ×'+cue.ids.length);
+      label.append(node('strong',cue.text));
+      toast.replaceChildren(...cue.ids.map(id=>icon(catalog[id])),label);
+    }
+  } else if (!toast.hidden && toast.dataset.id!==found.id) {
     toast.dataset.id = found.id;
     paintTier(toast,found);
     toast.replaceChildren(icon(found),node('span',tiers[found.tier].name+' · '+found.name));
@@ -681,7 +692,7 @@ function frame(time) {
     }
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.dropNotice?.id,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.dropNotice?.id,run.gearNotice?.text,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);
@@ -737,6 +748,14 @@ byId('gear').addEventListener('click',() => {
     value.textContent = formatStat(stat,stats[stat]);
     return [label,value];
   });
+  const perks = run.perks;
+  const interval = heroClass(run.classId).interval/(1+(perks.speed ?? 0)/100);
+  for (const [name,value] of [
+    ['Attacks / sec',(1/interval).toFixed(2)],
+    ['Crit chance',(100/6+(perks.critChance ?? 0)).toFixed(1)+'%'],
+    ['Crit damage','+'+(6+(perks.crit ?? 0))],
+    ['Armor penetration',perks.piercing ?? 0],
+  ]) fields.push(node('dt',name),node('dd',String(value)));
   byId('gear-stats').replaceChildren(...fields);
   equipment.showModal();
 });

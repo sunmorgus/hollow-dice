@@ -1,0 +1,62 @@
+// node tests/balance.mjs [runs per build] [class] [first seed] [class-build|offense|hybrid]
+import {startRun,tick,upgradeGear,leaveShop,HERO_CLASSES} from '../dist/game.mjs';
+import {equip,readProfile} from '../dist/armory.mjs';
+const count = Number(process.argv[2] ?? 100);
+const first = Number(process.argv[4] ?? 1);
+const builds = {
+  knight:['thorn','bastion','relic','haste'],
+  amazon:['wind','silk','quiver','haste'],
+  barbarian:['hunger','bear','tusk','fury'],
+  necromancer:['marrow','shroud','lich','pact'],
+};
+function simulate(owner,items,seed) {
+  let state = seed;
+  const random = () => ((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  const p = readProfile({owned:items},()=>.4);
+  for (const id of items) if (!equip(p,owner,id)) throw Error(id);
+  let run = startRun(seed,owner,p);
+  run.autoRoll = true;
+  let purchases=0;
+  for (let t=0;t<60*1200;t++) {
+    if (run.floor>6 || run.phase==='lost') return {floor:run.floor,purchases};
+    if (run.phase==='shop') {
+      const priority=run.hp<run.maxHp*.8 ? ['health','defense','attack'] : ['defense','attack','health'];
+      for(const stat of priority) if (upgradeGear(run,stat)) purchases++;
+      run=leaveShop(run);
+    }
+    if (run.phase!=='running') throw Error(run.phase);
+    run=tick(run,1/60,random);
+  }
+  throw Error('Timeout '+owner+' '+seed+' '+items+' '+run.floor);
+}
+for (const owner of process.argv[3] && process.argv[3]!=='all' ? [process.argv[3]] : Object.keys(HERO_CLASSES)) {
+  const common=builds[owner];
+  const offense = [owner==='knight' ? 'dawn' : owner+'-iron','silk','hawk','might'];
+  const hybrid = {
+    knight:['dawn','bastion','hawk','might'],
+    amazon:['amazon-iron','bastion','quiver','might'],
+    barbarian:['hunger','bastion','tusk','might'],
+    necromancer:['necromancer-iron','bastion','lich','might'],
+  }[owner];
+  const options = process.argv[5]==='hybrid' ? {
+    rare:hybrid.map(id=>id+'-2'),epic:hybrid.map(id=>id+'-3'),legendary:hybrid.map(id=>id+'-4')
+  } : process.argv[5]==='offense' ? {
+    uncommon:offense.map(id=>id+'-1'), rare:offense.map(id=>id+'-2'),
+    mixed:[offense[0]+'-2','silk-2','hawk-3','might-3'],
+    epic:offense.map(id=>id+'-3')
+  } : {
+    bare:[],starter:[owner+'-iron','iron','steel','might'],common,
+    uncommon:common.map(id=>id+'-1'),rare:common.map(id=>id+'-2'),
+    epic:common.map(id=>id+'-3'),legendary:common.map(id=>id+'-4'),
+  };
+  for (const [name,items] of Object.entries(options)) {
+    const floors = Array(8).fill(0);
+    let buys=0;
+    for(let i=first;i<first+count;i++) {
+      const {floor,purchases}=simulate(owner,items,i);
+      floors[floor]++;
+      buys+=purchases;
+    }
+    console.log(owner,name,count,'floors 1-7',floors.slice(1).join(','),'cleared',floors[7],'buys',buys);
+  }
+}

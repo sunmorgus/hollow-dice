@@ -1,4 +1,4 @@
-import { bonuses, rollDrop } from './armory.mjs';
+import { catalog, bonuses, rollDrop } from './armory.mjs';
 const GRID = 3;
 const CELL = 12;
 const LARGE_CELL = 21;
@@ -472,7 +472,7 @@ function loadFloor(run,arenaLayout,roomLayout) {
   const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    phase:'running', bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
+    phase:'running', gearNotice:null, passiveDelay:0, bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
 }
@@ -529,7 +529,10 @@ function grantShield(run,amount) {
 
 function descend(run) {
   const next = loadFloor({...run,floor:run.floor+1,power:run.power+.25});
-  if (run.perks?.ward) grantShield(next,3);
+  if (run.perks?.ward) {
+    grantShield(next,3);
+    gearCue(next,'ward','+3 shield',4);
+  }
   return next;
 }
 
@@ -877,6 +880,21 @@ function damageRoll(base,random) {
   return Math.round(base * (.85 + random() * .3));
 }
 
+// Coalesce repeated hits and keep rare activations readable during a flurry.
+function gearCue(run,key,text,priority=1) {
+  if (!run.perks?.[key] || run.gearNotice?.priority >= priority) return;
+  if (priority===1 && run.passiveDelay>0) return;
+  const ids = Object.values(run.loadout).filter(id=>catalog[id]?.bonus[key]);
+  if (!ids.length) return;
+  if (priority===1) run.passiveDelay=7;
+  run.gearNotice = {ids,text,priority,time:2.2};
+}
+
+// Carry sub-frame overshoot into the next swing only if we attack this tick.
+function advanceCooldown(remaining,dt) {
+  return remaining > 0 ? remaining-dt : 0;
+}
+
 function strike(run,enemy,random) {
   const hero = run.hero;
   if (Math.abs(enemy.x - hero.x) > .01) hero.facing = Math.sign(enemy.x - hero.x);
@@ -884,12 +902,16 @@ function strike(run,enemy,random) {
   const stats = heroStats(run);
   const tactics = run.tactics;
   const weapon = heroClass(run.classId);
-  run.cooldown = weapon.interval*(tactics?.quick ? .27/.43 : 1)/(1+(run.perks?.speed ?? 0)/100);
+  run.cooldown += weapon.interval*(tactics?.quick ? .27/.43 : 1)/(1+(run.perks?.speed ?? 0)/100);
   animateAttack(hero,weapon.animation,enemy,.24);
   // Stats already include the bonus for this swing, even on the last charge.
   if (run.shoutAttacks > 0) run.shoutAttacks--;
   if (tactics?.quick) tactics.quick--;
-  const hit = random() * 100 < stats.accuracy;
+  if (run.perks?.speed) gearCue(run,'speed','+'+run.perks.speed+'% attack speed');
+  else if (run.perks?.attack) gearCue(run,'attack','+'+run.perks.attack+' ATK');
+  const aim = random()*100;
+  const hit = aim < stats.accuracy;
+  const assisted = hit && aim >= weapon.accuracy + run.gear.accuracy * UPGRADES.accuracy.amount;
   if (!hit && !weapon.range) {
     flash(run,enemy,'Miss','#cedbd1');
     return;
@@ -900,23 +922,25 @@ function strike(run,enemy,random) {
     if (fire) run.fireArrows--;
     // Store the target by index so a shot survives saving and resuming.
     run.shots.push({x:hero.x,y:hero.y,target:run.enemies.indexOf(enemy),kind:weapon.animation,fire,
-      hit:hit ? heroDamage(run,enemy,stats,tactics,random) : null});
+      hit:hit ? heroDamage(run,enemy,stats,tactics,random,assisted) : null});
     return;
   }
-  hitEnemy(run,enemy,heroDamage(run,enemy,stats,tactics,random),random);
+  hitEnemy(run,enemy,heroDamage(run,enemy,stats,tactics,random,assisted),random);
 }
 
-function heroDamage(run,enemy,stats,tactics,random) {
+function heroDamage(run,enemy,stats,tactics,random,assisted) {
   const type = enemyType(enemy.index,enemy.kind);
-  const critical = random() < 1/6+(run.perks?.critChance ?? 0)/100;
-  const armor = tactics?.pierce ? 0 : Math.max(0,type.armor
-    + (enemy.kind === 'boss' ? bossTier(run.floor) : 0) - (run.perks?.piercing ?? 0));
+  const roll = random();
+  const critical = roll < 1/6+(run.perks?.critChance ?? 0)/100;
+  const baseArmor = tactics?.pierce ? 0 : type.armor + (enemy.kind === 'boss' ? bossTier(run.floor) : 0);
+  const pierced = Math.min(baseArmor,run.perks?.piercing ?? 0);
+  const armor = baseArmor - pierced;
   const bonus = tactics?.strikeDamage ?? (tactics?.strike ? 6 : 0);
   if (tactics?.pierce) tactics.pierce--;
   if (tactics?.strike) tactics.strike--;
   if (tactics?.strikeDamage) tactics.strikeDamage = 0;
   const damage = Math.max(2,damageRoll(stats.attack,random) + (critical ? 6+(run.perks?.crit ?? 0) : 0) + bonus - armor);
-  return {damage,critical};
+  return {damage,critical,assisted,pierced,bonusCrit:critical && roll >= 1/6};
 }
 
 export const ACTIONS = {
@@ -964,15 +988,23 @@ function applySkill(run,body,random) {
       case 'knight': {
         const heal = Math.min(skill.heal,run.maxHp-run.hp);
         run.hp += heal;
+        if (heal>3) gearCue(run,'heal','+'+(heal-3)+' extra HP',3);
         result = heal ? '+'+heal+' HP' : 'Full HP';
         if (run.perks?.prayerShield) {
           grantShield(run,run.perks.prayerShield);
+          gearCue(run,'prayerShield','+'+run.perks.prayerShield+' Prayer shield',3);
           result += ` · +${run.perks.prayerShield} shield`;
         }
         break;
       }
-      case 'barbarian': run.shoutAttacks = skill.swings; break;
+      case 'barbarian':
+        run.shoutAttacks = skill.swings;
+        if (run.perks?.swings) gearCue(run,'swings','+'+run.perks.swings+' Shout swings',3);
+        else if (run.perks?.shout) gearCue(run,'shout','+'+run.perks.shout+' Shout ATK',3);
+        break;
       case 'amazon':
+        if (run.perks?.arrows) gearCue(run,'arrows','+'+run.perks.arrows+' fire arrows',3);
+        else if (run.perks?.fire) gearCue(run,'fire','+'+run.perks.fire+' fire ATK',3);
         run.fireArrows = (run.fireArrows ?? 0) + skill.arrows;
         break;
       case 'necromancer':
@@ -980,6 +1012,7 @@ function applySkill(run,body,random) {
           run.ally.hp = run.ally.maxHp;
           result = 'Minion at full HP';
         } else {
+          if (run.perks?.minionHp) gearCue(run,'minionHp','+'+run.perks.minionHp+' minion HP',3);
           run.ally = {x:body.x,y:body.y,facing:run.hero.facing,hp:skill.minionHp,maxHp:skill.minionHp,cooldown:0};
         }
         break;
@@ -987,6 +1020,7 @@ function applySkill(run,body,random) {
   }
   if (roll >= 4 && run.perks?.aegis) {
     grantShield(run,2);
+    gearCue(run,'aegis','+2 shield',4);
     result += ' · +2 shield';
   }
   const text = name+' · d6 '+roll+' · '+result;
@@ -999,7 +1033,7 @@ function advanceAlly(run,room,dt,random) {
   if (!ally) return;
   ally.hit = Math.max(0,(ally.hit ?? 0)-dt);
   advanceAttack(ally,dt);
-  ally.cooldown -= dt;
+  ally.cooldown = advanceCooldown(ally.cooldown,dt);
   let target;
   let nearest = Infinity;
   if (room) {
@@ -1021,16 +1055,22 @@ function advanceAlly(run,room,dt,random) {
   } else if (nearest > .9) {
     moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
   } else if (ally.cooldown <= 0) {
-    ally.cooldown = .85/(1+(run.perks?.minionSpeed ?? 0)/100);
+    ally.cooldown += .85/(1+(run.perks?.minionSpeed ?? 0)/100);
+    if (run.perks?.minionSpeed) gearCue(run,'minionSpeed','+'+run.perks.minionSpeed+'% minion attack speed');
+    else if (run.perks?.minionDamage) gearCue(run,'minionDamage','+'+run.perks.minionDamage+' minion ATK');
     animateAttack(ally,'slash',target,.22);
     hitEnemy(run,target,{damage:3+(run.perks?.minionDamage ?? 0),critical:false},random);
   }
 }
 
-function hitEnemy(run,enemy,{damage,critical},random) {
+function hitEnemy(run,enemy,{damage,critical,assisted,pierced,bonusCrit},random) {
+  if (bonusCrit) gearCue(run,'critChance','Bonus critical hit',3);
+  else if (critical && run.perks?.crit) gearCue(run,'crit','+'+run.perks.crit+' crit damage',3);
+  else if (assisted) gearCue(run,'accuracy','Miss turned into a hit',3);
+  else if (pierced) gearCue(run,'piercing',pierced+' armor bypassed',2);
   enemy.hp = Math.max(0,enemy.hp - damage);
   enemy.hit = .18;
-  flash(run,enemy,critical ? `${damage}!` : String(damage),critical ? '#ffcf76' : '#f3ede0');
+  flash(run,enemy,critical ? `CRIT ${damage}!` : pierced ? `PIERCE ${damage}` : String(damage),critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
   if (!enemy.hp) {
     if (!enemy.raised) {
       tryCorpse(run,enemy,random);
@@ -1038,6 +1078,7 @@ function hitEnemy(run,enemy,{damage,critical},random) {
       if (run.perks?.siphon && run.kills%5 === 0 && run.hp < run.maxHp) {
         const heal = Math.min(2,run.maxHp-run.hp);
         run.hp += heal;
+        gearCue(run,'siphon','+'+heal+' HP on kill',4);
         flash(run,run.hero,`+${heal} HP`,'#a2e4b3');
       }
       rollDrop(run,enemy.kind === 'boss' ? 'boss' : 'enemy',random);
@@ -1624,13 +1665,15 @@ function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
+  if (run.passiveDelay>0) run.passiveDelay-=dt;
+  if (run.gearNotice && (run.gearNotice.time -= dt) <= 0) run.gearNotice = null;
   if (run.bossNotice && (run.bossNotice.time -= dt) <= 0) run.bossNotice = null;
   if (run.dropNotice && (run.dropNotice.time -= dt) <= 0) run.dropNotice = null;
   if (run.corpseNotice && (run.corpseNotice.time -= dt) <= 0) run.corpseNotice = null;
   advanceAttack(hero,dt);
   hero.walking = false;
   hero.hit = Math.max(0,hero.hit-dt);
-  run.cooldown -= dt;
+  run.cooldown = advanceCooldown(run.cooldown,dt);
   run.effects = run.effects.filter(effect => (effect.time -= dt) > 0);
   const room = run.rooms.find(room => inRoom(hero,room));
   enterRoom(run,room);
@@ -1698,11 +1741,15 @@ function advanceRun(run,dt,random) {
     run.loot++;
     run.mats++;
     run.gold += ((target.reward === 'Gold cache' ? 18 : 5)+(run.perks?.chestGold ?? 0))*(run.perks?.fortune ? 2 : 1);
+    if (run.perks?.fortune) gearCue(run,'fortune','Double chest gold',4);
+    else if (run.perks?.chestGold) gearCue(run,'chestGold','+'+run.perks.chestGold+' gold',4);
     rollDrop(run,'chest',random);
     let reward = target.reward;
     if (reward === 'Tonic' || target.extraTonic) {
       const rolled = Math.round(run.maxHp * (.18 + random() * .12))+(run.perks?.tonic ?? 0);
       const recovered = Math.min(run.maxHp-run.hp,rolled);
+      const extra = recovered - (rolled-(run.perks?.tonic ?? 0));
+      if (extra > 0) gearCue(run,'tonic','+'+extra+' extra HP',5);
       run.hp += recovered;
       const tonic = `Tonic +${recovered} HP`;
       reward = reward === 'Tonic' ? tonic : `${reward} · ${tonic}`;

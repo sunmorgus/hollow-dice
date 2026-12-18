@@ -56,6 +56,8 @@ Here are a few examples of class-specific gear.
 
 ### Inventory and drops
 
+During combat, watch for equipment icons and a short description of the bonus. A saved miss or bonus critical appears only when gear changed the roll. CRIT and PIERCE mark damage numbers. The Gear panel shows sustained attacks per second, critical chance, bonus critical damage and armor penetration. Movement, target changes and temporary tactics can change the number of attacks you actually land.
+
 Open **Gear** in the dungeon to browse your shared inventory and see what you found this run. At camp, select an icon in **Inventory** to compare it with your current gear. E marks equipped pieces. You can salvage extra copies of the same item and rarity for gold. The last copy always stays in your inventory.
 
 Equipment drops on 2% of first kills and 6% of chests. Each boss guarantees one Rare or better piece. Finds go into the stash on defeat or confirmed return to camp. Revived and summoned enemies give no extra loot.
@@ -112,6 +114,23 @@ Run `node tests/loot.mjs` to check drop rates at their boundaries, guaranteed bo
 Run `node tests/boss-roll.mjs` to check manual and automatic boss rolls, backlash and saved results.
 
 Run `node tests/shop.mjs` to check stock rotation, save migration and purchases across 200 runs.
+
+Run `node tests/combat-gear.mjs` to check item feedback and sustained hero and minion attack rates.
+
+### First boss benchmark
+
+Run `node tests/balance.mjs 100 all 1` for class builds. Append `offense` or `hybrid` for other loadouts. The arguments set runs per build, class, first seed and build group. Each run uses auto-roll and the game's 60 Hz simulation. On floor 4 the benchmark prioritizes health below 80% HP, otherwise defense, then buys other affordable upgrades. The seven floor counts show where runs ended, with floor 7 counting as a clear.
+
+First boss clear rates on seeds 1–100, in percent
+
+| Class | Unequipped | Class Rare | Class Epic | Offense Epic | Hybrid Legendary |
+|---|---:|---:|---:|---:|---:|
+| Knight | 0 | 51 | 62 | 70 | 78 |
+| Amazon | 1 | 49 | 61 | 66 | 75 |
+| Barbarian | 1 | 47 | 58 | 47 | 77 |
+| Necromancer | 1 | 33 | 42 | 75 | 77 |
+
+The hybrid group uses Bastion Plate and Ring of Might with a class weapon and helm. Each simulation assumes the loadout is already owned. Results measure combat performance and exclude the time required to collect the gear.
 
 ## Code map
 

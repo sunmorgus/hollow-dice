@@ -541,3 +541,4 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #stock-info:not([hidden]) + #stock:not([hidden]) {grid-template-columns:repeat(4,minmax(0,1fr));max-height:none}
 #stock-info:not([hidden]) + #stock button {aspect-ratio:auto;height:62px}
 #stock-info:not([hidden]) + #stock canvas {width:46px;height:46px;margin:0 auto}
+#loot-toast strong {display:block;color:#fff1cf;line-height:1.3}
