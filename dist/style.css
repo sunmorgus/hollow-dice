@@ -586,3 +586,10 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #passive-list {display:flex;flex-wrap:wrap;gap:4px 12px;color:#9fe4d6;font-size:.85rem;line-height:1.35}
 #passive-list div:has(small) {flex-basis:100%;order:-1}
 #passive-list small {display:block;color:var(--muted);font-size:.78rem}
+#pets {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:8px}
+#pets button {display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;padding:4px;font-size:.75rem}
+#pets canvas {flex:none;width:36px;height:36px}
+#pets button[aria-pressed="true"] {border-color:var(--gold);color:var(--gold);background:#493833;box-shadow:inset 0 0 0 2px #271d24}
+@media(max-width:455px) {
+  #pets button {flex-direction:column;gap:2px;font-size:.7rem}
+}

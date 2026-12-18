@@ -1,5 +1,10 @@
 // IDs are permanent save keys. Each class can use the same owned item independently.
 export const slots = ['Weapon','Armor','Helm','Ring'];
+export const companions = {
+  husky:{name:'Thteve',portrait:'thteve'},
+  beagle:{name:'Beagle',portrait:'beagleFace'},
+  demon:{name:'Big Demon',portrait:'demonFace'},
+};
 const classes = ['knight','amazon','barbarian','necromancer'];
 export const catalog = {};
 function item(id,slot,name,cost,description,bonus,owner = null) {
@@ -273,7 +278,8 @@ export function readProfile(saved,random = Math.random) {
   }
   const lastClass = classes.includes(saved?.lastClass) ? saved.lastClass : null;
   const rotation = Number.isSafeInteger(saved?.rotation) && saved.rotation >= 0 ? saved.rotation : 0;
-  const profile = {version:3,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const pet = typeof saved?.pet==='string' && Object.hasOwn(companions,saved.pet) ? saved.pet : 'husky';
+  const profile = {version:3,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   const stock = saved?.stock;
   if (Array.isArray(stock) && stock.length===20 && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
     && new Set(stock.map(id=>catalog[id].base)).size===20

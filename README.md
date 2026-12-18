@@ -1,8 +1,12 @@
 # Hollow Dice
 
-Hollow Dice is a browser-based dungeon crawler. Your hero explores, fights, and opens chests automatically, with a husky companion trotting along. You step in to pick a die before a dangerous spell and spend materials on gear between floors.
+Hollow Dice is a browser-based dungeon crawler. Your hero explores, fights, and opens chests automatically, with your chosen pet following along. You step in to pick a die before a dangerous spell and spend materials on gear between floors.
 
 [Play Hollow Dice](https://hollow-dice.sunmorgus.chatgpt.site) · The hosted game requires ChatGPT sign-in.
+
+## Choose a pet
+
+Tap Thteve the husky, Beagle or Big Demon below the campfire. Your pick follows every class, appears on the start, class selection, pause and defeat screens, and stays selected between runs. Each pet has its own dialogue. Pets are cosmetic and can accompany a Necromancer’s summoned minion.
 
 ## Install in Chrome
 

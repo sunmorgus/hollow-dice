@@ -12,6 +12,10 @@ const shades = {
   r: '#8f444b', t: '#b67865', s: '#6e7165', f: '#74d991', j: '#bcf8a6',
 };
 
+function reflect(rows) {
+  return rows.map(row=>row+[...row].reverse().join(''));
+}
+
 const sprites = {
   knight: [
     '..........kkkkkk..........',
@@ -127,6 +131,107 @@ const sprites = {
     '..kuukvuk..kuukvuk.........',
     '..kkkkkkk..kkkkkkk.........',
   ],
+  beagle: [
+    '...............kkkkkk.....',
+    '.kk...........koSSSSok....',
+    'kuuk.........khoooouSok...',
+    'kwuk........kHhhHokuwok...',
+    '.kok........kHhhHoGuwuk...',
+    '.kook......kHHhhHkuyukkik.',
+    '..khkkkkkkkkHhhhHuuuuukkkk',
+    '..khoBBBBBBkHhhHuwuuuuukk.',
+    '..koBBBBBBBokHHkwwukkkkk..',
+    '..koBBBBBBooTkkTTTk.......',
+    '..kSohhhooouwuGyGk........',
+    '..kSouswwuuuuuuyuk........',
+    '..kSoukkkkkwwukwuk........',
+    '..kwukwk..kwukkwuk........',
+    '..kuukwuk.kuukkuuk........',
+    '..kkkkkkk.kkkkkkkk........',
+  ],
+  beagleFace: reflect([
+    '.........kkkkk',
+    '.......kkoSSSS',
+    '.....kkhoooSSu',
+    '....khhHooooSu',
+    '...kHhhHoooouw',
+    '..kHohHHooSSuu',
+    '.kHohhHhoooSuu',
+    '.kHohhHokkkouu',
+    'kHohhhHokukkuu',
+    'kHohhhHokGkkuu',
+    'kHohhhHookkuuu',
+    'kHhhhhHooowuuu',
+    'kHhhhhHouwuukk',
+    '.kHhhHkuuuukkk',
+    '.kHHHHkuukuuuk',
+    '..kkkk.kuukkkB',
+    '........kuurEE',
+    '.......kTkkuur',
+    '......kTTTTkkk',
+    '.....khoTTTTGG',
+    '....khoouuukGy',
+    '....kBhouuwkGG',
+    '....kBBouuwukk',
+    '....kBBouwuuuu',
+  ]),
+  demonFace: reflect([
+    '...kk.........',
+    '..kyk.........',
+    '.kyGk.........',
+    '.kGok.........',
+    'kyoHk......kkk',
+    'kGoHk....kkREE',
+    'koHHk..kkREEEE',
+    'kHHHkkkRREERRR',
+    '.kHHHkRRREERRB',
+    '..kkHRRRRREBRR',
+    'kk..kREERRRBRR',
+    'kRkkkRRBEEERRR',
+    '.kRRRBBkkkREER',
+    '..kRBBkGyykkRE',
+    '...kkBRkGGGkRR',
+    '....kRERkkkRRB',
+    '....kRREEkBBkk',
+    '.....kRRkykkBB',
+    '.....kRRkwkkyk',
+    '......kBRBkBBB',
+    '.....kGkkRRRRR',
+    '....kGGGBkkkkk',
+    '..kkRRRGBBGyyG',
+    '.kERRRRGBBGGGG',
+    'kRRRRRRRBBkGGk',
+  ]),
+  demon: reflect([
+    '.....k........',
+    '....kyk.......',
+    '....kGk.......',
+    '....kok....kkk',
+    '....kHk..kkREE',
+    'k...kHHkkRREER',
+    'kk...kHkRREERR',
+    'kRk...kRRRBBRR',
+    'kERk..kRRkkkBE',
+    'kRRRkkkRBkyykR',
+    'kRBBRkkRRBkkRR',
+    'kRBRRBkkRkykBB',
+    'kBRBkkGRRRBkkk',
+    'kBBkRRGGBkkRRR',
+    'kBkRERRGGBBkkk',
+    'kkRRERBRBGBkGy',
+    'kBRRRkBERRBkGG',
+    'kBkRRkBRRRRBkk',
+    'kkGGGkBBRREERR',
+    'kBRRRRkBGGGGGG',
+    '.kREERkBBRBkkk',
+    '.kRRRRkRRRkBPP',
+    '..kyykkRRRkBBP',
+    '...kk.kBRRkkkk',
+    '.....kBBBRk...',
+    '....kBBRRRk...',
+    '....kyyBBBk...',
+    '....kkkkkkk...',
+  ]),
   thteve: [
     '....kk..............kk....',
     '...kDqk............kqDk...',
@@ -1012,7 +1117,7 @@ function lavaPattern(ctx) {
   return pattern;
 }
 
-export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false) {
+export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false,pet='husky') {
   const ctx = canvas.getContext('2d');
   const {width,height} = canvas;
   ctx.imageSmoothingEnabled = false;
@@ -1132,8 +1237,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const top = y-rows.length*scale+bob+shiftY;
     const frame = key === 'necromancer' && !reducedMotion
       ? staffCycle[Math.floor(time*9) % staffCycle.length] : 0;
-    // Scale whole pixels from the source sprite so Thteve stays crisp.
-    const image = spriteImage(key,key === 'husky' ? 1 : scale,facing,hue,item.hit > 0,frame);
+    // Scale whole pixels from the source sprite for crisp companion art.
+    const image = spriteImage(key,key === pet ? 1 : scale,facing,hue,item.hit > 0,frame);
     const left = Math.round(x+shiftX-silhouette*scale/2);
     const row = Math.round(top);
     if (item.kind === 'boss') {
@@ -1142,7 +1247,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         && row < bossBounds.bottom && row+image.height > bossBounds.top) {
       ctx.drawImage(rimFor(image),left-2,row-2);
     }
-    if (key === 'husky') ctx.drawImage(image,left,row,Math.round(image.width*scale),Math.round(image.height*scale));
+    if (key === pet) ctx.drawImage(image,left,row,Math.round(image.width*scale),Math.round(image.height*scale));
     else ctx.drawImage(image,left,row);
     if (attack) drawAttack(x,y,attack,scale);
     return {x,y:top};
@@ -1225,6 +1330,11 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   if (!arena) entities.unshift(hero);
   entities.sort((a,b) => a.y-b.y);
   if (arena) entities.push(hero);
+  // Keep the taller horns behind the hero when the trail turns south.
+  if (pet==='demon' && husky.y>hero.y && husky.y-hero.y<2.5 && Math.abs(husky.x-hero.x)<2.4) {
+    entities.splice(entities.indexOf(husky),1);
+    entities.splice(entities.indexOf(hero),0,husky);
+  }
   for (const item of entities) {
     if (item === minion) {
       const [ax,ay] = coordinates(item);
@@ -1234,7 +1344,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       if (pos) health(pos.x,pos.y-5,run.ally.hp/run.ally.maxHp,'#88ffc0');
     } else if (item === husky) {
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
-      sprite(item,'husky',5/3,trot,item.facing);
+      sprite(item,pet,pet==='demon' ? 2 : 5/3,trot,item.facing);
     } else if (item === hero) {
       const pos = sprite(hero,run.classId ?? 'knight',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
@@ -1338,7 +1448,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
 }
 
 // A small, static dusk scene. Only redraw it when the selected class changes.
-export function drawCamp(canvas,id) {
+export function drawCamp(canvas,id,pet='husky') {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const rect = (x,y,w,h,c) => {ctx.fillStyle = c;ctx.fillRect(x,y,w,h);};
@@ -1379,5 +1489,6 @@ export function drawCamp(canvas,id) {
   for(const [x,y] of [[103,31],[109,34],[100,39],[113,29]]) rect(x,y,1,2,'#ffbd55');
   const hero = spriteImage(id,1,1,0,false);
   ctx.drawImage(hero,76-Math.floor(hero.width/2),55-hero.height);
-  ctx.drawImage(spriteImage('husky',1,-1,0,false),123,37);
+  const friend = spriteImage(pet,1,-1,0,false);
+  ctx.drawImage(friend,123,55-friend.height);
 }

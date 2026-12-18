@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { companions, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCamp, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -109,6 +109,21 @@ const companionLines = {
     "Good news. I found the way back up.",
   ],
 };
+const petLines = {
+  husky:companionLines,
+  beagle:{
+    ready:["I found the trail. It's mostly crumbs."],
+    resume:["Hold on. I need to smell this floor again.","That chest smelled like ham. I stand by it."],
+    choose:["Pick the one with snacks in their pockets."],
+    lost:["I can sniff our way back. Give me a minute.","I buried a biscuit on floor one. All is well."],
+  },
+  demon:{
+    ready:["I have devoured kingdoms. May I sit by the fire?"],
+    resume:["I was told there would be belly rubs.","I guard the gates of the abyss. And your stuff."],
+    choose:["Who holds my leash? Trick question."],
+    lost:["Nobody saw that. I ate the witnesses.","Back to camp. My little bed awaits."],
+  },
+};
 const nameJokes = [
   "It's Thteve. Like Steve with a lisp. The H is doing a lot of work.",
   "Thteve. Steve with a lisp. Try it with a tennis ball.",
@@ -121,20 +136,22 @@ let lastScreen;
 
 function greet(id,context) {
   const panel = byId(id);
-  if (!panel.firstChild) {
+  const pet = companions[profile.pet];
+  if (panel.dataset.pet !== profile.pet) {
+    panel.dataset.pet = profile.pet;
     const face = document.createElement('canvas');
     face.width = face.height = 112;
     face.setAttribute('aria-hidden','true');
-    drawClassPortrait(face,'thteve');
+    drawClassPortrait(face,pet.portrait);
     const words = document.createElement('div');
     const name = document.createElement('strong');
-    name.textContent = 'Thteve';
+    name.textContent = pet.name;
     words.append(name,document.createElement('span'));
-    panel.append(face,words);
+    panel.replaceChildren(face,words);
   }
-  const lines = companionLines[context];
+  const lines = petLines[profile.pet][context];
   const index = lineIndex[context] ?? 0;
-  const reminder = context !== 'ready' && ++visits % 5 === 0;
+  const reminder = profile.pet === 'husky' && context !== 'ready' && ++visits % 5 === 0;
   panel.lastChild.lastChild.textContent = reminder
     ? nameJokes[jokeIndex++ % nameJokes.length] : lines[index % lines.length];
   if (!reminder) lineIndex[context] = index+1;
@@ -480,6 +497,35 @@ function returnToCamp() {
   else chooseClass();
 }
 
+function renderPet() {
+  const scene = byId('camp-view');
+  drawCamp(scene,selectedClass,profile.pet);
+  scene.setAttribute('aria-label','Your hero and '+companions[profile.pet].name+' by the campfire');
+  for (const button of byId('pets').children) {
+    button.setAttribute('aria-pressed',String(button.dataset.pet===profile.pet));
+  }
+}
+
+for (const [id,pet] of Object.entries(companions)) {
+  const button = node('button');
+  button.dataset.pet = id;
+  const face = node('canvas');
+  face.width = face.height = 112;
+  face.setAttribute('aria-hidden','true');
+  drawClassPortrait(face,pet.portrait);
+  button.append(face,node('span',pet.name));
+  button.addEventListener('click',()=>{
+    if (profile.pet===id) return;
+    profile.pet = id;
+    persist();
+    renderPet();
+    if (screen!=='play') greet('run-companion',screen);
+    byId('camp-status').textContent = storageFailed ? 'Storage unavailable. Changes last only this session.' : pet.name+' joined you.';
+    invalidateScene();
+  });
+  byId('pets').append(button);
+}
+
 function openCamp(id) {
   profile.lastClass = id;
   persist();
@@ -492,7 +538,7 @@ function openCamp(id) {
   classPicker.setAttribute('aria-labelledby','camp-title');
   byId('camp-title').textContent = heroClass(id).name+' camp';
   if (!classPicker.open) classPicker.showModal();
-  drawCamp(byId('camp-view'),id);
+  renderPet();
   renderArmory();
   classPicker.scrollTop = 0;
   byId('camp-title').focus({preventScroll:true});
@@ -758,7 +804,7 @@ function frame(time) {
   const framing = run.phase === 'encounter' && narrowCanvas ? 28 : 0;
   camera.y += (run.hero.y*25 + framing-camera.y)*smoothing;
   if (active || needsPaint) {
-    drawScene(canvas,run,camera,time/1000,enemyType,reducedMotion.matches);
+    drawScene(canvas,run,camera,time/1000,enemyType,reducedMotion.matches,profile.pet);
     needsPaint = false;
   }
   if (active) requestFrame();
