@@ -166,6 +166,16 @@ const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
   return {stat,upgrade,name,purchase};
 });
 
+function renderLoadout(id) {
+  byId(id).replaceChildren(...slots.flatMap(slot => {
+    const item = catalog[run.loadout?.[slot]];
+    const fallback = slot === 'Weapon' ? heroClass(run.classId).weapon : 'Empty';
+    const value = node('dd',item?.name ?? fallback);
+    if (item) value.append(node('span',item.description));
+    return [node('dt',slot),value];
+  }));
+}
+
 function renderShop() {
   const stats = heroStats(run);
   byId('shop-title').textContent = `Floor ${run.floor} workshop`;
@@ -181,6 +191,7 @@ function renderShop() {
     purchase.disabled = capped || run.mats < cost;
   }
   if (!shop.open) {
+    renderLoadout('shop-loadout');
     byId('shop-hero').dataset.hero = run.classId;
     byId('shop-class').textContent = heroClass(run.classId).name;
     byId('shop-status').textContent = 'Unspent materials carry over.';
@@ -554,11 +565,7 @@ byId('help').addEventListener('click',() => guide.showModal());
 byId('gear').addEventListener('click',() => {
   bank(profile,run);
   byId('gear-wallet').textContent = `${profile.gold} gold · +${run.gold} this run`;
-  byId('gear-loadout').replaceChildren(...slots.map(slot => {
-    const item = catalog[run.loadout?.[slot]];
-    const fallback = slot === 'Weapon' ? heroClass(run.classId).weapon : 'Empty';
-    return node('div',slot+' · '+(item ? item.name+' · '+item.description : fallback));
-  }));
+  renderLoadout('gear-loadout');
   byId('gear-title').textContent = `${heroClass(run.classId).name} gear`;
   const stats = heroStats(run);
   const fields = Object.entries(UPGRADES).flatMap(([stat,upgrade]) => {

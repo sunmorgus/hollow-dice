@@ -474,7 +474,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #stock button {padding-inline:7px}
 #camp-status {text-align:center;font-size:.8rem;color:var(--gold);margin:6px 0}
 .camp-actions {display:grid;grid-template-columns:1fr 1.6fr;gap:7px}
-#gear-loadout {font-size:.85rem;line-height:1.6;color:var(--muted);margin-top:8px}
+#shop-gear {margin-top:8px;border:2px solid #805e4e;background:#201c2a}
+#shop-gear summary {cursor:pointer;color:var(--gold);padding:10px;line-height:1.4;background:linear-gradient(#40303a,#2b2331)}
+#gear-loadout,#shop-loadout {
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px;
+  font-size:.85rem;line-height:1.35;margin:0;padding:2px;background:#11131e;
+}
+#gear-loadout {margin-top:8px}
+:is(#gear-loadout,#shop-loadout) :is(dt,dd) {margin:0;padding:5px 7px;background:#282635}
+:is(#gear-loadout,#shop-loadout) dt {color:var(--gold)}
+:is(#gear-loadout,#shop-loadout) span {display:block;color:#99d8b7;font-size:.8rem}
 #gear-wallet {margin-top:8px}
 @media(max-height:720px) {
   #camp-view {height:72px;object-fit:cover;object-position:50% 70%}

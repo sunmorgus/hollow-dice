@@ -107,7 +107,7 @@
     <form method="dialog">
       <h2 id="gear-title">Your gear</h2>
       <div id="gear-wallet" class="balance"></div>
-      <div id="gear-loadout"></div>
+      <dl id="gear-loadout"></dl>
       <dl id="gear-stats" class="gear-stats"></dl>
       <button class="primary">Back to the dungeon</button>
     </form>
@@ -129,6 +129,10 @@
         <div class="shop-effect">Your hero</div>
       </div>
     </div>
+    <details id="shop-gear">
+      <summary>Equipped gear</summary>
+      <dl id="shop-loadout"></dl>
+    </details>
     <div id="shop-upgrades" class="shop-upgrades"></div>
     <p id="shop-status" class="shop-status" aria-live="polite"></p>
     <button id="leave-shop" class="primary">Continue</button>
