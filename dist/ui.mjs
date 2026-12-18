@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { enhance, enhancementOffer, enhancementLevel, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -233,7 +233,7 @@ const slotLabel = slot => slot === 'Armor' ? 'Chest' : slot;
 
 function renderLoadout(id) {
   byId(id).replaceChildren(...slots.flatMap(slot => {
-    const item = catalog[run.loadout?.[slot]];
+    const item = gearDetails(catalog[run.loadout?.[slot]],run.enhancements);
     const fallback = slot === 'Weapon' ? heroClass(run.classId).weapon : 'Empty';
     const value = node('dd',item?.name ?? fallback);
     if (item) {
@@ -376,7 +376,8 @@ showRollMode();
 function listGear(panel,ids,heading,inventory = false) {
   panel.hidden = !ids?.length && !inventory;
   if (panel.hidden) return;
-  const rows = [...new Set(ids)].map(id=>catalog[id]).filter(Boolean).sort((a,b)=>b.tier-a.tier).map(item=>{
+  const rows = [...new Set(ids)].map(id=>catalog[id]).filter(Boolean).sort((a,b)=>b.tier-a.tier).map(base=>{
+    const item=gearDetails(base,profile.enhancements);
     const row = node('div');
     paintTier(row,item);
     const count = inventory ? profile.copies[item.id] : ids.filter(id=>id===item.id).length;
@@ -402,7 +403,7 @@ function render(remaining = enemiesLeft(run)) {
       toast.dataset.id = key;
       paintTier(toast,gear);
       toast.dataset.kind = 'effect';
-      const label = node('span','Gear effect · '+cue.ids.map(id=>catalog[id].name).join(' + '));
+      const label = node('span','Gear effect · '+cue.ids.map(id=>gearDetails(catalog[id],run.enhancements).name).join(' + '));
       label.append(node('strong',cue.text));
       toast.replaceChildren(...cue.ids.map(id=>icon(catalog[id])),label);
     }
@@ -513,7 +514,7 @@ function chooseClass() {
   byId('choose-hero').hidden = false;
   classPicker.setAttribute('aria-labelledby','class-title');
   for (const [id,{stats,action}] of Object.entries(classCards)) {
-    const perks = bonuses(profile.loadouts[id]);
+    const perks = bonuses(profile.loadouts[id],profile.enhancements);
     const base = startingStats(id,perks);
     const skill = skillStats(id,perks);
     stats.textContent = `${base.attack} ATK · ${base.health} HP · ${base.accuracy}% ACC`;
@@ -629,11 +630,17 @@ byId('sort-rarity').addEventListener('click',()=>{
   renderArmory();
 });
 
-byId('sell-commons').addEventListener('click',()=>{
-  const {items,count,gold}=commonSalvage(profile,selectedSlot);
+let salvageId=null;
+function showSalvage(id=null) {
+  salvageId=id;
+  const item=catalog[id];
+  const sale=item ? {items:[{id,quantity:1}],count:1,gold:salvageValue(item)} : commonSalvage(profile,selectedSlot);
+  const {items,count,gold}=sale;
   if (!count) return;
-  const scope=selectedSlot ? slotLabel(selectedSlot) : 'All slots';
-  byId('salvage-summary').textContent=scope+' · '+count+' Common '+(count===1?'item':'items')+' · +'+gold+' gold';
+  const scrap=item ? scrapValue(item) : count;
+  byId('salvage-title').textContent=item ? 'Salvage last copy?' : 'Salvage Commons?';
+  byId('salvage-summary').textContent=(item ? tiers[item.tier].name : count+' Common')+' · +'+gold+' gold · +'+scrap+' scrap';
+
   byId('salvage-list').replaceChildren(...items.map(({id,quantity})=>{
     const row=node('li',catalog[id].name);
     row.append(node('span','×'+quantity));
@@ -642,22 +649,27 @@ byId('sell-commons').addEventListener('click',()=>{
   byId('salvage-list').scrollTop=0;
   byId('confirm-salvage').textContent='Salvage · +'+gold+'g';
   salvageDialog.showModal();
-});
+}
+byId('sell-commons').addEventListener('click',()=>showSalvage());
 
 byId('confirm-salvage').addEventListener('click',()=>{
   if (!salvageDialog.open) return;
-  const {count,gold}=salvageCommons(profile,selectedSlot);
+  const item=catalog[salvageId];
+  const sale=item ? {count:1,gold:salvageValue(item)} : salvageCommons(profile,selectedSlot);
+  if (item && !salvage(profile,item.id,true)) return;
+  const {count,gold}=sale;
   salvageDialog.close();
   persist();
-  renderArmory('Salvaged '+count+' · +'+gold+' gold');
+  renderArmory('Salvaged '+count+' · +'+gold+' gold · +'+(item ? scrapValue(item) : count)+' scrap');
   byId('inventory-tab').focus({preventScroll:true});
 });
 
 function renderArmory(message = '') {
   const loadout = profile.loadouts[selectedClass];
-  const perks = bonuses(loadout);
+  const perks = bonuses(loadout,profile.enhancements);
   const stats = startingStats(selectedClass,perks);
   const skill = skillStats(selectedClass,perks);
+  byId('scrap').textContent=profile.scrap+' scrap';
   byId('wallet').textContent = profile.gold+' gold';
   byId('camp-stats').textContent = `${stats.attack} ATK · ${stats.health} HP · ${stats.defense} DEF · ${stats.accuracy}% ACC`;
   byId('camp-skill').textContent = skill.name+' · '+skill.reward;
@@ -670,16 +682,18 @@ function renderArmory(message = '') {
   byId('shop-tab').setAttribute('aria-pressed',String(!stash));
   byId('all-slots').hidden = !selectedSlot;
   const rank=forgeRank(profile);
-  const offers=new Map();
+  const offers=new Map(), tempers=new Map();
   for (const id of profile.owned) {
     const item=catalog[id];
     if (item.owner && item.owner!==selectedClass) continue;
+    const temper=enhancementOffer(profile,id);
+    if (temper) tempers.set(id,temper);
     const offer=forgeOffer(profile,id);
     if (offer) offers.set(id,offer);
   }
   function markUpgrade(button,item,label) {
     const offer=offers.get(item.id);
-    if (!offer || offer.level>rank.level || offer.next.cost>profile.gold) return;
+    if (!tempers.get(item.id)?.ready && (!offer || offer.level>rank.level || offer.next.cost>profile.gold)) return;
     button.classList.add('upgrade-ready');
     button.title=label+' · Upgrade available';
     button.setAttribute('aria-label',button.title);
@@ -700,7 +714,7 @@ function renderArmory(message = '') {
   byId('camp-status').textContent = storageFailed ? 'Storage unavailable. Changes last only this session.' : message;
   byId('slots').replaceChildren(...slots.map(slot => {
     const button = node('button');
-    const item = catalog[loadout[slot]];
+    const item = gearDetails(catalog[loadout[slot]],profile.enhancements);
     const fallback = slot === 'Weapon' ? heroClass(selectedClass).weapon : 'Empty';
     button.append(node('strong',slotLabel(slot)));
     if (item) {
@@ -728,10 +742,11 @@ function renderArmory(message = '') {
   if (upgrading) {
     // Put affordable upgrades first, then favor the equipped pieces.
     const priority=item=>{
-      const {level,next}=offers.get(item.id);
-      return (level>rank.level ? 4 : next.cost>profile.gold ? 2 : 0) + Number(loadout[item.slot]!==item.id);
+      const offer=offers.get(item.id);
+      const ready=tempers.get(item.id)?.ready || (offer && offer.level<=rank.level && offer.next.cost<=profile.gold);
+      return (ready ? 0 : 2) + Number(loadout[item.slot]!==item.id);
     };
-    items=items.filter(item=>offers.has(item.id))
+    items=items.filter(item=>offers.has(item.id) || tempers.has(item.id))
       .sort((a,b)=>priority(a)-priority(b));
   }
   const stock = byId('stock');
@@ -745,12 +760,13 @@ function renderArmory(message = '') {
     compare.replaceChildren();
     selectedItem=null;
     byId('empty-stash').textContent = upgrading
-      ? 'No upgrades here. Choose a Common, Uncommon or Rare item for this class. Epic is the forge limit. Legendary gear drops in the dungeon.'
+      ? 'No upgrades available here. Gear for this class can be enhanced up to +10.'
       : selectedSlot ? 'No gear for this slot. Try Rowan’s shop.' : 'Your pack is empty. Find gear in the dungeon or buy it from Rowan.';
     return;
   }
   if (!items.some(i=>i.id===selectedItem)) selectedItem = items[0].id;
-  stock.replaceChildren(...items.map((item,index)=>{
+  stock.replaceChildren(...items.map((base,index)=>{
+    const item=gearDetails(base,profile.enhancements);
     const button = node('button');
     button.className = 'item-tile';
     paintTier(button,item);
@@ -759,6 +775,8 @@ function renderArmory(message = '') {
     const worn = loadout[item.slot]===item.id;
     const mark = worn ? 'E' : !stash && profile.owned.includes(item.id) ? 'Owned' : '';
     if (mark) button.append(node('b',mark));
+    const plus=enhancementLevel(item,profile.enhancements);
+    if (plus) button.append(node('em','+'+plus));
     if (stash && count>1) button.append(node('small','×'+count));
     if (!stash && !profile.owned.includes(item.id)) button.append(node('small',item.cost+'g'));
     button.title = tiers[item.tier].name+' '+item.name+(worn?' · Equipped':'');
@@ -777,11 +795,11 @@ function renderArmory(message = '') {
   if (tile.offsetTop < stock.scrollTop || tile.offsetTop+tile.offsetHeight > stock.scrollTop+stock.clientHeight) {
     stock.scrollTop = tile.offsetTop;
   }
-  const item = catalog[selectedItem];
-  const current = catalog[loadout[item.slot]];
+  const item = gearDetails(catalog[selectedItem],profile.enhancements);
+  const current = gearDetails(catalog[loadout[item.slot]],profile.enhancements);
   const owned = profile.owned.includes(item.id);
   const usable = !item.owner || item.owner===selectedClass;
-  const worn = current===item;
+  const worn = current?.id===item.id;
   const title = node('div');
   title.className = 'item-title';
   const copy = node('div');
@@ -809,9 +827,11 @@ function renderArmory(message = '') {
     renderArmory(item.name+(worn?' removed.':owned?' equipped.':' purchased and equipped.'));
   });
   controls.append(action);
-  if (stash && profile.copies[item.id]>1) {
-    const sell = node('button','Salvage extra · +'+salvageValue(item)+'g');
+  if (stash && canSalvage(profile,item.id)) {
+    const spare=profile.copies[item.id]>1;
+    const sell = node('button',(spare?'Salvage extra':'Salvage')+' · '+salvageValue(item)+'g + '+scrapValue(item)+' scrap');
     sell.addEventListener('click',()=>{
+      if (!spare) return showSalvage(item.id);
       if (!salvage(profile,item.id)) return;
       persist();
       renderArmory('Spare salvaged. Your original is safe.');
@@ -819,13 +839,40 @@ function renderArmory(message = '') {
     controls.append(sell);
   }
   if (!upgrading) compare.append(controls);
+  const temper=tempers.get(item.id);
+  if (temper) {
+    const panel=node('div');
+    panel.className='temper';
+    const title=node('strong','Enhance to +'+temper.level);
+    const track=node('div');
+    track.className='temper-track';
+    for (let n=1;n<=10;n++) {
+      const pip=node('i');
+      pip.className=n<temper.level ? 'filled' : n===temper.level ? 'next' : '';
+      track.append(pip);
+    }
+    panel.append(title,track,node('div',temper.gain));
+    if (temper.level<temper.milestone) panel.append(node('small','At +'+temper.milestone+' · '+temper.preview));
+    const make=node('button',`Enhance · ${temper.gold}g + ${temper.scrap} scrap`);
+    make.disabled=!temper.ready;
+    make.addEventListener('click',()=>{
+      if (!enhance(profile,item.id)) return;
+      persist();
+      renderArmory(catalog[item.id].name+' +'+temper.level+' · '+temper.gain);
+    });
+    panel.append(make);
+    if (profile.gold<temper.gold) panel.append(node('small','Need '+(temper.gold-profile.gold)+' more gold.'));
+    if (profile.scrap<temper.scrap) panel.append(node('small','Salvage gear in Inventory for scrap.'));
+    panel.append(node('small','Permanent across rarities. Keeps your loadout.'));
+    compare.append(panel);
+  } else if (owned && usable) compare.append(node('small','+10 · Fully enhanced'));
   const offer=offers.get(item.id);
   if (offer) {
     const {next,level}=offer;
     const preview=node('div');
     preview.className='versus forge-preview';
     paintTier(preview,next);
-    preview.append(node('strong','Upgrade to '+tiers[next.tier].name),node('small',next.description));
+    preview.append(node('strong','Upgrade to '+tiers[next.tier].name),node('small',gearDetails(next,profile.enhancements).description));
     if (rank.level<level) {
       preview.append(node('small','Unlock at forge rank '+level));
     } else {
@@ -964,7 +1011,7 @@ byId('help').addEventListener('click',() => guide.showModal());
 byId('gear').addEventListener('click',() => {
   bank(profile,run);
   byId('gear-wallet').textContent = `${profile.gold} gold · +${run.gold} this run`;
-  const passives = passiveBonuses(run.loadout);
+  const passives = passiveBonuses(run.loadout,run.enhancements);
   byId('gear-passives').hidden = !passives.length;
   byId('passive-list').replaceChildren(...passives.map(({text,sources})=>{
     const row=node('div',text);

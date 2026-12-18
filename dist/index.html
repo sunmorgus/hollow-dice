@@ -119,6 +119,8 @@
       <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. “Picked up” marks new loot. “Gear effect” shows when an item triggers. Check Gear for passive bonuses and this run’s finds. Gear goes to your shared inventory when the run ends.</p>
       <p>At camp, tap an item to compare it with your equipped gear. E marks equipped pieces. Tap a slot to filter. Sort by rarity or salvage Commons for 15 gold each. A slot filter limits bulk salvage to that slot. One copy of everything worn by any class is protected. Rowan offers two items per slot, from Common to Epic. Stock changes after each run. Legendary gear only drops in the dungeon.</p>
       <p>After defeat you keep your gold and drops, and Rowan earns 1 forge XP per cleared floor. Choosing End run in the menu forfeits this run’s rewards. All classes share the forge. A gold chevron marks upgrades you can afford now. At 10, 30 and 65 XP, tap Upgrade gear at camp and select an item to forge an Uncommon, Rare or Epic version for gold. Upgrade only adds the new item to your inventory. Upgrade &amp; equip also puts it on your hero. Both options keep the original. At 30 XP every slot has a Rare or better offer. At 120 XP each slot has an Epic.</p>
+      <p>At camp, select Upgrade gear → Enhance to spend gold and scrap. All rarities go to +10. Extra bonuses unlock at +3, +6 and +10. Each upgrade applies to every rarity of that item across classes and keeps your current loadout. Scrap stays in camp between runs.</p>
+      <p>Salvage unwanted gear in Inventory for gold and scrap. Common gear yields 1 scrap, Uncommon 2, Rare 4, Epic 7 and Legendary 12. Rowan protects your last copy of equipped or enhanced gear.</p>
       <p>Every chest contains 1 material. After floors 4, 8, 12, and every fourth floor after that, spend materials on gear upgrades or save them for later.</p>
       <button class="primary">Back to menu</button>
     </form>
@@ -205,6 +207,7 @@
         <span id="forge-next"></span>
         <button type="button" id="upgrade-gear" aria-controls="stock compare">Upgrade gear</button>
       </div>
+      <div id="forge-supplies"><span id="scrap"></span><span>Salvage gear for scrap</span></div>
       <div class="pack-tabs">
         <button id="inventory-tab">Inventory</button>
         <button id="shop-tab"><img src="rowan.webp" alt="" width="30" height="30">Rowan’s shop</button>
@@ -230,7 +233,7 @@
       <h2 id="salvage-title">Salvage Commons?</h2>
       <p id="salvage-summary"></p>
       <ul id="salvage-list"></ul>
-      <p id="salvage-warning">Includes last copies of unequipped items. Gear worn by any class stays equipped. This cannot be undone.</p>
+      <p id="salvage-warning">This permanently removes the listed items. The last copy of equipped or enhanced gear is protected.</p>
       <div class="controls">
         <button class="quiet" autofocus>Cancel</button>
         <button id="confirm-salvage" type="button" class="primary">Salvage</button>

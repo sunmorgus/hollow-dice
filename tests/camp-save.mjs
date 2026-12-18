@@ -15,7 +15,7 @@ function element() {
     replaceChildren(...nodes){this.children=nodes},
     addEventListener(name,fn){this[name+'Handler']=fn},
     click(){this.clickHandler({preventDefault:noop})},
-    focus:noop,setAttribute:noop,querySelectorAll:()=>[],getContext:()=>context,
+    scrollIntoView:noop,focus:noop,setAttribute:noop,querySelectorAll:()=>[],getContext:()=>context,
     showModal(){this.open=true},close(){this.open=false}
   };
 }
@@ -75,7 +75,30 @@ ui=await reload();
 assert(ui['class-picker'].open && !ui.camp.hidden);
 assert.deepEqual(saved.profile,settled);
 assert.equal(saved.profile.pet,'beagle');
+// Salvage a duplicate, equip the original, then enhance it in camp.
+function findButton(el,prefix) {
+  if (el.clickHandler && el.textContent?.startsWith(prefix)) return el;
+  for (const child of el.children ?? []) {
+    const button=findButton(child,prefix);
+    if (button) return button;
+  }
+}
+ui.stock.children.find(el=>el.title.includes('Iron Breastplate')).click();
+findButton(ui.compare,'Salvage extra').click();
+assert.equal(saved.profile.scrap,1);
+findButton(ui.compare,'Equip').click();
+ui['upgrade-gear'].click();
+const enhanceButton=findButton(ui.compare,'Enhance · 60g');
+assert.equal(enhanceButton.disabled,false);
+enhanceButton.click();
+assert.equal(saved.profile.scrap,0);
+assert.equal(saved.profile.gold,153);
+assert.equal(saved.profile.enhancements.iron,1);
+ui=await reload();
+assert.equal(saved.profile.loadouts.amazon.Armor,'iron');
 ui.descend.click();
+assert.equal(saved.run.enhancements.iron,1);
+assert.equal(saved.run.maxHp,44);
 assert(!saved.camp);
 assert.equal(saved.run.floor,1);
 assert.equal(saved.run.classId,'amazon');

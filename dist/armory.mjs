@@ -109,14 +109,73 @@ function describe(key,value) {
   return '+'+value+(effects[key].startsWith('%')?'':' ')+effects[key];
 }
 
+// Each design keeps its temper across rarity upgrades and shared loadouts.
+export const maxEnhancement=10;
+export function enhancementLevel(item,levels) {
+  const level=levels?.[item?.base];
+  return Number.isInteger(level) && level>0 && level<=maxEnhancement ? level : 0;
+}
+function enhancementStats(item,level) {
+  if (!level) return {};
+  const milestones=Number(level>=3)+Number(level>=6)+Number(level>=10);
+  switch (item.slot) {
+    case 'Weapon': return {
+      speed:level*2,attack:milestones,
+      ...(item.owner==='barbarian' ? {accuracy:level} : {}),
+      ...(item.owner==='necromancer' ? {minionDamage:milestones} : {})
+    };
+    case 'Armor': return {health:level*2,defense:milestones*3};
+    case 'Helm': return {defense:level*2,health:milestones*3};
+    case 'Ring': return {critChance:level,crit:milestones*2};
+  }
+}
+function statText(stats) {
+  return Object.entries(stats).filter(([,n])=>n).map(([key,n])=>describe(key,n)).join(' · ');
+}
+export function gearDetails(item,levels) {
+  const level=enhancementLevel(item,levels);
+  if (!level) return item;
+  return {...item,name:item.name+' +'+level,description:item.description+' · '+statText(enhancementStats(item,level))};
+}
+export function enhancementOffer(profile,id) {
+  const item=catalog[id];
+  if (!item || !profile.copies[id]) return null;
+  const level=enhancementLevel(item,profile.enhancements);
+  if (level===maxEnhancement) return null;
+  const gold=60+level*25, scrap=1+Math.floor(level/2);
+  const before=enhancementStats(item,level);
+  function gain(target,from) {
+    const result=enhancementStats(item,target);
+    for (const key in result) result[key]-=from[key] ?? 0;
+    return statText(result);
+  }
+  const milestone=[3,6,10].find(n=>n>level);
+  return {level:level+1,gold,scrap,ready:profile.gold>=gold && profile.scrap>=scrap,
+    gain:gain(level+1,before),milestone,preview:gain(milestone,enhancementStats(item,milestone-1))};
+}
+export function enhance(profile,id) {
+  const offer=enhancementOffer(profile,id);
+  if (!offer?.ready) return false;
+  profile.gold-=offer.gold;
+  profile.scrap-=offer.scrap;
+  profile.enhancements[catalog[id].base]=offer.level;
+  return true;
+}
+
 // Combine permanent gear stats without including workshop upgrades or temporary tactics.
-export function passiveBonuses(loadout) {
-  const totals = bonuses(loadout);
+export function bonusSources(loadout,key,levels) {
+  return Object.values(loadout).filter(id=>{
+    const item=catalog[id];
+    return item && (item.bonus[key] || enhancementStats(item,enhancementLevel(item,levels))[key]);
+  });
+}
+export function passiveBonuses(loadout,levels) {
+  const totals = bonuses(loadout,levels);
   const stats = ['attack','speed','health','defense','accuracy','critChance','crit','piercing','multishot',
     'minionSpeed','minionDamage','minionHp'];
   return stats.filter(key=>totals[key]).map(key=>({
     text:describe(key,totals[key]),
-    sources:Object.values(loadout).filter(id=>catalog[id]?.bonus[key]).map(id=>catalog[id].name)
+    sources:bonusSources(loadout,key,levels).map(id=>gearDetails(catalog[id],levels).name)
   }));
 }
 
@@ -178,10 +237,21 @@ export function collectDrops(profile,run) {
 }
 
 export const salvageValue = item => [15,30,55,95,160][item.tier];
-export function salvage(profile,id) {
-  if (!Object.hasOwn(catalog,id) || !(profile.copies[id] > 1)) return false;
-  profile.copies[id]--;
+export const scrapValue = item => [1,2,4,7,12][item.tier];
+export function canSalvage(profile,id) {
+  if (!profile.copies[id] || !Object.hasOwn(catalog,id)) return false;
+  if (profile.copies[id]>1) return true;
+  return !enhancementLevel(catalog[id],profile.enhancements) &&
+    !Object.values(profile.loadouts).some(set=>Object.values(set).includes(id));
+}
+export function salvage(profile,id,allowLast=false) {
+  if (!canSalvage(profile,id) || (profile.copies[id]===1 && !allowLast)) return false;
+  if (--profile.copies[id]===0) {
+    delete profile.copies[id];
+    profile.owned=profile.owned.filter(key=>key!==id);
+  }
   profile.gold += salvageValue(catalog[id]);
+  profile.scrap += scrapValue(catalog[id]);
   return true;
 }
 
@@ -193,7 +263,7 @@ export function commonSalvage(profile,slot=null) {
   for (const id of profile.owned) {
     const item=catalog[id];
     if (item.tier!==0 || (slot && item.slot!==slot)) continue;
-    const quantity=profile.copies[id]-(worn.has(id) ? 1 : 0);
+    const quantity=profile.copies[id]-(worn.has(id) || enhancementLevel(item,profile.enhancements) ? 1 : 0);
     if (quantity<1) continue;
     items.push({id,quantity});
     count+=quantity;
@@ -210,6 +280,7 @@ export function salvageCommons(profile,slot=null) {
   }
   profile.owned=profile.owned.filter(id=>profile.copies[id]);
   profile.gold+=sale.gold;
+  profile.scrap+=sale.count;
   return sale;
 }
 
@@ -331,7 +402,13 @@ export function readProfile(saved,random = Math.random,best = 0) {
   // Existing players get a one-time head start based on their saved record.
   const legacy = !Number.isSafeInteger(saved?.forgeXp) || saved.forgeXp<0;
   const forgeXp = legacy ? (best>=12 ? 65 : best>=7 ? 30 : best>=5 ? 10 : 0) : saved.forgeXp;
-  const profile = {version:3,forgeXp,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const scrap=Number.isSafeInteger(saved?.scrap) && saved.scrap>=0 ? saved.scrap : 0;
+  const enhancements={};
+  for (const id of owned) {
+    const level=enhancementLevel(catalog[id],saved?.enhancements);
+    if (level) enhancements[catalog[id].base]=level;
+  }
+  const profile = {version:3,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   const stock = saved?.stock;
   if (Array.isArray(stock) && stock.length===20 && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
     && new Set(stock.map(id=>catalog[id].base)).size===20
@@ -381,10 +458,15 @@ export function equip(profile,owner,id) {
   return true;
 }
 
-export function bonuses(loadout) {
+export function bonuses(loadout,levels) {
   const total = {};
   for (const id of Object.values(loadout ?? {})) {
-    for (const [key,value] of Object.entries(catalog[id]?.bonus ?? {})) total[key] = (total[key] ?? 0)+value;
+    const item=catalog[id];
+    if (!item) continue;
+    const level=enhancementLevel(item,levels);
+    for (const stats of [item.bonus,enhancementStats(item,level)]) {
+      for (const [key,value] of Object.entries(stats)) if (value) total[key]=(total[key] ?? 0)+value;
+    }
   }
   return total;
 }

@@ -612,3 +612,14 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 @media(max-width:455px) {
   #pets button {flex-direction:column;gap:2px;font-size:.7rem}
 }
+
+#forge-supplies {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin:0 0 7px}
+#scrap,.temper strong {color:var(--gold)}
+.item-tile em {position:absolute;bottom:0;left:0;background:#141524eb;color:#ffda82;font-style:normal;font-size:.68rem;padding:1px 2px}
+.temper {padding:8px;border:2px solid #976642;background:linear-gradient(#36292c,#211d29);margin-top:8px;line-height:1.4;color:#aff1cc}
+.temper-track {display:grid;gap:3px;grid-template-columns:repeat(10,1fr);margin:5px 0 7px}
+.temper-track i {height:8px;background:#12121d;border:1px solid #665061}
+.temper-track i:is(:nth-child(3),:nth-child(6),:last-child) {border-color:var(--gold)}
+.temper-track .filled {background:linear-gradient(#ffe594 50%,#d88336 50%)}
+.temper-track .next {background:#935d39}
+.temper button {width:100%;font-size:.83rem;margin:6px 0;padding:6px 2px}
