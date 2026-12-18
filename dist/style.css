@@ -156,8 +156,14 @@ button:disabled {opacity:.48;cursor:default}
 .meter i {width:100%;height:100%;display:block;background:linear-gradient(#e37f78 0 38%,#b04b50 38%)}
 .viewport {position:relative;height:clamp(350px,64dvh,650px);overflow:hidden;background:#100e19}
 canvas {display:block;width:100%;height:100%;image-rendering:pixelated}
-.report {min-width:0}
-#activity {font-weight:650;line-height:1.2}
+.report {flex:1;min-width:0;container-type:inline-size}
+#activity {
+  font-weight:650;
+  line-height:1.2;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
 .record {display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.875rem;margin-top:4px}
 #menu-button {flex:none;min-width:78px}
 #game-menu {width:min(calc(100% - 22px),380px);text-align:center}
@@ -426,7 +432,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   dialog {padding:13px}
   .shop-row {gap:5px}
   .shop-buy {padding-inline:5px}
-  #activity {font-size:.875rem}
+  #activity {font-size:.8rem;font-size:clamp(.75rem,4.5cqi,.875rem)}
 }
 @media(max-width:650px) {
   .stat {font-size:.77rem;padding:5px 6px}
