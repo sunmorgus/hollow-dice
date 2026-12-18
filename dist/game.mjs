@@ -1704,6 +1704,18 @@ function advanceRun(run,dt,random) {
   }
   const room = run.rooms.find(room => inRoom(hero,room));
   enterRoom(run,room);
+  // The doorway approach normally clears the path and sends us past the tonic.
+  // Keep this short detour local to the entrance, including after a save reload.
+  const tonic = run.floor % BOSS_INTERVAL === 0 && run.arenaLayout === GRAND_ARENA
+    && run.roomLayout === ENTRY_ROOMS && room === run.rooms.at(-1) && run.chests[0];
+  const gettingTonic = tonic && !tonic.opened && tonic.reward === 'Tonic' && gap(hero,tonic) <= 3;
+  if (gettingTonic) {
+    hero.approach = null;
+    if (run.goal?.target !== tonic) {
+      run.goal = {kind:'chest',target:tonic};
+      run.path = [tonic];
+    }
+  }
   if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
   if (run.revival && (run.revival.time -= dt) <= 0) run.revival = null;
   const protectionBeforeCombat = run.hp + run.defense;
@@ -1733,8 +1745,8 @@ function advanceRun(run,dt,random) {
   if (caster?.kind === 'boss') enrageBoss(run,caster);
   const priority = caster?.hasCast ? caster : firstMinion;
   const range = heroClass(run.classId).range;
-  const ranged = range ? rangedEngagement(run,room,range,priority) : null;
-  if (!hero.approach && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
+  const ranged = range && !gettingTonic ? rangedEngagement(run,room,range,priority) : null;
+  if (!gettingTonic && !hero.approach && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
   if (run.phase === 'skill') return run;
   enemyStrikes(run,run.ally ? attackers : nearby,dt,random);
   if (run.phase !== 'running') return run;
@@ -1752,7 +1764,7 @@ function advanceRun(run,dt,random) {
     if (distance <= dt * 4.8) hero.approach = null;
     return run;
   }
-  if (nearby.length || rangedActed) return run;
+  if (!gettingTonic && (nearby.length || rangedActed)) return run;
   if (priority) {
     moveToward(hero,priority,dt * 4.8);
     return run;
