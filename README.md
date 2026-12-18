@@ -4,6 +4,12 @@ Hollow Dice is a browser-based dungeon crawler. Your hero explores, fights, and 
 
 [Play Hollow Dice](https://hollow-dice.sunmorgus.chatgpt.site) · The hosted game requires ChatGPT sign-in.
 
+## Install in Chrome
+
+Open the game directly in Chrome. Choose **Menu → Install Hollow Dice** for an install prompt or device-specific steps. On iPhone, use **Share → Add to Home Screen**. Launch the game from its icon. The hosted game still needs a connection and may ask you to sign in again. Saves are local, so check the installed app before deleting any browser data.
+
+Run `node tests/install.mjs` to check the manifest, icons and simulated browser prompts.
+
 ## Run locally
 
 You need Git, Python 3, and a web browser. The game is a static site with plain JavaScript, HTML, and CSS.

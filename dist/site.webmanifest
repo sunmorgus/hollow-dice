@@ -1,6 +1,11 @@
 {
   "name": "Hollow Dice",
   "short_name": "Hollow Dice",
+  "id": "./",
+  "scope": "./",
+  "description": "Explore dungeons, roll dice and collect gear with Thteve the husky.",
+  "categories": ["games"],
+  "prefer_related_applications": false,
   "start_url": "./",
   "display": "standalone",
   "background_color": "#121327",

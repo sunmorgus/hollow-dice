@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const asset=path=>readFileSync(new URL('../dist/'+path,import.meta.url));
+const manifest=JSON.parse(asset('site.webmanifest'));
+assert.equal(manifest.display,'standalone');
+assert.equal(manifest.id,manifest.start_url);
+assert.equal(manifest.scope,'./');
+for (const size of [192,512]) {
+  const icon=manifest.icons.find(i=>i.sizes===size+'x'+size);
+  const png=asset(icon.src);
+  assert.equal(png.readUInt32BE(16),size);
+  assert.equal(png.readUInt32BE(20),size);
+}
+const html=asset('index.html').toString();
+assert.match(html,/rel="manifest" href="site.webmanifest" crossorigin="use-credentials"/);
+assert.match(html,/src="install.mjs"/);
+const events={};
+const button={hidden:true,addEventListener:(name,handler)=>events[name]=handler};
+const media={matches:false,addEventListener:(name,handler)=>events[name]=handler};
+const steps={};
+let dialogs=0;
+const elements={'install-game':button,'install-steps':steps,'install-help':{showModal(){dialogs++}}};
+for (const id of Object.keys(elements)) assert(html.includes('id="'+id+'"'));
+globalThis.document={getElementById:id=>elements[id]};
+globalThis.window={matchMedia:()=>media,addEventListener:(name,handler)=>events[name]=handler};
+Object.defineProperty(globalThis,'navigator',{value:{userAgent:'iPhone'}});
+await import('../dist/install.mjs');
+assert(!button.hidden);
+await events.click();
+assert.match(steps.textContent,/Add to Home Screen/);
+navigator.userAgent='Android';
+await events.click();
+assert.match(steps.textContent,/Add to Home screen/);
+navigator.userAgent='Chrome';
+await events.click();
+assert.match(steps.textContent,/Install page as app/);
+media.matches=true;
+events.change();
+assert(button.hidden);
+media.matches=false;
+events.change();
+let prompts=0;
+for (const outcome of ['dismissed','accepted']) {
+  events.beforeinstallprompt({preventDefault(){},prompt(){prompts++},userChoice:Promise.resolve({outcome})});
+  await events.click();
+  assert.equal(button.hidden,outcome==='accepted');
+  assert(!button.disabled);
+}
+assert.equal(dialogs,3);
+assert.equal(prompts,2);
+events.appinstalled();
+assert(button.hidden);
+console.log('Install metadata, icons, fallback instructions and prompt events passed');

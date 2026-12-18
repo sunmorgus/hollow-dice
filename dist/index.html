@@ -12,7 +12,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Hollow Dice">
-  <link rel="manifest" href="site.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
+  <script type="module" src="install.mjs"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -89,9 +92,19 @@
         <button class="quiet" data-speed="2">2×</button>
       </div>
       <button id="help" class="quiet" aria-haspopup="dialog">How to play</button>
+      <button id="install-game" class="quiet" hidden>Install Hollow Dice</button>
       <button id="restart" class="quiet" aria-haspopup="dialog">Reset run</button>
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset deepest floor</button>
     </div>
+  </dialog>
+  <dialog id="install-help" aria-labelledby="install-title">
+    <form method="dialog">
+      <h2 id="install-title">Install Hollow Dice</h2>
+      <p id="install-steps"></p>
+      <p>Open the game directly in Chrome if you’re viewing it inside another app. You may need to sign in again.</p>
+      <p>Progress is stored locally. Keep your original browser data until you’ve checked your gear in the app.</p>
+      <button class="primary" autofocus>Back to menu</button>
+    </form>
   </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog">
