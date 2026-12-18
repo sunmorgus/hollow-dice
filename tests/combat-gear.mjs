@@ -63,3 +63,27 @@ const unarmored=duel(['breach'],'knight',0);
 tick(unarmored,1/60,()=>.5);
 assert(!unarmored.gearNotice);
 console.log('Gear feedback and attack timing passed');
+
+function volley(id,roll,distance=1.6) {
+  const r=duel([id],'amazon');
+  r.enemies.push({...r.enemies[0],x:r.hero.x+distance});
+  r.fireArrows=1;
+  tick(r,1/60,()=>roll);
+  return r;
+}
+const double=volley('gale',.2);
+assert.equal(double.shots.length,2);
+assert.deepEqual(double.shots.map(s=>s.target),[0,1]);
+assert(double.shots.every(s=>s.fire && s.hit));
+assert.equal(double.fireArrows,0);
+assert.match(double.gearNotice.text,/Multishot/);
+for(let i=0;i<8;i++) tick(double,1/60,()=>.5);
+assert(double.enemies.every(e=>e.hp<e.maxHp));
+assert.equal(volley('gale',.25).shots.length,1);
+assert.equal(volley('gale-4',.44).shots.length,2);
+assert.equal(volley('gale',.1,8).shots.length,1);
+assert.equal(volley('wind',.1).shots.length,1);
+const solo=duel(['gale'],'amazon');
+tick(solo,1/60,()=>.1);
+assert.equal(solo.shots.length,1);
+console.log('Multishot chance, range, separate targets and shared Burn charge passed');

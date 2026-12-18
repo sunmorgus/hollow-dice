@@ -922,7 +922,7 @@ function advanceCooldown(remaining,dt) {
   return remaining > 0 ? remaining-dt : 0;
 }
 
-function strike(run,enemy,random) {
+function strike(run,enemy,random,room) {
   const hero = run.hero;
   if (Math.abs(enemy.x - hero.x) > .01) hero.facing = Math.sign(enemy.x - hero.x);
   if (run.cooldown > 0 || enemy.rising) return;
@@ -936,7 +936,8 @@ function strike(run,enemy,random) {
   if (tactics?.quick) tactics.quick--;
   const aim = random()*100;
   const hit = aim < stats.accuracy;
-  const assisted = hit && aim >= weapon.accuracy + run.gear.accuracy * UPGRADES.accuracy.amount;
+  const unassisted = weapon.accuracy + run.gear.accuracy * UPGRADES.accuracy.amount;
+  const assisted = hit && aim >= unassisted;
   if (!hit && !weapon.range) {
     flash(run,enemy,'Miss','#cedbd1');
     return;
@@ -945,9 +946,21 @@ function strike(run,enemy,random) {
     // Capture the bonus at launch, including the final charged arrow.
     const fire = weapon.animation === 'bow' && run.fireArrows > 0;
     if (fire) run.fireArrows--;
-    // Store the target by index so a shot survives saving and resuming.
-    run.shots.push({x:hero.x,y:hero.y,target:run.enemies.indexOf(enemy),kind:weapon.animation,fire,
-      hit:hit ? heroDamage(run,enemy,stats,tactics,random,assisted) : null});
+    // A volley spends one Burn charge. Each projectile rolls independently,
+    // and only the primary arrow uses limited boss tactics.
+    function launch(target,roll,boost) {
+      const damage = roll < stats.accuracy
+        ? heroDamage(run,target,stats,boost,random,roll>=unassisted) : null;
+      run.shots.push({x:hero.x,y:hero.y,target:run.enemies.indexOf(target),kind:weapon.animation,fire,hit:damage});
+    }
+    launch(enemy,aim,tactics);
+    if (weapon.animation==='bow' && run.perks?.multishot) {
+      const second = rangedEngagement(run,room,weapon.range,null,enemy).target;
+      if (second && random()*100 < run.perks.multishot) {
+        launch(second,random()*100,null);
+        gearCue(run,'multishot','Multishot · 2 arrows',4);
+      }
+    }
     return;
   }
   hitEnemy(run,enemy,heroDamage(run,enemy,stats,tactics,random,assisted),random);
@@ -1262,13 +1275,13 @@ function advanceHeroShots(run,room,dt,random) {
   });
 }
 
-function rangedEngagement(run,room,range,priority) {
+function rangedEngagement(run,room,range,priority,exclude) {
   let target = null;
   let threat = null;
   let closest = range;
   let danger = 3.25;
   for (const enemy of run.enemies) {
-    if (!enemy.hp || enemy.rising || enemy.seated) continue;
+    if (enemy === exclude || !enemy.hp || enemy.rising || enemy.seated) continue;
     const distance = gap(run.hero,enemy);
     if (!inRoom(enemy,room) && (!enemy.pursuing || !canPursueOutsideRoom(enemy)
         || distance > range || !clearShot(run.map,run.hero,enemy))) continue;
@@ -1341,7 +1354,7 @@ function actRanged(run,ranged,priority,room,dt,random,tookDamage) {
   if (hero.reposition && room && !hero.repositionedRooms) hero.repositionedRooms = [room.cell];
   if (advanceReposition(hero,dt)) return true;
   if (ranged.target) {
-    strike(run,ranged.target,random);
+    strike(run,ranged.target,random,room);
     return true;
   }
   if (priority) {

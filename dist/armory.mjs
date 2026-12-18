@@ -43,7 +43,7 @@ design('breach','Weapon','Gatebreaker',205,{piercing:2,crit:3},'knight','knight-
 design('mercy','Weapon','Mercy’s Edge',220,{prayerShield:2,heal:2},'knight','oath','ice','cross');
 
 design('wind','Weapon','Windrunner',195,{speed:15},'amazon','amazon-iron','jade','fletch');
-design('gale','Weapon','Storm Recurve',185,{critChance:6,crit:2},'amazon','amazon-iron','violet','barb');
+design('gale','Weapon','Storm Recurve',185,{critChance:6,crit:2,multishot:25},'amazon','amazon-iron','violet','barb');
 design('ashfall','Weapon','Ashfall',235,{fire:2,arrows:1},'amazon','ember','ruby','fletch');
 design('quill','Weapon','Steel Quill',205,{piercing:2,accuracy:4},'amazon','amazon-iron','ice','spike');
 
@@ -103,7 +103,7 @@ const originals = Object.values(catalog);
 const increment = {tonic:2.5,health:3,defense:4,accuracy:2,minionHp:2,speed:3,minionSpeed:5,critChance:2,chestGold:3};
 function describe(key,value) {
   const effects = {speed:'% attack speed',minionSpeed:'% minion attack speed',
-    critChance:'% crit chance',tonic:'% max HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
+    critChance:'% crit chance',multishot:'% Multishot chance',tonic:'% max HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
     heal:'HP per Prayer',arrows:'arrows per Burn',swings:'swings per Shout',minionDamage:'minion damage',
     prayerShield:'shield per Prayer',fire:'fire arrow attack',shout:'Shout attack',minionHp:'minion HP',attack:'attack'};
   return '+'+value+(effects[key].startsWith('%')?'':' ')+effects[key];
@@ -112,7 +112,7 @@ function describe(key,value) {
 // Combine permanent gear stats without including workshop upgrades or temporary tactics.
 export function passiveBonuses(loadout) {
   const totals = bonuses(loadout);
-  const stats = ['attack','speed','health','defense','accuracy','critChance','crit','piercing',
+  const stats = ['attack','speed','health','defense','accuracy','critChance','crit','piercing','multishot',
     'minionSpeed','minionDamage','minionHp'];
   return stats.filter(key=>totals[key]).map(key=>({
     text:describe(key,totals[key]),
@@ -129,6 +129,7 @@ for (const base of originals) {
     const id = base.id+'-'+tier;
     const bonus = {...base.bonus};
     bonus[key] += increment[key] ?? 1;
+    if (bonus.multishot) bonus.multishot += 5*tier;
     if (tier >= 2) {
       if (bonus.health && !bonus.defense) bonus.defense = 5;
       else bonus.health = (bonus.health ?? 0)+4;
