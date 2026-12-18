@@ -572,6 +572,12 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .found-gear small,.found-gear span {display:block;color:var(--muted);font-size:.74rem}
 #earnings {max-height:120px;overflow:auto}
 
+#forge {background:#211d29;border:2px solid #805e4e;padding:6px 8px;margin:8px 0;color:var(--muted);font-size:.78rem}
+#forge>div:first-child {display:flex;justify-content:space-between;color:var(--gold)}
+.forge-track {background:#110f1a;border:1px solid #906949;margin:4px 0}
+#forge-fill {height:6px;background:linear-gradient(#ffe595 50%,#db8b45 50%)}
+.forge-preview strong {color:var(--tier)}
+.forge-preview button {width:100%;margin-top:5px;font-size:.82rem}
 #stock-info {font-size:.76rem;color:var(--muted);margin:-3px 0 5px}
 #stock-info:not([hidden]) + #stock:not([hidden]) {--tile:62px;grid-template-columns:repeat(4,minmax(0,1fr));max-height:none}
 #stock-info:not([hidden]) + #stock canvas {width:46px;height:46px;margin:0 auto}

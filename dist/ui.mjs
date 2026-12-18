@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { companions, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -42,7 +42,7 @@ try {
   stored = null;
 }
 let run = restore(stored?.run) ?? startRun();
-const profile = readProfile(stored?.profile);
+const profile = readProfile(stored?.profile,Math.random,floorRecord(stored ?? {}).best);
 if (!profile.lastClass && stored?.run && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
   profile.lastClass = stored.run.classId;
 }
@@ -442,6 +442,8 @@ function render(remaining = enemiesLeft(run)) {
     listGear(byId('earnings'),run.drops,'Added to inventory');
     byId('overlay-title').textContent = run.message || `Fell on floor ${run.floor}`;
     byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · +${run.gold} gold · ${profile.gold} in wallet`;
+    const rank=forgeRank(profile);
+    byId('overlay-copy').append(node('br'),`Forge ${rank.level} · +${run.floor-1} XP`+(rank.goal ? ` · ${profile.forgeXp}/${rank.goal}` : ' · Max rank'));
     byId('enter').textContent = 'Return to camp';
   } else {
     byId('overlay-title').textContent = 'The descent';
@@ -629,7 +631,14 @@ function renderArmory(message = '') {
   byId('inventory-tab').setAttribute('aria-pressed',String(stash));
   byId('shop-tab').setAttribute('aria-pressed',String(!stash));
   byId('all-slots').hidden = !selectedSlot;
+  const rank=forgeRank(profile);
+  byId('forge-level').textContent='Forge rank '+rank.level;
+  byId('forge-xp').textContent=rank.goal ? profile.forgeXp+' / '+rank.goal+' XP' : 'Max rank';
+  const progress=rank.goal ? (profile.forgeXp-rank.xp)/(rank.goal-rank.xp) : 1;
+  byId('forge-fill').style.width=progress*100+'%';
+  byId('forge-next').textContent=rank.goal ? 'Next · '+rank.next : 'Epic guaranteed in every slot';
   byId('stock-info').hidden = stash;
+  byId('stock-info').textContent='Per slot · '+tiers[rank.low].name+'+ and '+tiers[rank.high].name+'+';
   byId('pack-tools').hidden = !stash || !profile.owned.length;
   if (stash) {
     byId('sort-rarity').textContent=profile.commonsFirst ? 'Sort · Common first' : 'Sort · Rarest first';
@@ -744,6 +753,28 @@ function renderArmory(message = '') {
     controls.append(sell);
   }
   compare.append(controls);
+  const offer=stash && usable && forgeOffer(profile,item.id);
+  if (offer) {
+    const {next,level}=offer;
+    const preview=node('div');
+    preview.className='versus forge-preview';
+    paintTier(preview,next);
+    preview.append(node('strong',tiers[next.tier].name+' '+next.name),node('small',next.description));
+    if (rank.level<level) {
+      preview.append(node('small','Unlock at forge rank '+level));
+    } else {
+      const make=node('button','Forge & equip · '+next.cost+'g');
+      make.disabled=profile.gold<next.cost;
+      make.addEventListener('click',()=>{
+        if (!forge(profile,selectedClass,item.id)) return;
+        selectedItem=next.id;
+        persist();
+        renderArmory(tiers[next.tier].name+' '+next.name+' equipped. Original kept.');
+      });
+      preview.append(make);
+    }
+    compare.append(preview);
+  }
   if (!owned && profile.gold < item.cost) compare.append(node('small','Need '+(item.cost-profile.gold)+' more gold'));
 }
 

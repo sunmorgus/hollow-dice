@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {catalog,equip,finishRun,readProfile,shopOffers,slots} from '../dist/armory.mjs';
+import {catalog,equip,finishRun,readProfile,shopOffers,slots,forge,forgeOffer,forgeRank} from '../dist/armory.mjs';
 import {startRun,restore,snapshot} from '../dist/game.mjs';
 
 let seed = 79;
@@ -43,3 +43,57 @@ for (let i=0;i<200;i++) {
 }
 assert.equal(seen.size,60);
 console.log('200 shop rotations passed');
+
+function checkStock(p,low,high) {
+  for(const owner of ['knight','amazon','barbarian','necromancer']) {
+    for(const slot of slots) {
+      const items=shopOffers(p,owner).filter(item=>item.slot===slot);
+      assert.equal(items.length,2);
+      assert(items.every(item=>item.tier>=low && item.tier<=3));
+      assert(items.some(item=>item.tier>=high));
+    }
+  }
+}
+const legacy=copy(profile);
+delete legacy.forgeXp;
+const migrated=readProfile(legacy,noRoll,8);
+assert.equal(forgeRank(migrated).level,3);
+checkStock(migrated,1,2);
+assert.deepEqual(migrated.stock.map(id=>catalog[id].base),legacy.stock.map(id=>catalog[id].base));
+assert.deepEqual(readProfile(copy(migrated),noRoll,0),migrated);
+assert.deepEqual(readProfile(copy(migrated),noRoll,13),migrated);
+for(const [xp,level,low,high] of [[0,1,0,1],[10,2,1,1],[30,3,1,2],[65,4,2,2],[120,5,2,3]]) {
+  const p=readProfile({forgeXp:xp},rng);
+  assert.equal(forgeRank(p).level,level);
+  for(let n=0;n<20;n++) {
+    checkStock(p,low,high);
+    finishRun(p,startRun(n+1),rng);
+    assert.equal(p.forgeXp,xp);
+  }
+}
+const p=readProfile({forgeXp:23,owned:['iron-1','gale'],loadouts:{amazon:{Armor:'iron-1'}},gold:2000},rng);
+assert(!forge(p,'knight','iron-1'));
+const lost=startRun(1);
+lost.phase='lost';
+lost.floor=8;
+finishRun(p,lost,rng);
+finishRun(p,restore(copy(snapshot(lost))),noRoll);
+assert.equal(p.forgeXp,30);
+checkStock(p,1,2);
+assert(!forge(p,'knight','gale'));
+assert(!forge(p,'knight','steel'));
+assert(!forge({...p,gold:0},'knight','iron-1'));
+assert(forge(p,'knight','iron-1'));
+assert.equal(p.gold,2000-catalog['iron-2'].cost);
+assert.equal(p.loadouts.amazon.Armor,'iron-1');
+assert.equal(p.loadouts.knight.Armor,'iron-2');
+assert.equal(p.copies['iron-1'],1);
+assert.equal(p.copies['iron-2'],1);
+assert(!forge(p,'knight','iron-2'));
+p.forgeXp=65;
+assert(forge(p,'knight','iron-2'));
+assert.equal(forgeOffer(p,'iron-3'),null);
+assert.equal(startRun(2,'knight',p).maxHp,startRun(2,'knight').maxHp+catalog['iron-2'].bonus.health+5);
+assert.equal(catalog['knight-iron-3'].bonus.attack,catalog['knight-iron-2'].bonus.attack+1);
+assert.deepEqual(readProfile(copy(p),noRoll),p);
+console.log('Forge ranks, migration, class stock, purchases and reloads passed');

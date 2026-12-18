@@ -52,7 +52,7 @@ r.phase='skill';
 assert(rollSkill(r,()=>.8));
 assert.equal(r.shoutAttacks,9);
 assert.equal(r.defense,7);
-assert.equal(heroStats(r).attack,20);
+assert.equal(heroStats(r).attack,21); // Includes the Epic weapon bonus carried into Legendary.
 r.phase='shop';
 assert.equal(leaveShop(r).defense,10);
 

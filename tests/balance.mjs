@@ -1,8 +1,10 @@
-// node tests/balance.mjs [runs per build] [class] [first seed] [class-build|offense|hybrid|progression]
+// node tests/balance.mjs [runs per build] [class] [first seed] [class-build|offense|hybrid|progression|forge]
 import {startRun,tick,upgradeGear,leaveShop,HERO_CLASSES} from '../dist/game.mjs';
 import {equip,readProfile} from '../dist/armory.mjs';
 const count = Number(process.argv[2] ?? 100);
 const first = Number(process.argv[4] ?? 1);
+const forge = process.argv[5]==='forge';
+const limit = forge ? 12 : 7;
 const builds = {
   knight:['thorn','bastion','relic','haste'],
   amazon:['wind','silk','quiver','haste'],
@@ -19,7 +21,7 @@ function simulate(owner,items,seed) {
   let purchases=0, enteredWithAlly=false, allyAttacked=false;
 
   for (let t=0;t<60*1200;t++) {
-    if (run.floor>6 || run.phase==='lost') return {floor:run.floor,purchases,enteredWithAlly,allyAttacked};
+    if (run.floor>=limit || run.phase==='lost') return {floor:run.floor,purchases,enteredWithAlly,allyAttacked};
     if (run.phase==='shop') {
       const priority=run.hp<run.maxHp*.8 ? ['health','defense','attack'] : ['defense','attack','health'];
       for(const stat of priority) if (upgradeGear(run,stat)) purchases++;
@@ -28,7 +30,7 @@ function simulate(owner,items,seed) {
     if (run.phase!=='running') throw Error(run.phase);
     const floor=run.floor;
     const cooldown=run.ally?.cooldown ?? 0;
-    run=tick(run,1/60,random);
+    run=tick(run,1/60,forge ? undefined : random);
     if (floor===5 && run.floor===6) enteredWithAlly=!!run.ally;
     if (floor===6 && run.ally?.cooldown>cooldown) allyAttacked=true;
   }
@@ -59,7 +61,8 @@ for (const owner of process.argv[3] && process.argv[3]!=='all' ? [process.argv[3
     epic:common.map(id=>id+'-3'),legendary:common.map(id=>id+'-4'),
   };
   for (const [name,items] of Object.entries(options)) {
-    const floors = Array(8).fill(0);
+    if (forge && !['uncommon','rare','epic','legendary'].includes(name)) continue;
+    const floors = Array(limit+1).fill(0);
     let buys=0,withAlly=0,attacked=0;
     for(let i=first;i<first+count;i++) {
       const {floor,purchases,enteredWithAlly,allyAttacked}=simulate(owner,items,i);
@@ -68,6 +71,6 @@ for (const owner of process.argv[3] && process.argv[3]!=='all' ? [process.argv[3
       if (enteredWithAlly) withAlly++;
       if (allyAttacked) attacked++;
     }
-    console.log(owner,name,count,'floors 1-7',floors.slice(1).join(','),'cleared',floors[7],'buys',buys,'ally entered',withAlly,'ally attacked',attacked);
+    console.log(owner,name,count,'floors 1-'+limit,floors.slice(1).join(','),'cleared',floors.slice(forge ? 9 : 7).reduce((sum,n)=>sum+n,0),'buys',buys,'ally entered',withAlly,'ally attacked',attacked);
   }
 }

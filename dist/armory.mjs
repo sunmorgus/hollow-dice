@@ -135,6 +135,8 @@ for (const base of originals) {
       else bonus.health = (bonus.health ?? 0)+4;
     }
     if (tier >= 3) {
+      if (base.slot==='Weapon') bonus.attack = (bonus.attack ?? 0)+1;
+      if (base.slot==='Armor') bonus.health = (bonus.health ?? 0)+5;
       if (bonus.crit && !bonus.accuracy) bonus.accuracy = 3;
       else bonus.crit = (bonus.crit ?? 0)+2;
     }
@@ -221,18 +223,63 @@ export function choices(owner,slot) {
   return originals.filter(i => i.slot === slot && (!i.owner || i.owner === owner));
 }
 
+// XP is shared across classes. Only cleared floors count, so restarting
+// in the entrance cannot advance the forge.
+const ranks = [
+  {xp:0,   low:0, high:1, epic:.05, next:'Uncommon forging'},
+  {xp:10,  low:1, high:1, epic:.08, next:'Rare in every slot'},
+  {xp:30,  low:1, high:2, epic:.12, next:'Epic forging'},
+  {xp:65,  low:2, high:2, epic:.30, next:'Epic in every slot'},
+  {xp:120, low:2, high:3, epic:.50},
+];
+export function forgeRank(profile) {
+  const index = ranks.findLastIndex(r=>profile.forgeXp>=r.xp);
+  return {...ranks[index],level:index+1,goal:ranks[index+1]?.xp};
+}
+
+// Commission a higher tier directly, keeping the original for other builds.
+export function forgeOffer(profile,id) {
+  const item=catalog[id];
+  if (!item || !profile.owned.includes(id)) return null;
+  for (let tier=item.tier+1;tier<=3;tier++) {
+    const next=catalog[item.base+'-'+tier];
+    if (!profile.owned.includes(next.id)) return {next,level:tier+1};
+  }
+  return null;
+}
+
+export function forge(profile,owner,id) {
+  const offer=forgeOffer(profile,id);
+  if (!offer || forgeRank(profile).level<offer.level || !classes.includes(owner)) return false;
+  const {next}=offer;
+  if ((next.owner && next.owner!==owner) || profile.gold<next.cost) return false;
+  profile.gold-=next.cost;
+  profile.owned.push(next.id);
+  profile.copies[next.id]=1;
+  profile.loadouts[owner][next.slot]=next.id;
+  return true;
+}
+
+function variant(profile,base,tier,minimum) {
+  const ids=[];
+  for (let n=tier;n<=3;n++) ids.push(n ? base+'-'+n : base);
+  for (let n=tier-1;n>=minimum;n--) ids.push(n ? base+'-'+n : base);
+  return ids.find(id=>!profile.owned.includes(id)) ?? ids[0];
+}
+
 // One stock list per visit. Shared offers are identical for all four classes.
 function restock(profile,random) {
+  const rank = forgeRank(profile);
   const old = new Set((profile.stock ?? []).map(id=>catalog[id]?.base));
   const stock = [];
-  function offer(slot,owner,common = false) {
+  function offer(slot,owner,basic = false) {
     const available = originals.filter(i=>i.slot===slot && i.owner===owner && !old.has(i.id)
       && !stock.some(id=>catalog[id].base===i.id));
     const base = available[Math.floor(random()*available.length)];
     const roll = random();
-    const tier = common ? 0 : roll < .05 ? 3 : roll < .28 ? 2 : 1;
-    const variants = [tier,1,0,2,3].map(n=>n ? base.id+'-'+n : base.id);
-    stock.push(variants.find(id=>!profile.owned.includes(id)) ?? variants[0]);
+    const minimum = basic ? rank.low : rank.high;
+    const tier = basic ? minimum : Math.max(minimum,roll < rank.epic ? 3 : roll < .28 ? 2 : 1);
+    stock.push(variant(profile,base.id,tier,minimum));
   }
   for (const owner of classes) {
     offer('Weapon',owner,true);
@@ -251,6 +298,7 @@ function restock(profile,random) {
 export function finishRun(profile,run,random = Math.random) {
   if (run.shopRefreshed) return;
   collectDrops(profile,run);
+  profile.forgeXp += Math.max(0,run.floor-1);
   profile.rotation++;
   restock(profile,random);
   run.shopRefreshed = true;
@@ -261,7 +309,7 @@ export function shopOffers(profile,owner) {
     .filter(item=>item.slot===slot && (!item.owner || item.owner===owner)));
 }
 
-export function readProfile(saved,random = Math.random) {
+export function readProfile(saved,random = Math.random,best = 0) {
   const owned = [...new Set((Array.isArray(saved?.owned) ? saved.owned : [])
     .filter(id => typeof id === 'string' && Object.hasOwn(catalog,id)))];
   const loadouts = {};
@@ -280,7 +328,10 @@ export function readProfile(saved,random = Math.random) {
   const lastClass = classes.includes(saved?.lastClass) ? saved.lastClass : null;
   const rotation = Number.isSafeInteger(saved?.rotation) && saved.rotation >= 0 ? saved.rotation : 0;
   const pet = typeof saved?.pet==='string' && Object.hasOwn(companions,saved.pet) ? saved.pet : 'husky';
-  const profile = {version:3,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  // Existing players get a one-time head start based on their saved record.
+  const legacy = !Number.isSafeInteger(saved?.forgeXp) || saved.forgeXp<0;
+  const forgeXp = legacy ? (best>=12 ? 65 : best>=7 ? 30 : best>=5 ? 10 : 0) : saved.forgeXp;
+  const profile = {version:3,forgeXp,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   const stock = saved?.stock;
   if (Array.isArray(stock) && stock.length===20 && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
     && new Set(stock.map(id=>catalog[id].base)).size===20
@@ -289,6 +340,18 @@ export function readProfile(saved,random = Math.random) {
       return item.slot===slot && (!item.owner || item.owner===owner);
     }).length===2))) {
     profile.stock = [...stock];
+    if (legacy && forgeXp) {
+      // Preserve the designs of the current rotation while raising its tiers.
+      const rank=forgeRank(profile);
+      const first=new Set();
+      profile.stock=stock.map(id=>{
+        const {slot,owner,base,tier}=catalog[id];
+        const group=slot==='Weapon' ? owner : slot;
+        const minimum=first.has(group) ? rank.high : rank.low;
+        first.add(group);
+        return tier>=minimum ? id : variant(profile,base,minimum,minimum);
+      });
+    }
   } else restock(profile,random);
   return profile;
 }
