@@ -112,10 +112,26 @@ const companionLines = {
 const petLines = {
   husky:companionLines,
   beagle:{
-    ready:["I found the trail. It's mostly crumbs."],
-    resume:["Hold on. I need to smell this floor again.","That chest smelled like ham. I stand by it."],
-    choose:["Pick the one with snacks in their pockets."],
-    lost:["I can sniff our way back. Give me a minute.","I buried a biscuit on floor one. All is well."],
+    ready:[
+      "Mommy said leave it. I left the box.",
+      "Is Mommy coming? I saved her a spot. On me.",
+    ],
+    resume:[
+      "Shhh. I heard Mommy blow her nose.",
+      "Booooo! It’s me. I got stuck in a tissue.",
+      "A whole box of tissues? No thanks. I like ’em used.",
+      "Did Mommy ask about me? What exactly did she say?",
+      "I haunt the hallway till Mommy comes out of the bathroom.",
+    ],
+    choose:[
+      "I choose Mommy. What do you mean she’s not on the list?",
+      "Who’s got a used tissue in their pocket? Be honest.",
+    ],
+    lost:[
+      "Can we go home now? I miss Mommy.",
+      "I saw a light. Then I heard Mommy sneeze. Came right back.",
+      "Need a tissue? I’ll wait till you’re done.",
+    ],
   },
   demon:{
     ready:["By royal decree, the warmest rock by the fire is mine."],

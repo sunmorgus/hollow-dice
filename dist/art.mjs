@@ -1434,7 +1434,23 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     } else if (item === husky) {
       const phase = pet==='demon' ? item.stride : time*20;
       const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(phase))) : 0;
+      // A brief spectral fade, staggered by floor without using combat RNG.
+      const haunt = pet==='beagle' && !reducedMotion ? (time+run.floor*7)%31 : 0;
+      const mist = haunt>28 ? Math.sin((haunt-28)*Math.PI/3) : 0;
+      if (mist) {
+        ctx.save();
+        ctx.globalAlpha *= 1-.45*mist;
+      }
       sprite(item,pet,pet==='demon' ? garyScale : 5/3,trot,item.facing);
+      if (mist) {
+        const [x,y]=coordinates(item);
+        ctx.globalAlpha=mist*.85;
+        for (let i=0;i<3;i++) {
+          const lift=((haunt-28)*.7+i/3)%1;
+          box(x+(i-1)*18+3*Math.sin(lift*6+i),y-9-30*lift,2,3,'#aff5ff');
+        }
+        ctx.restore();
+      }
     } else if (item === hero) {
       const pos = sprite(hero,run.classId ?? 'knight',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
