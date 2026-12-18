@@ -97,3 +97,20 @@ assert.equal(startRun(2,'knight',p).maxHp,startRun(2,'knight').maxHp+catalog['ir
 assert.equal(catalog['knight-iron-3'].bonus.attack,catalog['knight-iron-2'].bonus.attack+1);
 assert.deepEqual(readProfile(copy(p),noRoll),p);
 console.log('Forge ranks, migration, class stock, purchases and reloads passed');
+
+const stash=readProfile({forgeXp:65,gold:2000,owned:['iron','bastion','wind'],
+  loadouts:{knight:{Armor:'iron'},amazon:{Armor:'bastion'},barbarian:{Armor:'iron'}}},rng);
+const originalLoadouts=copy(stash.loadouts);
+for (const [owner,id] of [['knight','iron'],['amazon','wind'],['amazon','bastion']]) {
+  const gold=stash.gold;
+  const {next}=forgeOffer(stash,id);
+  assert(forge(stash,owner,id,false));
+  assert.equal(stash.gold,gold-next.cost);
+  assert.equal(stash.copies[next.id],1);
+  assert.equal(stash.copies[id],1);
+  assert.deepEqual(readProfile(copy(stash),noRoll).loadouts,originalLoadouts);
+}
+assert(equip(stash,'knight','iron-1'));
+assert.equal(stash.loadouts.knight.Armor,'iron-1');
+assert.equal(stash.loadouts.barbarian.Armor,'iron');
+console.log('Upgrade only preserves shared gear, empty slots and saved loadouts');

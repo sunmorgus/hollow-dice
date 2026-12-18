@@ -813,17 +813,24 @@ function renderArmory(message = '') {
     if (rank.level<level) {
       preview.append(node('small','Unlock at forge rank '+level));
     } else {
-      const make=node('button','Upgrade & equip · '+next.cost+'g');
-      make.disabled=profile.gold<next.cost;
-      if (make.disabled) preview.append(node('small','Need '+(next.cost-profile.gold)+' more gold'));
-      make.addEventListener('click',()=>{
-        if (!forge(profile,selectedClass,item.id)) return;
-        tab='inventory';
-        selectedItem=next.id;
-        persist();
-        renderArmory(tiers[next.tier].name+' '+next.name+' equipped. Original kept.');
-      });
-      preview.append(make);
+      const shortfall=next.cost-profile.gold;
+      preview.append(node('small','Cost · '+next.cost+'g'+(shortfall>0 ? ' · Need '+shortfall+' more gold' : '')));
+      const choices=node('div');
+      choices.className='item-controls';
+      for (const equipNow of [false,true]) {
+        const make=node('button',equipNow ? 'Upgrade & equip' : 'Upgrade only');
+        make.disabled=shortfall>0;
+        make.addEventListener('click',()=>{
+          if (!forge(profile,selectedClass,item.id,equipNow)) return;
+          tab='inventory';
+          selectedItem=next.id;
+          persist();
+          const result=equipNow ? ' equipped. Original kept.' : ' added to inventory. Gear unchanged.';
+          renderArmory(tiers[next.tier].name+' '+next.name+result);
+        });
+        choices.append(make);
+      }
+      preview.append(choices);
     }
     compare.append(preview);
   } else if (stash && usable) {

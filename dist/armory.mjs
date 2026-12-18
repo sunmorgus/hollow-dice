@@ -248,7 +248,7 @@ export function forgeOffer(profile,id) {
   return null;
 }
 
-export function forge(profile,owner,id) {
+export function forge(profile,owner,id,equipNow=true) {
   const offer=forgeOffer(profile,id);
   if (!offer || forgeRank(profile).level<offer.level || !classes.includes(owner)) return false;
   const {next}=offer;
@@ -256,7 +256,7 @@ export function forge(profile,owner,id) {
   profile.gold-=next.cost;
   profile.owned.push(next.id);
   profile.copies[next.id]=1;
-  profile.loadouts[owner][next.slot]=next.id;
+  if (equipNow) profile.loadouts[owner][next.slot]=next.id;
   return true;
 }
 
