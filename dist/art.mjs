@@ -204,32 +204,31 @@ const sprites = {
     'kRRRRHHRRBkyyk',
   ]),
   demon: [
-    '.........k.....k.......',
-    '........kyk...kyk......',
-    '........kGhk.kGhk......',
-    '......k.koHkkohk.......',
-    '.....kykkRRoGGGkk......',
-    '......kGoRoGGyyGook....',
-    '.....kkRoGykkyGSSGok...',
-    '....kGkREookGkGkoGyykk.',
-    '.....kRRoSSkykGkGokGyk.',
-    '....kyHRoGyykkkyyyyyyyk',
-    '.....kHBkHhhHHHHHkkkkk.',
-    '......kBBRRGGSSSSSSok..',
-    '.....kRkrBkRkrRkrBk....',
-    '......kRGkBkrBkrBk.....',
-    '.....kRoEGkkBkBkk......',
-    '.k...kRoRRokSGykRok....',
-    'kyk.kRoGkRokySykGykk...',
-    'kGk.kREokGyykGyk.kk....',
-    'kRokkRoRGkkkSSyk.......',
-    '.kRRRoRRooGkSGok.......',
-    '..khhHRoGGokook........',
-    '....kkRoRokkhok........',
-    '.....kHhhk.kRohk.......',
-    '....kRoookkkGoook......',
-    '....kykykykkykykyk.....',
-    '....kkkkkkkkkkkkkk.....',
+    '...................k............',
+    '..................kyk...........',
+    '..................kGk....k......',
+    '.................kyoHk..kGk.....',
+    '................k.kohkkkoHk.....',
+    '...............kykkRRRoGGGkk....',
+    '................kGoRoGGyyGook...',
+    '..kk..........kkkRoGykkyGSSGok..',
+    '.kGk.........kGkREookGkGkoGyykk.',
+    'kEok.......k..kRRoSSkykGkGokGyk.',
+    'kRk......kkykkGHRoGyykkkyyyyyyyk',
+    'kHk....kkGkRRoRHBkHhhHHHHHkkkkk.',
+    'kRk...kGkRoEEoRRBBRRGGSSSSSSok..',
+    'kEokkkRRRoGGGRoRHkrBkRkrRkrBk...',
+    '.kEoRREoGooRREoRRGkBkrBkrBkk....',
+    '..kRRooRRRGooRRooRGkkBkBBk......',
+    '...kHHRRkooRRRoGRRoGkkkkk.......',
+    '....kkRRoRRHoooRRRoRGyyk........',
+    '....kRoGGRHhhSSShkRRoGk.........',
+    '....kRookkGGSSSyGkRoRok.........',
+    '.....kHok.kkkkkkk.kHhHk.........',
+    '....kRRHk.........kRoRk.........',
+    '...kGooRkk........kHooRkk.......',
+    '...kykykyk........kykykyk.......',
+    '...kkkkkkk........kkkkkkk.......',
   ],
   thteve: [
     '....kk..............kk....',
@@ -632,23 +631,27 @@ const sprites = {
 };
 
 const TILE = 25;
-const garyScale = 1.5;
+const garyScale = 1.2;
+const garyPoses = new WeakMap();
+const half = Math.ceil(sprites.demon[0].length*garyScale/2)+2;
+const head = Math.ceil(sprites.demon.length*garyScale)+3;
+function clear(map,left,top,right,bottom) {
+  if (left<0 || top<0 || right>SIZE || bottom>SIZE) return false;
+  for (let j=top; j<bottom; j++)
+    for (let i=left; i<right; i++)
+      if (!map[j*SIZE+i]) return false;
+  return true;
+}
+function fitsGary(map,x,y) {
+  return clear(map,Math.floor((x-half)/TILE),Math.floor((y-head)/TILE),
+               Math.ceil((x+half)/TILE),Math.ceil((y+3)/TILE));
+}
 
 // The trail tracks feet. Fit the entire sprite, including the highest
 // walking frame and the shadow, inside nearby walkable tiles.
 export function garyPose(map,pose) {
-  const half = Math.ceil(sprites.demon[0].length*garyScale/2)+1;
-  const head = Math.ceil(sprites.demon.length*garyScale)+3;
   const x = Math.round(pose.x*TILE), y = Math.round(pose.y*TILE);
-  function clear(left,top,right,bottom) {
-    if (left<0 || top<0 || right>SIZE || bottom>SIZE) return false;
-    for (let j=top; j<bottom; j++)
-      for (let i=left; i<right; i++)
-        if (!map[j*SIZE+i]) return false;
-    return true;
-  }
-  if (clear(Math.floor((x-half)/TILE),Math.floor((y-head)/TILE),
-            Math.ceil((x+half)/TILE),Math.ceil((y+3)/TILE))) return pose;
+  if (fitsGary(map,x,y)) return pose;
   let best = Infinity, px = x, py = y;
   const col = Math.floor(pose.x), row = Math.floor(pose.y);
   // Two tiles span a corridor. Allow a third tile so movement along
@@ -663,7 +666,7 @@ export function garyPose(map,pose) {
         for (let bottom=top+2; bottom<=Math.min(top+3,SIZE); bottom++) {
           const ay = Math.min(cy,bottom*TILE-3);
           const distance = (ax-x)**2+(ay-y)**2;
-          if (distance>=best || !clear(left,top,right,bottom)) continue;
+          if (distance>=best || !clear(map,left,top,right,bottom)) continue;
           best=distance;
           px=ax;
           py=ay;
@@ -673,6 +676,46 @@ export function garyPose(map,pose) {
   }
   return {...pose,x:px/TILE,y:py/TILE};
 }
+// A new nearest safe point can be across a corner. Walk toward it on
+// simulation ticks, sliding along the free axis until the turn clears.
+export function advanceGaryPose(run,dt,trail=huskyFor(run).pose) {
+  const {map}=run;
+  const target=garyPose(map,trail);
+  let pose=garyPoses.get(map);
+  if (!pose) {
+    pose={...target,stride:0};
+    garyPoses.set(map,pose);
+    return pose;
+  }
+  const dx=target.x-pose.x, dy=target.y-pose.y;
+  const distance=Math.hypot(dx,dy);
+  const step=Math.min(10*dt,distance*.36);
+  let mx=0, my=0;
+  if (distance>.015) {
+    const x=pose.x+dx*step/distance, y=pose.y+dy*step/distance;
+    const fits=(a,b)=>fitsGary(map,Math.round(a*TILE),Math.round(b*TILE));
+    if (fits(x,y)) {
+      mx=x-pose.x;
+      my=y-pose.y;
+    } else {
+      // Use the full stride on the free axis to reach narrow doorways.
+      const sx=Math.sign(dx)*Math.min(Math.abs(dx),step);
+      const sy=Math.sign(dy)*Math.min(Math.abs(dy),step);
+      if (sx && fits(pose.x+sx,pose.y)) mx=sx;
+      else if (sy && fits(pose.x,pose.y+sy)) my=sy;
+      else if (fits(x,pose.y)) mx=x-pose.x;
+      else if (fits(pose.x,y)) my=y-pose.y;
+    }
+  }
+  pose.x+=mx;
+  pose.y+=my;
+  if (Math.abs(dx)>.18 && mx) pose.facing=Math.sign(dx);
+  const moved=Math.hypot(mx,my);
+  pose.walking=moved>.002;
+  pose.stride+=moved*3.6;
+  return pose;
+}
+
 const floorLayers = new WeakMap();
 // Only offset the sprite in close quarters. Combat keeps its true melee reach.
 const allyPoses = new WeakMap();
@@ -1037,10 +1080,12 @@ function spriteImage(key,scale,facing,hue,hit,frame = 0) {
   const cacheKey = [key,scale,facing < 0,hue || 0,hit,frame].join(',');
   const cached = spriteImages.get(cacheKey);
   if (cached) return cached;
-  const rows = frame ? staffFrames[frame] : sprites[key];
+  const sway = key==='demon' ? frame : 0;
+  const rows = frame && !sway ? staffFrames[frame] : sprites[key];
   const columns = Math.max(...rows.map(row => row.length));
   const image = document.createElement('canvas');
-  image.width = columns*scale;
+  const pad = sway ? 2 : 0;
+  image.width = (columns+pad*2)*scale;
   image.height = rows.length*scale;
   const ctx = image.getContext('2d');
   if (hue) ctx.filter = `hue-rotate(${hue}deg)`;
@@ -1051,7 +1096,9 @@ function spriteImage(key,scale,facing,hue,hit,frame = 0) {
       if (!color) continue;
       ctx.fillStyle = color;
       const x = facing < 0 ? rows[0].length-1-col : col;
-      ctx.fillRect(x*scale,line*scale,scale,scale);
+      // Counter-swing the curled tail and rock the shoulders over planted feet.
+      const offset = !sway ? 0 : col<5 && line<14 ? -sway*(line<12 ? 2 : 1) : col<9 || line>=20 ? 0 : sway;
+      ctx.fillRect((x+pad+offset)*scale,line*scale,scale,scale);
     }
   }
   // Bound memory across long runs with many enemy color variants.
@@ -1276,10 +1323,11 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const facing = attack && Math.abs(attack.dx) > .06 ? Math.sign(attack.dx) : face;
     const top = y-rows.length*scale+bob+shiftY;
     const frame = key === 'necromancer' && !reducedMotion
-      ? staffCycle[Math.floor(time*9) % staffCycle.length] : 0;
+      ? staffCycle[Math.floor(time*9) % staffCycle.length]
+      : key==='demon' && item.walking && !reducedMotion ? Math.round(Math.sin(item.stride)) : 0;
     // Scale whole pixels from the source sprite for crisp companion art.
     const image = spriteImage(key,key === pet ? 1 : scale,facing,hue,item.hit > 0,frame);
-    const left = Math.round(x+shiftX-silhouette*scale/2);
+    const left = Math.round(x+shiftX-(key===pet ? image.width : silhouette)*scale/2);
     const row = Math.round(top);
     if (item.kind === 'boss') {
       bossBounds = {left,top:row,right:left+image.width,bottom:row+image.height};
@@ -1362,7 +1410,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.restore();
   }
   const {pose:trail} = huskyFor(run);
-  const husky = pet==='demon' ? garyPose(run.map,trail) : trail;
+  const husky = pet==='demon' ? (garyPoses.get(run.map) ?? advanceGaryPose(run,0,trail)) : trail;
   const entities = [husky,...run.enemies.filter(enemy => enemy.hp && visible(enemy))];
   // In arenas keep the hero above the boss, its attacks and its minions.
   const arena = run.floor % BOSS_INTERVAL === 0;
@@ -1371,7 +1419,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   if (!arena) entities.unshift(hero);
   entities.sort((a,b) => a.y-b.y);
   if (arena) entities.push(hero);
-  // Keep the taller horns behind the hero when the trail turns south.
+  // Keep Gary behind the hero when the trail turns south.
   if (pet==='demon' && husky.y>hero.y && husky.y-hero.y<2.5 && Math.abs(husky.x-hero.x)<2.4) {
     entities.splice(entities.indexOf(husky),1);
     entities.splice(entities.indexOf(hero),0,husky);
@@ -1384,7 +1432,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       const pos = sprite(run.ally,'bone',1,-3,minion.facing,115,minion);
       if (pos) health(pos.x,pos.y-5,run.ally.hp/run.ally.maxHp,'#88ffc0');
     } else if (item === husky) {
-      const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(time*20))) : 0;
+      const phase = pet==='demon' ? item.stride : time*20;
+      const trot = item.walking && !reducedMotion ? -Math.round(2*Math.abs(Math.sin(phase))) : 0;
       sprite(item,pet,pet==='demon' ? garyScale : 5/3,trot,item.facing);
     } else if (item === hero) {
       const pos = sprite(hero,run.classId ?? 'knight',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);

@@ -2,7 +2,7 @@ import { drawItem } from './item-art.mjs';
 import { companions, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
-import { drawCamp, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
+import { drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
 const elements = new Map();
 const byId = id => {
@@ -790,7 +790,8 @@ function frame(time) {
     simulationTime += dt * speed;
     while (simulationTime >= step && run.phase === 'running') {
       run = tick(run,step);
-      if (run.ally) advanceAllyPose(run,step);
+      const gary = profile.pet==='demon' ? advanceGaryPose(run,step) : undefined;
+      if (run.ally) advanceAllyPose(run,step,gary);
       simulationTime -= step;
     }
     if (floor !== run.floor) record = floorRecord(record,run);
