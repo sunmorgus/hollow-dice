@@ -1706,7 +1706,13 @@ function advanceRun(run,dt,random) {
   hero.walking = false;
   hero.hit = Math.max(0,hero.hit-dt);
   run.cooldown = advanceCooldown(run.cooldown,dt);
-  run.effects = run.effects.filter(effect => (effect.time -= dt) > 0);
+  if (run.effects.length) {
+    let kept = 0;
+    for (const effect of run.effects) {
+      if ((effect.time -= dt) > 0) run.effects[kept++] = effect;
+    }
+    run.effects.length = kept;
+  }
   const room = run.rooms.find(room => inRoom(hero,room));
   enterRoom(run,room);
   if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
