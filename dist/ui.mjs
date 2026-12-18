@@ -118,10 +118,22 @@ const petLines = {
     lost:["I can sniff our way back. Give me a minute.","I buried a biscuit on floor one. All is well."],
   },
   demon:{
-    ready:["I have devoured kingdoms. May I sit by the fire?"],
-    resume:["I was told there would be belly rubs.","I guard the gates of the abyss. And your stuff."],
-    choose:["Who holds my leash? Trick question."],
-    lost:["Nobody saw that. I ate the witnesses.","Back to camp. My little bed awaits."],
+    ready:["By royal decree, the warmest rock by the fire is mine."],
+    resume:[
+      "We shall adjourn until the crickets are served.",
+      "Kneel, good knight. Thou art blocking my sun.",
+      "My beard requires no trimming. Dismiss the barber.",
+      "Let the record show that I was awake throughout.",
+    ],
+    choose:[
+      "Which of you shall bear my royal heat lamp?",
+      "Choose thy champion. I have already chosen my perch.",
+    ],
+    lost:[
+      "Strike this battle from the royal archives.",
+      "Arise, my champion. That was a rehearsal.",
+      "I hereby banish that floor from my kingdom.",
+    ],
   },
 };
 const nameJokes = [

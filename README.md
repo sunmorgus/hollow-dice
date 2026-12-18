@@ -6,7 +6,7 @@ Hollow Dice is a browser-based dungeon crawler. Your hero explores, fights, and 
 
 ## Choose a pet
 
-Tap Thteve the husky, Beagle or Big Demon below the campfire. Your pick follows every class, appears on the start, class selection, pause and defeat screens, and stays selected between runs. Each pet has its own dialogue. Pets are cosmetic and can accompany a Necromancer’s summoned minion.
+Tap Thteve the husky, Hummer the beagle or Lord Gary the bearded dragon demon below the campfire. Your pick follows every class, appears on the start, class selection, pause and defeat screens, and stays selected between runs. Each pet has its own dialogue. Pets are cosmetic and can accompany a Necromancer’s summoned minion.
 
 ## Install in Chrome
 

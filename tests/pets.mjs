@@ -5,6 +5,8 @@ import {drawCamp,drawClassPortrait} from '../dist/art.mjs';
 
 const original=readProfile({gold:100,lastClass:'necromancer',owned:['lich'],loadouts:{necromancer:{Helm:'lich'}}});
 assert.equal(original.pet,'husky');
+assert.equal(companions.beagle.name,'Hummer');
+assert.equal(companions.demon.name,'Lord Gary');
 assert.equal(readProfile({pet:'unknown'}).pet,'husky');
 const expected=heroStats(startRun(2,'necromancer',original));
 const portraits=new Set(), pets=new Set();

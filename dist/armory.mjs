@@ -2,8 +2,8 @@
 export const slots = ['Weapon','Armor','Helm','Ring'];
 export const companions = {
   husky:{name:'Thteve',portrait:'thteve'},
-  beagle:{name:'Beagle',portrait:'beagleFace'},
-  demon:{name:'Big Demon',portrait:'demonFace'},
+  beagle:{name:'Hummer',portrait:'beagleFace'},
+  demon:{name:'Lord Gary',portrait:'demonFace'},
 };
 const classes = ['knight','amazon','barbarian','necromancer'];
 export const catalog = {};
