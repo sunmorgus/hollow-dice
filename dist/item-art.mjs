@@ -55,13 +55,33 @@ export function drawItem(canvas,id,art) {
     for(let i=0;i<4;i++) rect(17+i,8+i,1,8-i*2,id==='ember'?mid:light);
     if(id==='ember'){rect(16,9,4,5,mid);rect(17,10,4,3,light);rect(14,6,2,3,mid);dot(18,5,gold)}
   } else if(id==='blood'||id==='barbarian-iron') {
-    for(let i=0;i<15;i++){rect(3+i,19-i,3,3,wood);dot(3+i,19-i,gold)}
-    for(let j=0;j<12;j++){
-      const w=Math.round(Math.sin(j*Math.PI/11)*4);
-      rect(8-w,3+j,6+w,1,dark);rect(7-w,3+j,3,1,mid);rect(6-w,3+j,1,1,light);
-      if(id==='blood'){rect(15,3+j,3+w,1,mid);rect(18+w,3+j,1,1,light)}
+    // The socket, grip and pommel share the same vertical centerline.
+    const twin=id==='blood', x=twin ? 12 : 14;
+    bar(x-1,3,3,19,wood);
+    rect(x-1,4,1,17,'#e29a54');
+    for (const y of [14,17]) rect(x-1,y,3,1,'#743b30');
+    bar(x-2,21,5,2,dark);rect(x-1,21,3,1,gold);
+    for(const side of twin ? [-1,1] : [-1]){
+      for(let j=0;j<12;j++){
+        const w=Math.round(Math.sin(j*Math.PI/11)*4);
+        const edge=x+side*(6+w);
+        rect(side<0 ? edge : x,3+j,7+w,1,dark);
+        rect(side<0 ? edge : edge-3,3+j,4,1,mid);
+        dot(edge,3+j,light);
+      }
+      if(art?.detail==='spike') rect(x+side*7,2,2,6,light);
+      if(art?.detail==='fangs') {
+        rect(x-8,13,3,4,light);rect(x-7,17,1,2,light);
+      }
     }
-    rect(11,7,4,3,wood);jewel(14,8,gold);
+    if(!twin) {
+      bar(x+1,6,5,5,dark);rect(x+4,6,2,5,mid);
+      rect(x+5,6,1,2,light);
+    }
+    if(art?.detail==='guard') rect(x-9,7,3,3,gold);
+    if(art?.detail==='bolt') for(let j=0;j<4;j++) rect(8-j,4+2*j,2,3,gold);
+    bar(x-2,5,5,7,dark);jewel(x,8,gold);
+    return;
   } else if(id==='fang'||id==='necromancer-iron') {
     for(let j=0;j<15;j++){rect(5+Math.floor(j/2),20-j,3,2,wood);dot(5+Math.floor(j/2),20-j,gold)}
     bar(10,8,9,3,dark);

@@ -1,6 +1,6 @@
 import { drawItem } from './item-art.mjs';
 import { tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
-import { autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
+import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCamp, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
@@ -48,7 +48,10 @@ bank(profile,run);
 let autoRoll = stored?.autoRoll ?? run.autoRoll ?? true;
 run.autoRoll = autoRoll;
 let screen = run.phase === 'lost' ? 'lost' : ['shop','encounter','skill'].includes(run.phase) ? 'play' : stored?.run ? 'resume' : 'ready';
-let best = stored?.best ?? 0;
+let record = floorRecord(stored ?? {});
+if (record.best && stored?.run?.floor===record.best && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
+  record = floorRecord(record,stored.run);
+}
 const speeds = [1,1.5,2];
 let speed = speeds.includes(stored?.speed) ? stored.speed : 1.5;
 let simulationTime = 0;
@@ -77,7 +80,7 @@ function persist() {
   bank(profile,run);
   if (run.phase === 'lost') finishRun(profile,run);
   try {
-    localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),profile,best,speed,autoRoll}));
+    localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),profile,...record,speed,autoRoll}));
     storageFailed = false;
   } catch {
     storageFailed = true;
@@ -377,7 +380,8 @@ function render(remaining = enemiesLeft(run)) {
   byId('mats').textContent = run.mats;
   byId('chests').textContent = `${run.chests.filter(chest => chest.opened).length} / ${run.chests.length}`;
   byId('enemies-left').textContent = remaining;
-  byId('best').textContent = best || '—';
+  const {best,bestClass} = record;
+  byId('best').textContent = bestClass ? best+' · '+HERO_CLASSES[bestClass].name : best || '—';
   byId('reset-best-button').disabled = best === 0;
   byId('activity').textContent = screen === 'play' ? run.revival?.text ?? run.message
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
@@ -418,7 +422,7 @@ function start(classId) {
     bank(profile,run);
     run = startRun(undefined,classId,profile);
     run.autoRoll = autoRoll;
-    best = Math.max(best,run.floor);
+    record = floorRecord(record,run);
   }
   screen = 'play';
   camera.x = run.hero.x*25;
@@ -680,7 +684,7 @@ function frame(time) {
       if (run.ally) advanceAllyPose(run,step);
       simulationTime -= step;
     }
-    if (floor !== run.floor) best = Math.max(best,run.floor);
+    if (floor !== run.floor) record = floorRecord(record,run);
     if (run.phase === 'lost') {
       screen = 'lost';
       persist();
@@ -808,7 +812,7 @@ shop.addEventListener('cancel',event => event.preventDefault());
 byId('leave-shop').addEventListener('click',() => {
   run = leaveShop(run);
   shop.close();
-  best = Math.max(best,run.floor);
+  record = floorRecord(record,run);
   persist();
   render();
   byId('pause').focus({preventScroll:true});
@@ -826,7 +830,7 @@ byId('confirm').addEventListener('click',event => {
 });
 byId('reset-best-button').addEventListener('click',() => resetBest.showModal());
 byId('confirm-reset-best').addEventListener('click',() => {
-  best = 0;
+  record = floorRecord();
   persist();
   render();
 });

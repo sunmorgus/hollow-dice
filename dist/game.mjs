@@ -62,6 +62,16 @@ export const HERO_CLASSES = {
   necromancer:{name:'Necromancer',weapon:'Green fireball',attack:6,health:32,accuracy:82,interval:.52,range:6.5,animation:'green-fire'},
 };
 
+// A tie can fill in a missing class from an older save, but never replaces a known holder.
+export function floorRecord({best=0,bestClass=null}={},run) {
+  if (!Number.isSafeInteger(best) || best<1) best=0;
+  if (!best || !Object.hasOwn(HERO_CLASSES,bestClass)) bestClass=null;
+  if (run && (run.floor>best || (run.floor===best && !bestClass))) {
+    return {best:run.floor,bestClass:run.classId};
+  }
+  return {best,bestClass};
+}
+
 export function heroClass(id) {
   return Object.hasOwn(HERO_CLASSES,id) ? HERO_CLASSES[id] : HERO_CLASSES.knight;
 }
