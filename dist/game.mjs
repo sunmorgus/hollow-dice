@@ -1801,12 +1801,15 @@ function advanceRun(run,dt,random) {
     if (hasTonic) {
       const basePercent = 18 + Math.floor(random()*13);
       const percent = basePercent + (run.perks?.tonic ?? 0);
-      const missing = run.maxHp-run.hp;
-      const recovered = Math.min(missing,Math.round(run.maxHp*percent/100));
-      const extra = recovered - Math.round(run.maxHp*basePercent/100);
-      if (extra > 0) gearCue(run,'tonic','+'+extra+' extra HP',5);
-      run.hp += recovered;
-      const tonic = missing ? `Tonic ${percent}% · +${recovered} HP` : 'Tonic · Full HP';
+      const full = run.hp === run.maxHp;
+      const rolled = Math.round(run.maxHp*percent/100);
+      const amount = full ? rolled : Math.min(run.maxHp-run.hp,rolled);
+      const unit = full ? 'shield' : 'HP';
+      if (full) grantShield(run,amount);
+      else run.hp += amount;
+      const extra = amount - Math.round(run.maxHp*basePercent/100);
+      if (extra > 0) gearCue(run,'tonic',`+${extra} extra ${unit}`,5);
+      const tonic = `Tonic ${percent}% · +${amount} ${unit}`;
       reward = reward === 'Tonic' ? tonic : `${reward} · ${tonic}`;
     }
     if (target.reward === 'Iron charm') run.power += 1;

@@ -79,8 +79,23 @@ for (const maxHp of [40,80,160]) {
   assert.equal(openTonic(r,.999,true),Math.round(maxHp*.375));
   r.hp=maxHp-2;
   assert.equal(openTonic(r,.5),2);
+  assert.equal(r.defense,0);
+  const shield=Math.round(maxHp*.315);
   assert.equal(openTonic(r,.5),0);
-  assert.match(r.message,/Full HP/);
+  assert.equal(r.defense,shield);
+  assert.match(r.message,/31.5% · \+\d+ shield/);
+  assert.equal(openTonic(r,.5,true),0);
+  assert.equal(r.defense,2*shield);
+  const resumed=restore(JSON.parse(JSON.stringify(snapshot(r))));
+  assert.equal(resumed.defense,2*shield);
+  assert.equal(resumed.shieldCapacity,2*shield);
+  const enemy=resumed.enemies[0];
+  resumed.enemies=[enemy];
+  Object.assign(enemy,{x:resumed.hero.x+.6,y:resumed.hero.y,cooldown:0,index:0,hp:100});
+  resumed.cooldown=5;
+  for(let i=0;i<60 && resumed.defense===2*shield;i++) tick(resumed,step,()=>.5);
+  assert(resumed.defense<2*shield);
+  assert.equal(resumed.hp,maxHp);
 }
 const geared=startRun(seed,'knight',{loadouts:{knight:{Ring:'brew-1',Armor:'salve',Helm:'relic'}}});
 geared.phase='shop';
