@@ -59,3 +59,34 @@ for(const upgrade of [null,'attack','accuracy','health','defense']) {
   assert(reached);
 }
 console.log('Boss entrance tonic passed for every class and direction, including reloads and the reported seed');
+
+// Open a chest with a controlled roll, including bonus tonics and equipped gear.
+function openTonic(run,roll,bonus=false) {
+  const target={...run.hero,reward:bonus?'Gold cache':'Tonic',extraTonic:bonus};
+  run.chests=[target];
+  run.goal={kind:'chest',target};
+  const before=run.hp;
+  tick(run,step,()=>roll);
+  assert(target.opened);
+  return run.hp-before;
+}
+for (const maxHp of [40,80,160]) {
+  const r=startRun(seed,'knight',{loadouts:{knight:{Ring:'brew'}}});
+  r.maxHp=maxHp;
+  r.hp=1;
+  assert.equal(openTonic(r,.5),Math.round(maxHp*.315));
+  assert.match(r.message,/31.5%/);
+  assert.equal(openTonic(r,.999,true),Math.round(maxHp*.375));
+  r.hp=maxHp-2;
+  assert.equal(openTonic(r,.5),2);
+  assert.equal(openTonic(r,.5),0);
+  assert.match(r.message,/Full HP/);
+}
+const geared=startRun(seed,'knight',{loadouts:{knight:{Ring:'brew-1',Armor:'salve',Helm:'relic'}}});
+geared.phase='shop';
+geared.mats=100;
+assert(upgradeGear(geared,'health'));
+geared.phase='running';
+geared.hp=1;
+assert.equal(openTonic(geared,.08),Math.round(geared.maxHp*.415));
+console.log('Tonic scaling, stacked gear, workshop health and overheal caps passed');

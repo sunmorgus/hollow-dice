@@ -1784,18 +1784,21 @@ function advanceRun(run,dt,random) {
     else if (run.perks?.chestGold) gearCue(run,'chestGold','+'+run.perks.chestGold+' gold',4);
     rollDrop(run,'chest',random);
     let reward = target.reward;
-    if (reward === 'Tonic' || target.extraTonic) {
-      const rolled = Math.round(run.maxHp * (.18 + random() * .12))+(run.perks?.tonic ?? 0);
-      const recovered = Math.min(run.maxHp-run.hp,rolled);
-      const extra = recovered - (rolled-(run.perks?.tonic ?? 0));
+    const hasTonic = reward === 'Tonic' || target.extraTonic;
+    if (hasTonic) {
+      const basePercent = 18 + Math.floor(random()*13);
+      const percent = basePercent + (run.perks?.tonic ?? 0);
+      const missing = run.maxHp-run.hp;
+      const recovered = Math.min(missing,Math.round(run.maxHp*percent/100));
+      const extra = recovered - Math.round(run.maxHp*basePercent/100);
       if (extra > 0) gearCue(run,'tonic','+'+extra+' extra HP',5);
       run.hp += recovered;
-      const tonic = `Tonic +${recovered} HP`;
+      const tonic = missing ? `Tonic ${percent}% · +${recovered} HP` : 'Tonic · Full HP';
       reward = reward === 'Tonic' ? tonic : `${reward} · ${tonic}`;
     }
     if (target.reward === 'Iron charm') run.power += 1;
     flash(run,target,reward,'#ffcf76');
-    run.message = `Chest opened · ${reward} · +1 mat`;
+    run.message = hasTonic ? `${reward} · +1 mat` : `Chest opened · ${reward} · +1 mat`;
     run.goal = null;
     run.path = [];
   } else if (kind === 'exit' && distance < .45 && run.path.length <= 1) {

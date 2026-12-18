@@ -60,7 +60,7 @@ design('eclipse','Weapon','Eclipse Rod',220,{critChance:8,crit:2},'necromancer',
 design('bastion','Armor','Bastion Plate',200,{defense:8,health:5},null,'iron','sun','cross');
 design('silk','Armor','Spider Silk',165,{speed:8,accuracy:2},null,'scale','violet','web');
 design('ranger','Armor','Ranger’s Coat',135,{accuracy:5,health:3},null,'iron','jade','belt');
-design('salve','Armor','Herbalist’s Vest',170,{tonic:3,health:3},null,'scale','jade','cross');
+design('salve','Armor','Herbalist’s Vest',170,{tonic:7.5,health:3},null,'scale','jade','cross');
 design('quarry','Armor','Miner’s Apron',145,{chestGold:6,defense:5},null,'iron','copper','belt');
 design('duel','Armor','Duelist’s Mail',175,{critChance:5,defense:4},null,'scale','ruby','spike');
 design('chapel','Armor','Chapel Guard',185,{heal:2,defense:6},'knight','iron','ice','cross');
@@ -70,7 +70,7 @@ design('shroud','Armor','Grave Shroud',210,{minionHp:4,health:4},'necromancer','
 
 design('scout','Helm','Scout’s Hood',115,{accuracy:6},null,'cinder','jade','feather');
 design('hawk','Helm','Hawk Mask',150,{critChance:6},null,'vow','copper','wings');
-design('relic','Helm','Reliquary Helm',195,{heal:3,tonic:2},'knight','steel','sun','cross');
+design('relic','Helm','Reliquary Helm',195,{heal:3,tonic:5},'knight','steel','sun','cross');
 design('quiver','Helm','Falcon Crest',170,{arrows:2,speed:5},'amazon','steel','ice','feather');
 design('tusk','Helm','Tusk Mask',185,{swings:2,accuracy:5},'barbarian','berserker','jade','fangs');
 design('lich','Helm','Lich’s Cowl',205,{minionDamage:1,minionSpeed:15},'necromancer','cinder','violet','bone');
@@ -78,7 +78,7 @@ design('lich','Helm','Lich’s Cowl',205,{minionDamage:1,minionSpeed:15},'necrom
 design('vigor','Ring','Vigor Band',105,{health:6},null,'might','jade','cross');
 design('haste','Ring','Ring of Haste',195,{speed:10},null,'precision','ice','bolt');
 design('luck','Ring','Gambler’s Loop',165,{critChance:7},null,'might','violet','dice');
-design('brew','Ring','Amber Seal',145,{tonic:3},null,'precision','sun','drop');
+design('brew','Ring','Amber Seal',145,{tonic:7.5},null,'precision','sun','drop');
 design('tithe','Ring','Gilded Signet',155,{chestGold:8},null,'might','sun','coin');
 design('flint','Ring','Flint Band',135,{piercing:1,crit:2},null,'precision','night','thorn');
 design('grace','Ring','Band of Grace',165,{prayerShield:3,health:2},'knight','precision','bone','cross');
@@ -100,10 +100,10 @@ const traits = {
   Ring:['fortune','Double gold from chests'],
 };
 const originals = Object.values(catalog);
-const increment = {health:3,defense:4,accuracy:2,minionHp:2,speed:3,minionSpeed:5,critChance:2,chestGold:3};
+const increment = {tonic:2.5,health:3,defense:4,accuracy:2,minionHp:2,speed:3,minionSpeed:5,critChance:2,chestGold:3};
 function describe(key,value) {
   const effects = {speed:'% attack speed',minionSpeed:'% minion attack speed',
-    critChance:'% crit chance',tonic:'HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
+    critChance:'% crit chance',tonic:'% max HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
     heal:'HP per Prayer',arrows:'arrows per Burn',swings:'swings per Shout',minionDamage:'minion damage',
     prayerShield:'shield per Prayer',fire:'fire arrow attack',shout:'Shout attack',minionHp:'minion HP',attack:'attack'};
   return '+'+value+(effects[key].startsWith('%')?'':' ')+effects[key];
