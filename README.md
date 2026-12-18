@@ -35,11 +35,11 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 
 ### Camp and permanent gear
 
-Choose a class, then visit Rowan at camp. Choose Weapon, Chest, Helm or Ring. Buying an item equips it immediately. Use **Remove** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
+Your first visit starts with class selection. Camp remembers your last selection, even after a reload. Tap Weapon, Chest, Helm or Ring to filter your inventory or Rowan’s shop. Buying an item equips it immediately. Use **Unequip** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
 
 Gold from enemies and chests goes to one shared wallet. You keep it when you die or restart. Each class remembers its own gear, and a single shared item can serve all four classes at once. Materials and workshop purchases last for the current run only. **Gear** shows your current build and earnings. Saves are local to the browser and site address.
 
-The armory has 18 items. Every class can use two armors, two rings and two helms. Each class also has a +1 attack weapon and these alternatives.
+The armory has 18 base items. Every class can use two armors, two rings and two helms. Each class also has a +1 attack weapon and these alternatives.
 
 | Class | Special weapon | Special helm |
 | --- | --- | --- |
@@ -47,6 +47,22 @@ The armory has 18 items. Every class can use two armors, two rings and two helms
 | Amazon | Emberstring Bow adds 2 arrows per Burn | Cinder Hood adds 2 attack to fire arrows |
 | Barbarian | Bloodied Axe adds 3 swings per Shout | War Horns add 2 attack during Shout |
 | Necromancer | Gravefang Staff adds 2 minion damage | Boneweaver’s Crown adds 4 minion HP |
+
+### Inventory and drops
+
+Open **Gear** in the dungeon to browse your shared inventory and see what you found this run. At camp, select an icon in **Inventory** to compare it with your current gear. E marks equipped pieces. You can salvage extra copies of the same item and rarity for gold. The last copy always stays in your inventory.
+
+Equipment drops on 2% of first kills and 6% of chests. Each boss guarantees one Rare or better piece. Finds go into the stash on defeat or confirmed return to camp. Revived and summoned enemies give no extra loot.
+
+| Tier | Effect | Regular drops | Boss drops |
+| --- | --- | ---: | ---: |
+| Common | Original shop stats | 50% | 0% |
+| Uncommon | Stronger main bonus | 32% | 0% |
+| Rare | Adds HP or shield | 14% | 70% |
+| Epic | Adds critical damage or accuracy | 3.5% | 25% |
+| Legendary | Adds a slot-specific effect | 0.5% | 5% |
+
+Legendary weapons heal 2 HP every five kills. Chest pieces add 3 shield on descent. Helms grant 2 shield after a successful corpse skill. Rings double gold from chests.
 
 ### Corpse skills
 
@@ -85,11 +101,14 @@ The game draws at up to 30 FPS with combat simulated at 60 steps per second. Spr
 
 Run `node tests/progression.mjs` from the repository root to check purchases, class restrictions, saves, skill effects and workshop resets.
 
+Run `node tests/loot.mjs` to check drop rates at their boundaries, guaranteed boss drops, saved inventory, duplicate salvage, class memory and rarity effects.
+
 ## Code map
 
 | File | What it does |
 | --- | --- |
 | [`dist/index.html`](dist/index.html) | Game screen, dice prompt, gear menu, and workshop markup |
+| [`dist/item-art.mjs`](dist/item-art.mjs) | Pixel-art equipment icons |
 | [`dist/armory.mjs`](dist/armory.mjs) | Permanent equipment, class loadouts and gold wallet |
 | [`dist/game.mjs`](dist/game.mjs) | Floor generation, movement, combat, dice effects, and progression |
 | [`dist/ui.mjs`](dist/ui.mjs) | Controls, dialogs, the game loop, and browser saves |

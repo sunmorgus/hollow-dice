@@ -26,8 +26,88 @@ item('cinder','Helm','Cinder Hood',160,'+2 fire arrow attack',{fire:2},'amazon')
 item('war','Helm','War Horns',160,'+2 Shout attack',{shout:2},'barbarian');
 item('bone','Helm','Boneweaver’s Crown',140,'+4 minion HP',{minionHp:4},'necromancer');
 
+export const tiers = [
+  {name:'Common',color:'#e3e1d9'},
+  {name:'Uncommon',color:'#83e0a2'},
+  {name:'Rare',color:'#76baff'},
+  {name:'Epic',color:'#cc96ff'},
+  {name:'Legendary',color:'#ffa552'},
+];
+const traits = {
+  Weapon:['siphon','Heal 2 HP every 5 kills'],
+  Armor:['ward','Gain 3 shield on descent'],
+  Helm:['aegis','Successful skills grant 2 shield'],
+  Ring:['fortune','Double gold from chests'],
+};
+const originals = Object.values(catalog);
+const increment = {health:3,defense:4,accuracy:2,minionHp:2};
+function describe(key,value) {
+  const effects = {health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
+    heal:'HP per Prayer',arrows:'arrows per Burn',swings:'swings per Shout',minionDamage:'minion damage',
+    prayerShield:'shield per Prayer',fire:'fire arrow attack',shout:'Shout attack',minionHp:'minion HP',attack:'attack'};
+  return '+'+value+(key==='accuracy'?'':' ')+effects[key];
+}
+
+// Base IDs stay unchanged so existing purchases, saves and loadouts remain valid.
+for (const base of originals) {
+  base.tier = 0;
+  base.base = base.id;
+  const key = Object.keys(base.bonus)[0];
+  for (let tier=1;tier<tiers.length;tier++) {
+    const id = base.id+'-'+tier;
+    const bonus = {...base.bonus};
+    bonus[key] += increment[key] ?? 1;
+    if (tier >= 2) {
+      if (key === 'health') bonus.defense = 5;
+      else bonus.health = 4;
+    }
+    if (tier >= 3) {
+      if (key === 'crit') bonus.accuracy = 3;
+      else bonus.crit = 2;
+    }
+    const lines = Object.entries(bonus).map(([k,v])=>describe(k,v));
+    if (tier === 4) {
+      const [trait,effect] = traits[base.slot];
+      bonus[trait] = 1;
+      lines.push(effect);
+    }
+    catalog[id] = {...base,id,tier,bonus,description:lines.join(' · ')};
+  }
+}
+
+export function rollDrop(run,source,random) {
+  const boss = source === 'boss';
+  if (!boss && random() >= (source === 'chest' ? .06 : .02)) return;
+  const roll = random();
+  const tier = boss ? (roll < .05 ? 4 : roll < .30 ? 3 : 2)
+    : (roll < .005 ? 4 : roll < .04 ? 3 : roll < .18 ? 2 : roll < .5 ? 1 : 0);
+  const base = originals[Math.floor(random()*originals.length)];
+  const id = tier ? base.id+'-'+tier : base.id;
+  (run.drops ??= []).push(id);
+  run.dropNotice = {id,time:4};
+}
+
+// Claim on returning to camp. The saved cursor prevents repeat awards after reload.
+export function collectDrops(profile,run) {
+  if (!run.drops?.length) return;
+  for (const id of run.drops.slice(run.claimed ?? 0)) {
+    if (!Object.hasOwn(catalog,id)) continue;
+    if (!profile.owned.includes(id)) profile.owned.push(id);
+    profile.copies[id] = (profile.copies[id] ?? 0)+1;
+  }
+  run.claimed = run.drops.length;
+}
+
+export const salvageValue = item => [15,30,55,95,160][item.tier];
+export function salvage(profile,id) {
+  if (!Object.hasOwn(catalog,id) || !(profile.copies[id] > 1)) return false;
+  profile.copies[id]--;
+  profile.gold += salvageValue(catalog[id]);
+  return true;
+}
+
 export function choices(owner,slot) {
-  return Object.values(catalog).filter(i => i.slot === slot && (!i.owner || i.owner === owner));
+  return originals.filter(i => i.slot === slot && (!i.owner || i.owner === owner));
 }
 
 export function readProfile(saved) {
@@ -38,10 +118,16 @@ export function readProfile(saved) {
     loadouts[owner] = {};
     for (const slot of slots) {
       const id = saved?.loadouts?.[owner]?.[slot];
-      if (owned.includes(id) && choices(owner,slot).some(i => i.id === id)) loadouts[owner][slot] = id;
+      if (owned.includes(id) && catalog[id].slot === slot && (!catalog[id].owner || catalog[id].owner === owner)) loadouts[owner][slot] = id;
     }
   }
-  return {version:1,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const copies = {};
+  for (const id of owned) {
+    const count = saved?.copies?.[id];
+    copies[id] = Number.isSafeInteger(count) && count > 0 ? count : 1;
+  }
+  const lastClass = classes.includes(saved?.lastClass) ? saved.lastClass : null;
+  return {version:2,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
 }
 
 // Save this marker together with the wallet so reloads never pay the same kill twice.
@@ -59,9 +145,10 @@ export function equip(profile,owner,id) {
   if (gear.owner && gear.owner !== owner) return false;
   const loadout = profile.loadouts[owner];
   if (!profile.owned.includes(id)) {
-    if (profile.gold < gear.cost) return false;
+    if (gear.tier || profile.gold < gear.cost) return false;
     profile.gold -= gear.cost;
     profile.owned.push(id);
+    profile.copies[id] = 1;
   }
   if (loadout[gear.slot] === id) delete loadout[gear.slot];
   else loadout[gear.slot] = id;

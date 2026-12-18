@@ -31,12 +31,12 @@ assert.equal(profile.loadouts.necromancer.Ring,'precision');
 run.gold += 30;
 bank(profile,run);
 assert.equal(profile.gold,40);
-assert.equal(Object.keys(catalog).length,18);
+assert.equal(Object.keys(catalog).length,90);
 
 for (const [id,item] of Object.entries(catalog)) {
   for (const owner of ['knight','amazon','barbarian','necromancer']) {
     const p = readProfile({gold:1000});
-    const eligible = !item.owner || item.owner === owner;
+    const eligible = !item.tier && (!item.owner || item.owner === owner);
     assert.equal(equip(p,owner,id),eligible);
     assert.equal(p.gold,1000-(eligible ? item.cost : 0));
     if (!eligible) continue;

@@ -50,12 +50,14 @@
         <div class="die-face rolled-die" id="skill-die" aria-hidden="true"></div>
         <div><strong id="skill-name"></strong><div id="skill-detail"></div></div>
       </div>
+      <div id="loot-toast" hidden role="status"></div>
       <button type="button" class="quiet auto-roll" id="auto-roll" aria-pressed="true">Auto roll ON</button>
       <div id="overlay" class="overlay">
         <div class="overlay-content">
           <canvas id="killer-portrait" width="112" height="112" aria-hidden="true" hidden></canvas>
           <h2 id="overlay-title">The descent</h2>
           <p id="overlay-copy">Your hero explores, fights, and opens chests automatically.</p>
+          <div id="earnings" class="found-gear" hidden></div>
           <div id="run-companion" class="companion"></div>
           <button id="enter" class="primary">Enter dungeon</button>
         </div>
@@ -85,6 +87,8 @@
       <p>Gravecallers automatically roll for each revival and need 4–6 to succeed. When a boss prepares its first spell, combat pauses. Choose one of two tactics and roll a six-sided die. A 1 backfires and costs HP, a 2 has no effect, and 3–6 activate the tactic.</p>
       <p>Each first kill in a room has a 25% chance to drop a corpse, up to one per room. Turn Auto roll off to pause and roll for your skill. A 4–6 activates it. Shout grants the Barbarian +3 attack for the next five swings, including misses. The Amazon’s Burn adds five fire arrows with +3 attack each. Each shot uses one, even on a miss. The Necromancer raises a 3 HP minion that stays until slain. Another successful Raise restores its health. Boss tactics and enemy rolls are separate.</p>
       <p>Choose a class to visit camp before a run. Spend gold at Rowan’s armory. Purchases equip immediately and stay in your stash. Each class remembers its own gear. Shared pieces can be worn by all four classes at once. Gold and gear are saved in this browser.</p>
+      <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. Check Gear for this run’s finds. Gear goes to your shared inventory when the run ends.</p>
+      <p>At camp, tap an item to compare it with your equipped gear. E marks equipped pieces. Tap a slot to filter. Salvage extra copies for gold. Rowan sells Common items. Find Uncommon, Rare, Epic and Legendary upgrades in the dungeon.</p>
       <p>Every chest contains 1 material. After floors 4, 8, 12, and every fourth floor after that, spend materials on gear upgrades or save them for later.</p>
       <button class="primary">Back to the dungeon</button>
     </form>
@@ -109,6 +113,11 @@
       <div id="gear-wallet" class="balance"></div>
       <dl id="gear-loadout"></dl>
       <dl id="gear-stats" class="gear-stats"></dl>
+      <div id="found" class="found-gear" hidden></div>
+      <details id="pack-preview">
+        <summary>Shared inventory</summary>
+        <div id="pack-list" class="found-gear"></div>
+      </details>
       <button class="primary">Back to the dungeon</button>
     </form>
   </dialog>
@@ -154,9 +163,15 @@
       <canvas id="camp-view" width="200" height="64" aria-label="Your hero and Thteve by the campfire"></canvas>
       <div id="camp-stats"></div>
       <div id="camp-skill"></div>
-      <div class="armorer"><img src="rowan.webp" alt="" width="42" height="42"><div><strong>Rowan’s armory</strong><div>Shared stash · Gear saved by class</div></div></div>
-      <div id="slots" aria-label="Equipment slots"></div>
-      <div id="stock" class="shop-upgrades"></div>
+      <div id="slots" aria-label="Equipped gear and slot filters"></div>
+      <div class="pack-tabs">
+        <button id="inventory-tab">Inventory</button>
+        <button id="shop-tab"><img src="rowan.webp" alt="" width="30" height="30">Rowan’s shop</button>
+      </div>
+      <div class="pack-heading"><span id="filter-title"></span><button id="all-slots">Show all</button></div>
+      <div id="stock" aria-label="Item grid"></div>
+      <p id="empty-stash" hidden></p>
+      <div id="compare" aria-live="polite" hidden></div>
       <div id="camp-status" role="status">Buy once. Equip for free.</div>
       <div class="camp-actions">
         <button id="back-classes">Classes</button>
@@ -167,8 +182,8 @@
   <dialog id="reset" aria-labelledby="reset-title">
     <form method="dialog">
       <h2 id="reset-title">Start a new run?</h2>
-      <p>Starting a new run resets materials and workshop upgrades. You keep your gold and camp gear.</p>
-      <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">Choose class</button></div>
+      <p>Returning to camp ends this run. Keep your gold and all gear found. Materials and workshop upgrades reset.</p>
+      <div class="controls"><button class="quiet">Keep playing</button><button class="primary" id="confirm">Return to camp</button></div>
     </form>
   </dialog>
   <dialog id="reset-best" aria-labelledby="reset-best-title">

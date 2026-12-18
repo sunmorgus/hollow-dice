@@ -1,4 +1,4 @@
-import { bonuses } from './armory.mjs';
+import { bonuses, rollDrop } from './armory.mjs';
 const GRID = 3;
 const CELL = 12;
 const LARGE_CELL = 21;
@@ -84,7 +84,7 @@ export function skillStats(id,perks = {}) {
   const minionHp = MINION_HP+(perks.minionHp ?? 0);
   const heal = 3+(perks.heal ?? 0);
   const reward = {
-    knight:`+${heal} HP`+(perks.prayerShield ? ' · +3 shield' : ''),
+    knight:`+${heal} HP`+(perks.prayerShield ? ` · +${perks.prayerShield} shield` : ''),
     barbarian:`+${shout} ATK · ${swings} swings`,
     amazon:`${arrows} fire arrows · +${fire} ATK`,
     necromancer:`Minion · ${minionHp} HP · ${3+(perks.minionDamage ?? 0)} ATK`,
@@ -478,8 +478,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout} = run;
-  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout};
+  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice} = run;
+  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice};
 }
 
 export function restore(data,random = Math.random) {
@@ -522,8 +522,15 @@ export function restore(data,random = Math.random) {
   return restored;
 }
 
+function grantShield(run,amount) {
+  run.defense += amount;
+  run.shieldCapacity = Math.max(run.defense,heroStats(run).maxDefense);
+}
+
 function descend(run) {
-  return loadFloor({...run,floor:run.floor+1,power:run.power+.25});
+  const next = loadFloor({...run,floor:run.floor+1,power:run.power+.25});
+  if (run.perks?.ward) grantShield(next,3);
+  return next;
 }
 
 export function leaveShop(run) {
@@ -958,9 +965,8 @@ function applySkill(run,body,random) {
         run.hp += heal;
         result = heal ? '+'+heal+' HP' : 'Full HP';
         if (run.perks?.prayerShield) {
-          run.defense += run.perks.prayerShield;
-          run.shieldCapacity = Math.max(run.defense,heroStats(run).maxDefense);
-          result += ' · +3 shield';
+          grantShield(run,run.perks.prayerShield);
+          result += ` · +${run.perks.prayerShield} shield`;
         }
         break;
       }
@@ -977,6 +983,10 @@ function applySkill(run,body,random) {
         }
         break;
     }
+  }
+  if (roll >= 4 && run.perks?.aegis) {
+    grantShield(run,2);
+    result += ' · +2 shield';
   }
   const text = name+' · d6 '+roll+' · '+result;
   run.corpseNotice = {text,roll,result,time:5};
@@ -1024,6 +1034,12 @@ function hitEnemy(run,enemy,{damage,critical},random) {
     if (!enemy.raised) {
       tryCorpse(run,enemy,random);
       run.kills++;
+      if (run.perks?.siphon && run.kills%5 === 0 && run.hp < run.maxHp) {
+        const heal = Math.min(2,run.maxHp-run.hp);
+        run.hp += heal;
+        flash(run,run.hero,`+${heal} HP`,'#a2e4b3');
+      }
+      rollDrop(run,enemy.kind === 'boss' ? 'boss' : 'enemy',random);
       run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
     }
     run.message = `${enemyType(enemy.index,enemy.kind).name} defeated`;
@@ -1589,6 +1605,7 @@ function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
+  if (run.dropNotice && (run.dropNotice.time -= dt) <= 0) run.dropNotice = null;
   if (run.corpseNotice && (run.corpseNotice.time -= dt) <= 0) run.corpseNotice = null;
   advanceAttack(hero,dt);
   hero.walking = false;
@@ -1660,7 +1677,8 @@ function advanceRun(run,dt,random) {
     target.opened = true;
     run.loot++;
     run.mats++;
-    run.gold += target.reward === 'Gold cache' ? 18 : 5;
+    run.gold += (target.reward === 'Gold cache' ? 18 : 5)*(run.perks?.fortune ? 2 : 1);
+    rollDrop(run,'chest',random);
     let reward = target.reward;
     if (reward === 'Tonic' || target.extraTonic) {
       const rolled = Math.round(run.maxHp * (.18 + random() * .12));
