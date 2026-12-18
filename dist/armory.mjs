@@ -104,6 +104,17 @@ function describe(key,value) {
   return '+'+value+(effects[key].startsWith('%')?'':' ')+effects[key];
 }
 
+// Combine permanent gear stats without including workshop upgrades or temporary tactics.
+export function passiveBonuses(loadout) {
+  const totals = bonuses(loadout);
+  const stats = ['attack','speed','health','defense','accuracy','critChance','crit','piercing',
+    'minionSpeed','minionDamage','minionHp'];
+  return stats.filter(key=>totals[key]).map(key=>({
+    text:describe(key,totals[key]),
+    sources:Object.values(loadout).filter(id=>catalog[id]?.bonus[key]).map(id=>catalog[id].name)
+  }));
+}
+
 // Base IDs stay unchanged so existing purchases, saves and loadouts remain valid.
 for (const base of originals) {
   base.tier = 0;

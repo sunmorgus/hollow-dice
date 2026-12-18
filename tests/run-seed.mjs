@@ -8,17 +8,11 @@ assert(equip(profile,'necromancer','lich'));
 let r=startRun(35,'necromancer',profile);
 r.ally={...r.hero,hp:3,maxHp:3,cooldown:0};
 r.enemies=[{...r.enemies[0],x:r.hero.x+.75,y:r.hero.y,hp:100000,maxHp:100000,cooldown:999}];
-let notices=0;
 for(let i=0;i<60*54;i++) {
   if(i===900) r=reload(r);
-  const old=r.gearNotice;
   r=tick(r,1/60,()=>.55);
-  if(r.gearNotice && old!==r.gearNotice) {
-    assert.deepEqual(r.gearNotice.ids,['lich']);
-    notices++;
-  }
+  assert(!r.gearNotice,'Passive minion bonuses stay in the Gear menu');
 }
-assert.equal(notices,1);
 assert(!r.drops?.length);
 finishRun(profile,r);
 assert.equal(profile.copies.lich,1);

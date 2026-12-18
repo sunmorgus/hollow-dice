@@ -494,14 +494,14 @@ function loadFloor(run,arenaLayout,roomLayout) {
   const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    phase:'running', gearNotice:null, shownPassives:[], passiveDelay:0, bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
+    phase:'running', gearNotice:null, bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,shownPassives,bossNotice,shopRefreshed} = run;
-  return {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,shownPassives,bossNotice,shopRefreshed};
+  const {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice,shopRefreshed} = run;
+  return {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice,shopRefreshed};
 }
 
 export function restore(data,random) {
@@ -910,15 +910,10 @@ function damageRoll(base,random) {
 }
 
 // Coalesce repeated hits and keep rare activations readable during a flurry.
-function gearCue(run,key,text,priority=1) {
+function gearCue(run,key,text,priority) {
   if (!run.perks?.[key] || run.gearNotice?.priority >= priority) return;
-  if (priority===1 && (run.passiveDelay>0 || run.shownPassives?.includes(key))) return;
   const ids = Object.values(run.loadout).filter(id=>catalog[id]?.bonus[key]);
   if (!ids.length) return;
-  if (priority===1) {
-    (run.shownPassives ??= []).push(key);
-    run.passiveDelay=7;
-  }
   run.gearNotice = {ids,text,priority,time:2.2};
 }
 
@@ -939,8 +934,6 @@ function strike(run,enemy,random) {
   // Stats already include the bonus for this swing, even on the last charge.
   if (run.shoutAttacks > 0) run.shoutAttacks--;
   if (tactics?.quick) tactics.quick--;
-  if (run.perks?.speed) gearCue(run,'speed','+'+run.perks.speed+'% attack speed');
-  else if (run.perks?.attack) gearCue(run,'attack','+'+run.perks.attack+' ATK');
   const aim = random()*100;
   const hit = aim < stats.accuracy;
   const assisted = hit && aim >= weapon.accuracy + run.gear.accuracy * UPGRADES.accuracy.amount;
@@ -1044,7 +1037,6 @@ function applySkill(run,body,random) {
           run.ally.hp = run.ally.maxHp;
           result = 'Minion at full HP';
         } else {
-          if (run.perks?.minionHp) gearCue(run,'minionHp','+'+run.perks.minionHp+' minion HP',3);
           run.ally = {x:body.x,y:body.y,facing:run.hero.facing,hp:skill.minionHp,maxHp:skill.minionHp,cooldown:0};
         }
         break;
@@ -1088,8 +1080,6 @@ function advanceAlly(run,room,dt,random) {
     moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
   } else if (ally.cooldown <= 0) {
     ally.cooldown += .85/(1+(run.perks?.minionSpeed ?? 0)/100);
-    if (run.perks?.minionSpeed) gearCue(run,'minionSpeed','+'+run.perks.minionSpeed+'% minion attack speed');
-    else if (run.perks?.minionDamage) gearCue(run,'minionDamage','+'+run.perks.minionDamage+' minion ATK');
     animateAttack(ally,'slash',target,.22);
     hitEnemy(run,target,{damage:3+(run.perks?.minionDamage ?? 0),critical:false},random);
   }
@@ -1697,7 +1687,6 @@ function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
-  if (run.passiveDelay>0) run.passiveDelay-=dt;
   if (run.gearNotice && (run.gearNotice.time -= dt) <= 0) run.gearNotice = null;
   if (run.bossNotice && (run.bossNotice.time -= dt) <= 0) run.bossNotice = null;
   if (run.dropNotice && (run.dropNotice.time -= dt) <= 0) run.dropNotice = null;

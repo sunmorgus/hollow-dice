@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {startRun,tick,heroClass} from '../dist/game.mjs';
-import {equip,readProfile} from '../dist/armory.mjs';
+import {equip,readProfile,passiveBonuses} from '../dist/armory.mjs';
 
 function duel(ids,owner='knight',index=2) {
   const p=readProfile({owned:ids});
@@ -36,12 +36,23 @@ for(const [owner,items] of [
 }
 const pet=duel(['dirge','lich','pact'],'necromancer');
 assert(Math.abs(attacks(pet,60,true)-60*1.6/.85)<1);
+const combo=duel(['lich','pact-1'],'necromancer');
+assert.deepEqual(passiveBonuses(combo.loadout).find(b=>b.text.includes('minion attack speed')),{
+  text:'+40% minion attack speed',sources:['Lich’s Cowl','Pact Seal']
+});
+assert(Math.abs(attacks(combo,60,true)-60*1.4/.85)<1);
+assert(!combo.gearNotice);
+for(const item of ['haste','might']) {
+  const hero=duel([item]);
+  tick(hero,1/60,()=>.5);
+  assert(!hero.gearNotice);
+}
 const idle=duel(['haste']);
 idle.cooldown=-12;
 assert.equal(attacks(idle,1),3);
 for(const [item,roll,label] of [
   ['luck',.20,'Bonus critical hit'],['precision',.77,'Miss turned into a hit'],
-  ['breach',.5,'2 armor bypassed'],['haste',.5,'+10% attack speed']
+  ['breach',.5,'2 armor bypassed']
 ]) {
   const r=duel([item]);
   tick(r,1/60,()=>roll);

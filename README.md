@@ -56,7 +56,7 @@ Here are a few examples of class-specific gear.
 
 ### Inventory and drops
 
-During combat, watch for equipment icons and a short description of the bonus. A saved miss or bonus critical appears only when gear changed the roll. CRIT and PIERCE mark damage numbers. The Gear panel shows sustained attacks per second, critical chance, bonus critical damage and armor penetration. Movement, target changes and temporary tactics can change the number of attacks you actually land.
+Open **Gear → Passive bonuses** to see permanent equipment bonuses. Stacked bonuses show the combined value and the items contributing to it. During combat, **Gear effect** marks a triggered effect and **Picked up** marks loot. A saved miss or bonus critical appears only when gear changed the roll. CRIT and PIERCE mark damage numbers. The Gear panel shows sustained attacks per second, critical chance, bonus critical damage and armor penetration. Movement, target changes and temporary tactics can change the number of attacks you actually land.
 
 Open **Gear** in the dungeon to browse your shared inventory and see what you found this run. At camp, select an icon in **Inventory** to compare it with your current gear. E marks equipped pieces. Use **Sort** to switch between rarest first and Common first. The game remembers your choice. **Salvage extra** sells one duplicate. **Salvage Commons** previews every eligible Common copy for 15 gold each, including the last copy of unequipped items. A slot filter limits the sale to that slot. One copy of any item worn by any class is always protected. Review the list and confirm to complete the sale.
 

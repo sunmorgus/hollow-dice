@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCamp, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -351,7 +351,7 @@ function render(remaining = enemiesLeft(run)) {
       toast.dataset.id = key;
       paintTier(toast,gear);
       toast.dataset.kind = 'effect';
-      const label = node('span','Equipped · '+(cue.ids.length===1 ? gear.name : 'Gear ×'+cue.ids.length));
+      const label = node('span','Gear effect · '+cue.ids.map(id=>catalog[id].name).join(' + '));
       label.append(node('strong',cue.text));
       toast.replaceChildren(...cue.ids.map(id=>icon(catalog[id])),label);
     }
@@ -795,6 +795,13 @@ byId('help').addEventListener('click',() => guide.showModal());
 byId('gear').addEventListener('click',() => {
   bank(profile,run);
   byId('gear-wallet').textContent = `${profile.gold} gold · +${run.gold} this run`;
+  const passives = passiveBonuses(run.loadout);
+  byId('gear-passives').hidden = !passives.length;
+  byId('passive-list').replaceChildren(...passives.map(({text,sources})=>{
+    const row=node('div',text);
+    if (sources.length>1) row.append(node('small',sources.join(' + ')));
+    return row;
+  }));
   renderLoadout('gear-loadout');
   listGear(byId('found'),run.drops,run.phase==='lost' ? 'Added to inventory' : 'Found this run · Equip at camp');
   listGear(byId('pack-list'),profile.owned,profile.owned.length?'Manage gear at camp':'Your inventory is empty',true);
@@ -817,6 +824,7 @@ byId('gear').addEventListener('click',() => {
   ]) fields.push(node('dt',name),node('dd',String(value)));
   byId('gear-stats').replaceChildren(...fields);
   equipment.showModal();
+  equipment.scrollTop=0;
 });
 encounter.addEventListener('cancel',event => event.preventDefault());
 dieButtons.forEach((button,slot) => {
