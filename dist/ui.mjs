@@ -345,18 +345,26 @@ function render(remaining = enemiesLeft(run)) {
   const gear = !found && cue && catalog[cue.ids[0]];
   toast.hidden = (!found && !gear) || screen!=='play';
   if (!toast.hidden && gear) {
-    const key = cue.ids.join('/')+cue.text;
+    const key = 'effect/'+cue.ids.join('/')+cue.text;
     if (toast.dataset.id!==key) {
       toast.dataset.id = key;
       paintTier(toast,gear);
-      const label = node('span',cue.ids.length===1 ? gear.name : 'Gear ×'+cue.ids.length);
+      toast.dataset.kind = 'effect';
+      const label = node('span','Equipped · '+(cue.ids.length===1 ? gear.name : 'Gear ×'+cue.ids.length));
       label.append(node('strong',cue.text));
       toast.replaceChildren(...cue.ids.map(id=>icon(catalog[id])),label);
     }
-  } else if (!toast.hidden && toast.dataset.id!==found.id) {
-    toast.dataset.id = found.id;
-    paintTier(toast,found);
-    toast.replaceChildren(icon(found),node('span',tiers[found.tier].name+' · '+found.name));
+  } else if (!toast.hidden) {
+    const key = 'loot/'+found.id+'/'+run.drops.length;
+    if (toast.dataset.id!==key) {
+      toast.dataset.id = key;
+      toast.dataset.kind = 'loot';
+      paintTier(toast,found);
+      const count = run.drops.filter(id=>id===found.id).length;
+      const label = node('span','Picked up · '+tiers[found.tier].name);
+      label.append(node('strong',found.name+(count>1 ? ' ×'+count+' this run' : '')));
+      toast.replaceChildren(icon(found),label);
+    }
   }
   renderSkillBanner();
   byId('auto-roll').hidden = screen !== 'play';
@@ -654,6 +662,9 @@ function openMenu() {
   byId('menu-summary').textContent = playing
     ? `${heroClass(run.classId).name} · Floor ${run.floor} · ${remaining} ${remaining===1 ? 'enemy' : 'enemies'} left`
     : 'Hollow Dice';
+  byId('seed-row').hidden = screen==='ready';
+  byId('run-seed').textContent = String(run.seed);
+  byId('copy-seed').textContent = 'Copy';
   byId('menu-close').textContent = playing ? 'Resume' : 'Close';
   greet('menu-companion',playing ? 'resume' : screen);
   menu.showModal();
@@ -695,7 +706,7 @@ function frame(time) {
     }
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.dropNotice?.id,run.gearNotice?.text,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);
@@ -723,6 +734,16 @@ new ResizeObserver(entries => {
 }).observe(canvas);
 byId('enter').addEventListener('click',returnToCamp);
 byId('menu-button').addEventListener('click',openMenu);
+byId('copy-seed').addEventListener('click',async ()=>{
+  const seed = byId('run-seed');
+  try {
+    await navigator.clipboard.writeText(seed.textContent);
+    byId('copy-seed').textContent = 'Copied';
+  } catch {
+    window.getSelection()?.selectAllChildren(seed);
+    byId('copy-seed').textContent = 'Select';
+  }
+});
 byId('menu-close').addEventListener('click',()=>menu.close());
 for (const button of speedButtons) button.addEventListener('click',() => {
   speed = Number(button.dataset.speed);

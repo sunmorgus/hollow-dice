@@ -552,3 +552,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #stock-info:not([hidden]) + #stock button {aspect-ratio:auto;height:62px}
 #stock-info:not([hidden]) + #stock canvas {width:46px;height:46px;margin:0 auto}
 #loot-toast strong {display:block;color:#fff1cf;line-height:1.3}
+#loot-toast[data-kind="effect"]:not([hidden]) {border-color:#72b9ac;color:#9fe4d6;background:#102629f2}
+#loot-toast[data-kind="loot"]:not([hidden]) {box-shadow:inset 0 0 0 2px #533a22;background:#251e18f2}
+#seed-row:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:12px;margin-top:6px;color:var(--muted)}
+#run-seed {color:var(--gold);-webkit-user-select:all;user-select:all}
+#copy-seed {min-height:36px;padding:4px 8px;font-size:.8rem}

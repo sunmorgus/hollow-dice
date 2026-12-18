@@ -75,6 +75,10 @@
   <dialog id="game-menu" aria-labelledby="menu-title">
     <h2 id="menu-title">Menu</h2>
     <div id="menu-summary"></div>
+    <div id="seed-row" hidden>
+      <span>Seed <strong id="run-seed"></strong></span>
+      <button class="quiet" id="copy-seed" aria-label="Copy run seed">Copy</button>
+    </div>
     <div id="menu-companion" class="companion"></div>
     <div class="menu-actions">
       <button class="primary" id="menu-close" autofocus>Resume</button>
@@ -98,7 +102,7 @@
       <p>Gravecallers automatically roll for each revival and need 4–6 to succeed. On the first boss spell, Auto roll picks one of two tactics at random, skips Mend at full HP, rolls the die and continues combat. Turn it off to pause, choose a tactic and roll yourself. A 1 backfires and costs HP, a 2 has no effect, and 3–6 activate the tactic.</p>
       <p>Each first kill in a room has a 25% chance to drop a corpse, up to one per room. Turn Auto roll off to pause and roll for your skill. A 4–6 activates it. Shout grants the Barbarian +3 attack for the next five swings, including misses. The Amazon’s Burn adds five fire arrows with +3 attack each. Each shot uses one, even on a miss. The Necromancer raises a 3 HP minion that stays until slain. Another successful Raise restores its health. With an Uncommon or better Pact Seal, entering a boss floor raises a minion or fully heals the one you have. Enemy rolls are always automatic.</p>
       <p>Choose a class to visit camp before a run. Spend gold at Rowan’s armory. Purchases equip immediately and stay in your stash. Each class remembers its own gear. Shared pieces can be worn by all four classes at once. Gold and gear are saved in this browser.</p>
-      <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. Check Gear for this run’s finds. Gear goes to your shared inventory when the run ends.</p>
+      <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. “Picked up” marks new loot. “Equipped” shows a bonus from your gear. Check Gear for this run’s finds. Gear goes to your shared inventory when the run ends.</p>
       <p>At camp, tap an item to compare it with your equipped gear. E marks equipped pieces. Tap a slot to filter. Salvage extra copies for gold. Rowan offers two items per slot, from Common to Epic. Stock changes after each run. Legendary gear only drops in the dungeon.</p>
       <p>Every chest contains 1 material. After floors 4, 8, 12, and every fourth floor after that, spend materials on gear upgrades or save them for later.</p>
       <button class="primary">Back to menu</button>

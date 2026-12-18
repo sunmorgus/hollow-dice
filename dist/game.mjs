@@ -174,6 +174,17 @@ export function unlocked(floor) {
   return Math.floor(floor / 5);
 }
 
+// Keep gameplay rolls independent of rendering, camp stock and other browser randomness.
+// Cache the callback across frames, but store only the numeric state in the save.
+const streams = new WeakMap();
+function runRandom(run) {
+  if (!streams.has(run)) streams.set(run,()=>{
+    run.rollState = (Math.imul(run.rollState ?? run.seed,1664525)+1013904223)>>>0;
+    return run.rollState/4294967296;
+  });
+  return streams.get(run);
+}
+
 function rng(seed) {
   let state = seed >>> 0;
   return max => {
@@ -483,17 +494,17 @@ function loadFloor(run,arenaLayout,roomLayout) {
   const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    phase:'running', gearNotice:null, passiveDelay:0, bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
+    phase:'running', gearNotice:null, shownPassives:[], passiveDelay:0, bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
 }
 
 export function snapshot(run) {
-  const {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice,shopRefreshed} = run;
-  return {seed,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,bossNotice,shopRefreshed};
+  const {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,shownPassives,bossNotice,shopRefreshed} = run;
+  return {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,drops,claimed,dropNotice,shownPassives,bossNotice,shopRefreshed};
 }
 
-export function restore(data,random = Math.random) {
+export function restore(data,random) {
   if (!data || !Number.isInteger(data.seed) || !Number.isInteger(data.floor) || data.floor < 1) return null;
   // Keep the saved encounters and reconstruct their original floor geometry.
   if (!Array.isArray(data.enemies) || !Array.isArray(data.chests) || !data.hero) return null;
@@ -524,7 +535,7 @@ export function restore(data,random = Math.random) {
     restored.pendingRoll = null;
     const corpse = restored.enemies[pending.target];
     if (caster.hp && pending.kind === 'revive' && corpse && !corpse.hp && belongsToLeader(corpse,caster)) {
-      castSpell(restored,caster,pending,random);
+      castSpell(restored,caster,pending,random ?? runRandom(restored));
     }
   } else if (restored.phase === 'encounter' && !validRoll(restored)) {
     restored.phase = 'running';
@@ -901,10 +912,13 @@ function damageRoll(base,random) {
 // Coalesce repeated hits and keep rare activations readable during a flurry.
 function gearCue(run,key,text,priority=1) {
   if (!run.perks?.[key] || run.gearNotice?.priority >= priority) return;
-  if (priority===1 && run.passiveDelay>0) return;
+  if (priority===1 && (run.passiveDelay>0 || run.shownPassives?.includes(key))) return;
   const ids = Object.values(run.loadout).filter(id=>catalog[id]?.bonus[key]);
   if (!ids.length) return;
-  if (priority===1) run.passiveDelay=7;
+  if (priority===1) {
+    (run.shownPassives ??= []).push(key);
+    run.passiveDelay=7;
+  }
   run.gearNotice = {ids,text,priority,time:2.2};
 }
 
@@ -982,7 +996,7 @@ function tryCorpse(run,enemy,random) {
   else applySkill(run,body,random);
 }
 
-export function rollSkill(run,random = Math.random) {
+export function rollSkill(run,random = runRandom(run)) {
   const body = run.corpses.at(-1);
   if (run.phase !== 'skill' || !body || body.roll != null) return false;
   applySkill(run,body,random);
@@ -1413,7 +1427,7 @@ function prepareSpell(run,caster,room,spell,random) {
   autoResolveBoss(run,random);
 }
 
-function castSpell(run,caster,spell,random = Math.random) {
+function castSpell(run,caster,spell,random = runRandom(run)) {
   const {name} = enemyType(caster.index,caster.kind);
   if (spell.kind === 'revive') {
     const corpse = run.enemies[spell.target];
@@ -1449,7 +1463,7 @@ export function selectEncounterTactic(run,slot) {
   return true;
 }
 
-export function rollEncounterDie(run,random = Math.random) {
+export function rollEncounterDie(run,random = runRandom(run)) {
   if (run.phase !== 'encounter' || !validRoll(run) || run.pendingRoll.value != null
     || ![0,1].includes(run.pendingRoll.slot)) return false;
   run.pendingRoll.value = d6(random);
@@ -1490,7 +1504,7 @@ export function encounterOutcome(run) {
 }
 
 // Use the same offers, d6, risks and spell resolution as a manual turn.
-export function autoResolveBoss(run,random = Math.random) {
+export function autoResolveBoss(run,random = runRandom(run)) {
   if (run.autoRoll === false || run.phase !== 'encounter' || !validRoll(run)) return false;
   const roll = run.pendingRoll;
   if (roll.slot == null) {
@@ -1506,7 +1520,7 @@ export function autoResolveBoss(run,random = Math.random) {
   return true;
 }
 
-export function resolveEncounterDie(run,random = Math.random) {
+export function resolveEncounterDie(run,random = runRandom(run)) {
   if (run.phase !== 'encounter' || !validRoll(run)) return false;
   const outcome = encounterOutcome(run);
   if (!outcome) return false;
@@ -1673,7 +1687,7 @@ function trailPoint(trail,offset) {
 }
 
 // Keep both followers on the same trail even before a minion is raised.
-export function tick(run,dt,random = Math.random) {
+export function tick(run,dt,random = runRandom(run)) {
   const next = advanceRun(run,dt,random);
   if (next.phase === 'running') followHusky(next);
   return next;
