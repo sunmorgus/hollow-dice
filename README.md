@@ -35,7 +35,7 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 
 ### Camp and permanent gear
 
-Choose a class, then visit Rowan at camp. Choose Weapon, Armor, Helm or Ring. Buying an item equips it immediately. Use **Remove** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
+Choose a class, then visit Rowan at camp. Choose Weapon, Chest, Helm or Ring. Buying an item equips it immediately. Use **Remove** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
 
 Gold from enemies and chests goes to one shared wallet. You keep it when you die or restart. Each class remembers its own gear, and a single shared item can serve all four classes at once. Materials and workshop purchases last for the current run only. **Gear** shows your current build and earnings. Saves are local to the browser and site address.
 

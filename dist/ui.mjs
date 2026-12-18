@@ -166,13 +166,16 @@ const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
   return {stat,upgrade,name,purchase};
 });
 
+// Keep the original Armor key in saved loadouts.
+const slotLabel = slot => slot === 'Armor' ? 'Chest' : slot;
+
 function renderLoadout(id) {
   byId(id).replaceChildren(...slots.flatMap(slot => {
     const item = catalog[run.loadout?.[slot]];
     const fallback = slot === 'Weapon' ? heroClass(run.classId).weapon : 'Empty';
     const value = node('dd',item?.name ?? fallback);
     if (item) value.append(node('span',item.description));
-    return [node('dt',slot),value];
+    return [node('dt',slotLabel(slot)),value];
   }));
 }
 
@@ -439,7 +442,7 @@ function renderArmory(message = 'Buy once. Equip for free.') {
   byId('slots').replaceChildren(...slots.map(slot => {
     const button = node('button','');
     const fallback = slot === 'Weapon' ? heroClass(selectedClass).weapon : 'Empty';
-    button.append(node('strong',slot),node('span',catalog[loadout[slot]]?.name ?? fallback));
+    button.append(node('strong',slotLabel(slot)),node('span',catalog[loadout[slot]]?.name ?? fallback));
     button.setAttribute('aria-pressed',String(slot === selectedSlot));
     button.addEventListener('click',() => {
       selectedSlot = slot;
@@ -571,7 +574,7 @@ byId('gear').addEventListener('click',() => {
   const fields = Object.entries(UPGRADES).flatMap(([stat,upgrade]) => {
     const label = document.createElement('dt');
     const value = document.createElement('dd');
-    label.append(gearIcon(stat),`${upgrade.gear} · ${upgrade.label}`);
+    label.append(gearIcon(stat),`${slotLabel(upgrade.gear)} · ${upgrade.label}`);
     value.textContent = formatStat(stat,stats[stat]);
     return [label,value];
   });
