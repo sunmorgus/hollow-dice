@@ -55,6 +55,8 @@ let record = floorRecord(stored ?? {});
 if (record.best && stored?.run?.floor===record.best && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
   record = floorRecord(record,stored.run);
 }
+// Older active saves have no earlier record to restore.
+let recordBeforeRun = stored?.recordBeforeRun ? floorRecord(stored.recordBeforeRun) : record;
 const speeds = speedButtons.map(button=>Number(button.dataset.speed));
 let speed = speeds.includes(stored?.speed) ? stored.speed : 1.5;
 let simulationTime = 0;
@@ -83,7 +85,11 @@ function persist() {
   bank(profile,run);
   if (run.phase === 'lost') finishRun(profile,run);
   try {
-    localStorage.setItem(key,JSON.stringify({run:screen === 'ready' ? null : snapshot(run),profile,...record,speed,autoRoll}));
+    const camp = screen==='ready' && classPicker.open && !byId('camp').hidden;
+    localStorage.setItem(key,JSON.stringify({
+      run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll,
+      recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
+    }));
     storageFailed = false;
   } catch {
     storageFailed = true;
@@ -469,7 +475,7 @@ function render(remaining = enemiesLeft(run)) {
 }
 
 function start(classId) {
-  bank(profile,run);
+  recordBeforeRun = record;
   run = startRun(undefined,classId,profile);
   run.autoRoll = autoRoll;
   record = floorRecord(record,run);
@@ -523,7 +529,17 @@ function chooseClass() {
 let selectedClass, selectedSlot, selectedItem, tab;
 
 function returnToCamp() {
-  if (profile.lastClass) openCamp(profile.lastClass);
+  const drops = run.phase==='lost' ? run.drops : null;
+  if (screen==='lost') persist();
+  if (screen!=='ready') {
+    // Detach the finished run before any camp edits or background saves.
+    run = startRun(undefined,profile.lastClass ?? run.classId,profile);
+    run.autoRoll = autoRoll;
+    screen = 'ready';
+    simulationTime = 0;
+    render();
+  }
+  if (profile.lastClass) openCamp(profile.lastClass,drops);
   else chooseClass();
 }
 
@@ -556,18 +572,18 @@ for (const [id,pet] of Object.entries(companions)) {
   byId('pets').append(button);
 }
 
-function openCamp(id) {
+function openCamp(id,drops=null) {
   profile.lastClass = id;
-  persist();
   selectedClass = id;
   selectedSlot = null;
-  selectedItem = run.drops?.filter(id=>profile.owned.includes(id)).sort((a,b)=>catalog[b].tier-catalog[a].tier)[0] ?? null;
+  selectedItem = drops?.filter(id=>profile.owned.includes(id)).sort((a,b)=>catalog[b].tier-catalog[a].tier)[0] ?? null;
   tab = 'inventory';
   byId('choose-hero').hidden = true;
   byId('camp').hidden = false;
   classPicker.setAttribute('aria-labelledby','camp-title');
   byId('camp-title').textContent = heroClass(id).name+' camp';
   if (!classPicker.open) classPicker.showModal();
+  persist();
   renderPet();
   renderArmory();
   classPicker.scrollTop = 0;
@@ -1033,24 +1049,32 @@ byId('leave-shop').addEventListener('click',() => {
   render();
   byId('menu-button').focus({preventScroll:true});
 });
-byId('restart').addEventListener('click',() => reset.showModal());
+byId('restart').addEventListener('click',() => {
+  if (screen!=='play') return;
+  const drops = run.drops?.length ?? 0;
+  const recordLoss = record.best>recordBeforeRun.best ? ' Your new floor record will also be lost.' : '';
+  byId('forfeit').textContent = `You’ll lose ${run.gold} gold, ${drops} gear ${drops===1 ? 'drop' : 'drops'} and ${run.floor-1} forge XP from this run. Materials and workshop upgrades reset.${recordLoss}`;
+  reset.showModal();
+});
 byId('confirm').addEventListener('click',event => {
   event.preventDefault();
+  if (screen!=='play' || !reset.open) return;
   reset.close();
   menu.close();
-  bank(profile,run);
-  finishRun(profile,run);
-  run = startRun(undefined,profile.lastClass ?? run.classId,profile);
-  screen = 'ready';
-  render();
+  // Only gold has already been credited. Discard unclaimed drops and XP
+  // by skipping finishRun, keeping the current stock and all prior gear.
+  profile.gold = Math.max(0,profile.gold-(run.banked ?? 0));
+  record = recordBeforeRun;
   returnToCamp();
 });
 byId('reset-best-button').addEventListener('click',() => resetBest.showModal());
 byId('confirm-reset-best').addEventListener('click',() => {
   record = floorRecord();
+  recordBeforeRun = record;
   persist();
   render();
 });
+classPicker.addEventListener('close',()=>{ if (screen==='ready') persist(); });
 window.addEventListener('pagehide',persist);
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) {
@@ -1073,3 +1097,4 @@ if (autoResolveBoss(run)) {
 render();
 // Restored runs wait for Resume. Other phases have their own dialogs.
 if (screen === 'play' && run.phase === 'running') openMenu();
+else if (screen==='ready' && stored?.camp && profile.lastClass) openCamp(profile.lastClass);
