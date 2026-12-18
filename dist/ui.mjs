@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCamp, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -16,6 +16,7 @@ const speedButtons = [...menu.querySelectorAll('[data-speed]')];
 const guide = byId('guide');
 const reset = byId('reset');
 const classPicker = byId('class-picker');
+const salvageDialog = byId('salvage-dialog');
 const resetBest = byId('reset-best');
 const equipment = byId('equipment');
 const shop = byId('shop');
@@ -524,6 +525,38 @@ byId('inventory-tab').addEventListener('click',()=>changeTab('inventory'));
 byId('shop-tab').addEventListener('click',()=>changeTab('shop'));
 byId('all-slots').addEventListener('click',()=>changeTab(tab));
 
+byId('sort-rarity').addEventListener('click',()=>{
+  profile.commonsFirst=!profile.commonsFirst;
+  selectedItem=null;
+  byId('stock').scrollTop=0;
+  persist();
+  renderArmory();
+});
+
+byId('sell-commons').addEventListener('click',()=>{
+  const {items,count,gold}=commonSalvage(profile,selectedSlot);
+  if (!count) return;
+  const scope=selectedSlot ? slotLabel(selectedSlot) : 'All slots';
+  byId('salvage-summary').textContent=scope+' · '+count+' Common '+(count===1?'item':'items')+' · +'+gold+' gold';
+  byId('salvage-list').replaceChildren(...items.map(({id,quantity})=>{
+    const row=node('li',catalog[id].name);
+    row.append(node('span','×'+quantity));
+    return row;
+  }));
+  byId('salvage-list').scrollTop=0;
+  byId('confirm-salvage').textContent='Salvage · +'+gold+'g';
+  salvageDialog.showModal();
+});
+
+byId('confirm-salvage').addEventListener('click',()=>{
+  if (!salvageDialog.open) return;
+  const {count,gold}=salvageCommons(profile,selectedSlot);
+  salvageDialog.close();
+  persist();
+  renderArmory('Salvaged '+count+' · +'+gold+' gold');
+  byId('inventory-tab').focus({preventScroll:true});
+});
+
 function renderArmory(message = '') {
   const loadout = profile.loadouts[selectedClass];
   const perks = bonuses(loadout);
@@ -539,6 +572,11 @@ function renderArmory(message = '') {
   byId('shop-tab').setAttribute('aria-pressed',String(!stash));
   byId('all-slots').hidden = !selectedSlot;
   byId('stock-info').hidden = stash;
+  byId('pack-tools').hidden = !stash || !profile.owned.length;
+  if (stash) {
+    byId('sort-rarity').textContent=profile.commonsFirst ? 'Sort · Common first' : 'Sort · Rarest first';
+    byId('sell-commons').disabled=!commonSalvage(profile,selectedSlot).count;
+  }
   byId('filter-title').textContent = selectedSlot ? slotLabel(selectedSlot) : stash ? 'Shared inventory' : 'Stock #'+(profile.rotation+1);
   byId('camp-status').textContent = storageFailed ? 'Storage unavailable. Changes last only this session.' : message;
   byId('slots').replaceChildren(...slots.map(slot => {
@@ -564,8 +602,8 @@ function renderArmory(message = '') {
     });
     return button;
   }));
-  const items = (stash ? profile.owned.map(id=>catalog[id]).sort((a,b)=>b.tier-a.tier)
-    : shopOffers(profile,selectedClass)).filter(i=>!selectedSlot || i.slot===selectedSlot);
+  const items = stash ? inventoryItems(profile,selectedSlot)
+    : shopOffers(profile,selectedClass).filter(i=>!selectedSlot || i.slot===selectedSlot);
   const stock = byId('stock');
   const scroll = stock.scrollTop;
   const compare = byId('compare');
@@ -573,6 +611,9 @@ function renderArmory(message = '') {
   stock.hidden = !items.length;
   byId('empty-stash').hidden = !!items.length;
   if (!items.length) {
+    stock.replaceChildren();
+    compare.replaceChildren();
+    selectedItem=null;
     byId('empty-stash').textContent = selectedSlot ? 'No gear for this slot. Try Rowan’s shop.' : 'Your pack is empty. Find gear in the dungeon or buy it from Rowan.';
     return;
   }

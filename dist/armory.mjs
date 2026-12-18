@@ -166,6 +166,40 @@ export function salvage(profile,id) {
   return true;
 }
 
+// Shared items can be in several loadouts, but only one copy is needed.
+export function commonSalvage(profile,slot=null) {
+  const worn = new Set(Object.values(profile.loadouts).flatMap(loadout=>Object.values(loadout)));
+  const items = [];
+  let count=0, gold=0;
+  for (const id of profile.owned) {
+    const item=catalog[id];
+    if (item.tier!==0 || (slot && item.slot!==slot)) continue;
+    const quantity=profile.copies[id]-(worn.has(id) ? 1 : 0);
+    if (quantity<1) continue;
+    items.push({id,quantity});
+    count+=quantity;
+    gold+=quantity*salvageValue(item);
+  }
+  return {items,count,gold};
+}
+
+export function salvageCommons(profile,slot=null) {
+  const sale=commonSalvage(profile,slot);
+  for (const {id,quantity} of sale.items) {
+    profile.copies[id]-=quantity;
+    if (!profile.copies[id]) delete profile.copies[id];
+  }
+  profile.owned=profile.owned.filter(id=>profile.copies[id]);
+  profile.gold+=sale.gold;
+  return sale;
+}
+
+export function inventoryItems(profile,slot=null) {
+  const direction=profile.commonsFirst ? 1 : -1;
+  return profile.owned.map(id=>catalog[id]).filter(item=>!slot || item.slot===slot)
+    .sort((a,b)=>direction*(a.tier-b.tier) || a.name.localeCompare(b.name));
+}
+
 export function choices(owner,slot) {
   return originals.filter(i => i.slot === slot && (!i.owner || i.owner === owner));
 }
@@ -228,7 +262,7 @@ export function readProfile(saved,random = Math.random) {
   }
   const lastClass = classes.includes(saved?.lastClass) ? saved.lastClass : null;
   const rotation = Number.isSafeInteger(saved?.rotation) && saved.rotation >= 0 ? saved.rotation : 0;
-  const profile = {version:3,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const profile = {version:3,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   const stock = saved?.stock;
   if (Array.isArray(stock) && stock.length===20 && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
     && new Set(stock.map(id=>catalog[id].base)).size===20
