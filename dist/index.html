@@ -100,7 +100,10 @@
           <button type="button" class="quiet" id="menu-auto-replay" aria-pressed="false">Auto Replay OFF</button>
           <button type="button" class="quiet" id="menu-auto-salvage" aria-pressed="false">Auto Salvage OFF</button>
         </div>
-        <small>Salvage spare Commons after defeat; keep one of each item.</small>
+        <label class="salvage-tier" for="menu-salvage-tier">Salvage up to
+          <select id="menu-salvage-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
+        </label>
+        <small>Protects equipped and enhanced last copies. Never Legendary.</small>
       </section>
       <button id="help" class="quiet" aria-haspopup="dialog">How to play</button>
       <button id="install-game" class="quiet" hidden>Install Hollow Dice</button>
@@ -123,14 +126,14 @@
       <p>Only floor 1 and boss floors begin in an empty antechamber. Your hero explores and opens chests automatically. In larger rooms, some melee enemies rush the hero while others circle to attack from the sides. Soot Archers appear from floor 5. They set up away from entrances, fire from farther across large rooms, and retreat when approached. Clear the floor to take the stairs.</p>
       <p>Tonics restore 18–30% of your current max HP, up to your missing health. At full HP, the entire roll adds to your shield instead. Tonic gear boosts both healing and shields. A 20% roll with a 7.5% bonus heals 27.5% of max HP. Attack damage varies by ±15% before critical hits and armor. Health carries over between floors. Some deeper chests contain a bonus tonic.</p>
       <p>Every sixth floor has a small entry room and a large boss arena. The boss is randomly chosen from the unlocked enemy types and the Hollow King. Every boss can summon or raise minions and attacks faster below half health. Gravecallers lead two minions on floors 3 and 5, then four on regular floors from 7 onward. From floor 10, two packs appear per regular floor. Defeat each leader to stop its revivals.</p>
-      <p>Automation settings are in Menu and Camp. Auto Roll handles dice; Auto Shop buys dungeon workshop boosts with run materials; Auto Replay restarts after defeat with the same class, gear and pet. Auto Salvage converts spare Common gear after defeat to gold and scrap, keeping at least one of each item and all higher rarities. Turn off any option independently. Tap Stop Auto Shop or Stop Auto Replay during its countdown to take over. Automation never spends camp gold or scrap.</p>
+      <p>Automation settings are in Menu and Camp. Auto Roll handles dice; Auto Shop buys dungeon workshop boosts with run materials; Auto Replay restarts after defeat with the same class, gear and pet. Auto Salvage converts all eligible gear up to your selected rarity to gold and scrap when a run ends with rewards. Common is the default; Epic is the highest option. Legendary gear and the last copy of any equipped or enhanced item are protected. Turn off any option independently. Tap Stop Auto Shop or Stop Auto Replay during its countdown to take over. Automation never spends camp gold or scrap.</p>
       <p>Gravecallers automatically roll for each revival and need 4–6 to succeed. On the first boss spell, Auto roll picks one of two tactics at random, skips Mend at full HP, rolls the die and continues combat. Turn it off to pause, choose a tactic and roll yourself. A 1 backfires and costs HP, a 2 has no effect, and 3–6 activate the tactic.</p>
       <p>The Amazon’s Storm Recurve can fire a second arrow at another enemy in range. Multishot rolls accuracy and damage separately for each arrow. Both arrows share one Burn charge.</p>
       <p>Each first kill in a room has a 25% chance to drop a corpse, up to one per room. Turn Auto roll off to pause and roll for your skill. A 4–6 activates it. Shout grants the Barbarian +3 attack for the next five swings, including misses. The Amazon’s Burn adds five fire arrows with +3 attack each. Each shot uses one, even on a miss. The Necromancer raises a 3 HP minion that stays until slain. Another successful Raise restores its health. With an Uncommon or better Pact Seal, entering a boss floor raises a minion or fully heals the one you have. Enemy rolls are always automatic.</p>
       <p>Choose a class to visit camp before a run. Visit Cole at Cole's Kennel to chat and choose a pet. Open the hero’s tent to change class, equip gear or salvage items. Spend class XP in Riley's Skill Mastery. Each floor cleared from 10 onward earns 1 XP on defeat. Visit Aiden’s forge to buy, enhance, upgrade or salvage gear. Tap Aiden’s portrait to chat. Pets follow you without changing combat stats. Natalie’s greenhouse will offer potions in a future update. Purchases equip immediately and stay in your stash. Each class remembers its own gear. Shared pieces can be worn by all four classes at once. Gold and gear are saved in this browser.</p>
       <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. “Picked up” marks new loot. “Gear effect” shows when an item triggers. Check Gear for passive bonuses and this run’s finds. Gear goes to your shared inventory when the run ends.</p>
       <p>In the hero’s tent, tap a slot to see gear your class can use. E marks equipped pieces. Tap All to see the shared inventory. Sort by rarity or salvage Commons for 15 gold each. A slot filter limits bulk salvage to that slot. One copy of everything worn by any class is protected. Aiden offers two items per slot, from Common to Epic. Stock changes after each run. Legendary gear only drops in the dungeon. K.A.R.L. has a 5% chance to become Super Legendary when upgrading its Legendary version at the forge.</p>
-      <p>After defeat you keep your gold and drops, and Aiden earns 1 forge XP per cleared floor. Choosing End run in the menu forfeits this run’s rewards. All classes share the forge. A gold chevron marks upgrades you can afford now. At 10, 30 and 65 XP, tap Upgrade at Aiden’s forge and select an item to forge an Uncommon, Rare or Epic version for gold. Upgrade consumes one original and keeps the new version equipped on every class that wore it. Unequipped gear stays in inventory. At 30 XP every slot has a Rare or better offer. At 120 XP each slot has an Epic.</p>
+      <p>After defeat you keep your gold and drops, and Aiden earns 1 forge XP per cleared floor. Each defeated boss secures your cumulative gold, gear and forge/mastery XP. End run forfeits only the rewards since the last boss checkpoint; all rewards are lost if you have not defeated a boss. All classes share the forge. A gold chevron marks upgrades you can afford now. At 10, 30 and 65 XP, tap Upgrade at Aiden’s forge and select an item to forge an Uncommon, Rare or Epic version for gold. Upgrade consumes one original and keeps the new version equipped on every class that wore it. Unequipped gear stays in inventory. At 30 XP every slot has a Rare or better offer. At 120 XP each slot has an Epic.</p>
       <p>At Aiden’s forge, select Enhance to spend gold and scrap. All rarities go to +10. Extra bonuses unlock at +3, +6 and +10. Each upgrade applies to every rarity of that item across classes and keeps your current loadout. Scrap stays in camp between runs.</p>
       <p>Salvage unwanted gear at Aiden’s forge or in the hero’s tent for gold and scrap. Common gear yields 1 scrap, Uncommon 2, Rare 4, Epic 7 and Legendary 12. Aiden protects your last copy of equipped or enhanced gear.</p>
       <p>Every chest contains 1 material. Workshops open after floors 3 and 5, then 9 and 11, repeating every six floors. Auto Shop favors attack and accuracy midway, with emergency healing at half HP or less. Before each boss it favors healing when hurt and shields at full HP. Unspent materials carry over during the run.</p>
@@ -208,7 +211,7 @@
     <section id="camp" hidden>
       <header class="shop-header">
         <h2 id="camp-title" tabindex="-1">Camp</h2>
-        <span class="balance"><span class="coin" aria-hidden="true"></span><strong id="wallet"></strong></span>
+        <div class="camp-header-controls"><span class="balance"><span class="coin" aria-hidden="true"></span><strong id="wallet"></strong></span><button class="quiet" id="camp-menu-button" type="button" aria-haspopup="dialog" aria-controls="camp-menu">Menu</button></div>
       </header>
       <button class="quiet" id="camp-back" hidden>Back to camp</button>
       <div id="camp-hub">
@@ -222,16 +225,6 @@
         </div>
         <div id="party"></div>
         <button id="descend" class="primary">Enter dungeon</button>
-        <section class="automation-settings" aria-label="Automation settings">
-          <h3>Automation</h3>
-          <div class="automation-buttons">
-            <button type="button" class="quiet" id="camp-auto-roll" aria-pressed="false">Auto Roll OFF</button>
-            <button type="button" class="quiet" id="camp-auto-shop" aria-pressed="false">Auto Shop OFF</button>
-            <button type="button" class="quiet" id="camp-auto-replay" aria-pressed="false">Auto Replay OFF</button>
-            <button type="button" class="quiet" id="camp-auto-salvage" aria-pressed="false">Auto Salvage OFF</button>
-          </div>
-          <small>Salvage spare Commons after defeat; keep one of each item.</small>
-        </section>
       </div>
       <div id="skills-room" hidden>
         <div class="skill-head">
@@ -239,7 +232,7 @@
           <div><strong id="skill-owner"></strong><div id="skill-xp" aria-live="polite"></div></div>
         </div>
         <div id="skill-paths"></div>
-        <p>Clear floor 10 and beyond for 1 XP per floor. Defeat banks XP for this class. Leaving early forfeits it. Both paths are permanent.</p>
+        <p>Clear floor 10 and beyond for 1 XP per floor. Defeat banks all XP for this class. Ending a run banks XP through the last defeated boss. Both paths are permanent.</p>
       </div>
       <div id="kennel-room" hidden>
         <section class="cole-card" aria-label="Chat with Cole">
@@ -316,6 +309,23 @@
       <div id="camp-status" role="status"></div>
     </section>
   </dialog>
+  <dialog id="camp-menu" aria-labelledby="camp-menu-title">
+    <h2 id="camp-menu-title">Camp Menu</h2>
+    <section class="automation-settings" aria-label="Automation settings">
+      <h3>Automation</h3>
+      <div class="automation-buttons">
+        <button type="button" class="quiet" id="camp-auto-roll" aria-pressed="false">Auto Roll OFF</button>
+        <button type="button" class="quiet" id="camp-auto-shop" aria-pressed="false">Auto Shop OFF</button>
+        <button type="button" class="quiet" id="camp-auto-replay" aria-pressed="false">Auto Replay OFF</button>
+        <button type="button" class="quiet" id="camp-auto-salvage" aria-pressed="false">Auto Salvage OFF</button>
+      </div>
+      <label class="salvage-tier" for="camp-salvage-tier">Salvage up to
+        <select id="camp-salvage-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
+      </label>
+      <small>Protects equipped and enhanced last copies. Never Legendary.</small>
+    </section>
+    <button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button>
+  </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
     <form method="dialog">
       <h2 id="return-karl-title">Return free K.A.R.L.?</h2>
@@ -342,7 +352,7 @@
     <form method="dialog">
       <h2 id="reset-title">End run and return to camp?</h2>
       <p id="forfeit"></p>
-      <p>Everything you had before this run stays safe.</p>
+      <p>Previous camp progress and rewards secured by defeated bosses stay safe.</p>
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary" id="confirm">End run</button></div>
     </form>
   </dialog>
