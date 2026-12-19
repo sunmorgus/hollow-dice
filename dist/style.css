@@ -834,3 +834,11 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .automation-buttons button {padding:8px 3px;font-size:.77rem;white-space:normal;line-height:1.3}
 .automation-buttons button[aria-pressed="true"] {color:#a4ffd1;border-color:#77bc98}
 .automation-settings small {display:block;margin-top:6px;color:var(--muted);font-size:.72rem;line-height:1.4}
+
+.salvage-tier {display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;font-size:.78rem;color:var(--ink)}
+.salvage-tier select {min-width:0;max-width:55%;font:inherit;color:var(--gold);background:#202537;border:1px solid #887255;padding:6px}
+ .camp-header-controls {display:flex;align-items:center;gap:6px;min-width:0}
+.in-tent .camp-header-controls {display:contents}
+#camp-menu-button {font-size:.78rem;padding:6px 9px;white-space:nowrap}
+#camp-menu {width:min(calc(100% - 22px),380px);text-align:center}
+#camp-menu-close {width:100%}
