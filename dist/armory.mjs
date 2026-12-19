@@ -264,12 +264,23 @@ export function canSalvage(profile,id) {
   return !enhancementLevel(catalog[id],profile.enhancements) &&
     !Object.values(profile.loadouts).some(set=>Object.values(set).includes(id));
 }
-export function salvage(profile,id,allowLast=false) {
-  if (!canSalvage(profile,id) || (profile.copies[id]===1 && !allowLast)) return false;
+export function returnKarl(profile) {
+  const id='karl-4';
+  if (!profile.canReturnKarl || !canSalvage(profile,id)) return false;
+  removeCopy(profile,id);
+  delete profile.canReturnKarl;
+  return true;
+}
+function removeCopy(profile,id) {
   if (--profile.copies[id]===0) {
     delete profile.copies[id];
     profile.owned=profile.owned.filter(key=>key!==id);
+    if (id==='karl-4') delete profile.canReturnKarl;
   }
+}
+export function salvage(profile,id,allowLast=false) {
+  if (!canSalvage(profile,id) || (profile.copies[id]===1 && !allowLast)) return false;
+  removeCopy(profile,id);
   profile.gold += salvageValue(catalog[id]);
   profile.scrap += scrapValue(catalog[id]);
   return true;
@@ -355,10 +366,7 @@ export function forge(profile,owner,id,random = Math.random) {
   if (!profile.copies[id]) return false;
   profile.gold-=next.cost;
   if (offer.chance && random()>=offer.chance) return true;
-  if (--profile.copies[id]===0) {
-    delete profile.copies[id];
-    profile.owned=profile.owned.filter(key=>key!==id);
-  }
+  removeCopy(profile,id);
   profile.owned.push(next.id);
   profile.copies[next.id]=1;
   // Shared loadouts follow the upgraded item. Leave unrelated slots alone.
@@ -420,31 +428,11 @@ export function shopOffers(profile,owner) {
 export function readProfile(saved,random = Math.random,best = 0) {
   const owned = [...new Set((Array.isArray(saved?.owned) ? saved.owned : [])
     .filter(id => typeof id === 'string' && Object.hasOwn(catalog,id)))];
-  const removeKarlTestGift = saved?.karlSuperTestGiftClaimed === true
-    && saved?.karlSuperTestGiftRemoved !== true && owned.includes('karl-5');
-  const superCount = Number.isSafeInteger(saved?.copies?.['karl-5']) && saved.copies['karl-5']>0
-    ? saved.copies['karl-5'] : 1;
-  const downgradeKarlTestGift = removeKarlTestGift && superCount===1;
-  const savedKarlLegendaryCount = Array.isArray(saved?.owned) && saved.owned.includes('karl-4')
-    ? Number.isSafeInteger(saved?.copies?.['karl-4']) && saved.copies['karl-4']>0 ? saved.copies['karl-4'] : 1
-    : 0;
-  if (downgradeKarlTestGift) {
-    owned.splice(owned.indexOf('karl-5'),1);
-    if (!owned.includes('karl-4')) owned.push('karl-4');
-  }
-  const karlGiftClaimed = saved?.karlGiftClaimed === true;
-  const karlLegendaryGiftClaimed = saved?.karlLegendaryGiftClaimed === true;
-  const replaceKarlGift = !karlLegendaryGiftClaimed && karlGiftClaimed && owned.includes('karl');
-  const grantKarlLegendary = !karlLegendaryGiftClaimed && !owned.includes('karl-4') && !owned.includes('karl-5');
-  const karlGiftReplacement = owned.includes('karl-5') ? 'karl-5' : 'karl-4';
-  if (grantKarlLegendary && !owned.includes('karl-4')) owned.push('karl-4');
   const loadouts = {};
   for (const owner of classes) {
     loadouts[owner] = {};
     for (const slot of slots) {
-      const savedId = saved?.loadouts?.[owner]?.[slot];
-      let id = replaceKarlGift && savedId==='karl' ? karlGiftReplacement : savedId;
-      if (downgradeKarlTestGift && id==='karl-5') id='karl-4';
+      const id = saved?.loadouts?.[owner]?.[slot];
       if (owned.includes(id) && catalog[id].slot === slot && (!catalog[id].owner || catalog[id].owner === owner)) loadouts[owner][slot] = id;
     }
   }
@@ -453,20 +441,6 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const count = saved?.copies?.[id];
     copies[id] = Number.isSafeInteger(count) && count > 0 ? count : 1;
   }
-  if (replaceKarlGift && copies.karl>1) copies.karl--;
-  else if (replaceKarlGift) {
-    delete copies.karl;
-    owned.splice(owned.indexOf('karl'),1);
-  }
-  if (grantKarlLegendary) copies['karl-4'] = 1;
-  if (removeKarlTestGift && !downgradeKarlTestGift) {
-    if (copies['karl-5']>1) copies['karl-5']--;
-    else {
-      delete copies['karl-5'];
-      owned.splice(owned.indexOf('karl-5'),1);
-    }
-  }
-  if (downgradeKarlTestGift) copies['karl-4'] = savedKarlLegendaryCount+1;
   const lastClass = classes.includes(saved?.lastClass) ? saved.lastClass : null;
   const rotation = Number.isSafeInteger(saved?.rotation) && saved.rotation >= 0 ? saved.rotation : 0;
   const pet = typeof saved?.pet==='string' && Object.hasOwn(companions,saved.pet) ? saved.pet : 'husky';
@@ -479,7 +453,11 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const level=enhancementLevel(catalog[id],saved?.enhancements);
     if (level) enhancements[catalog[id].base]=level;
   }
-  const profile = {version:3,forgeXp,scrap,enhancements,pet,karlGiftClaimed:true,karlLegendaryGiftClaimed:true,karlSuperTestGiftRemoved:true,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const profile = {version:3,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  // The old claim flag was also set for legitimate owners. Never delete on load.
+  if (copies['karl-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {
+    profile.canReturnKarl=true;
+  }
   const stock = saved?.stock;
   if (Array.isArray(stock) && stock.length===20 && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
     && new Set(stock.map(id=>catalog[id].base)).size===20
@@ -519,7 +497,7 @@ export function equip(profile,owner,id) {
   if (gear.owner && gear.owner !== owner) return false;
   const loadout = profile.loadouts[owner];
   if (!profile.owned.includes(id)) {
-    if (!profile.stock.includes(id) || gear.tier===4 || profile.gold < gear.cost) return false;
+    if (!profile.stock.includes(id) || gear.tier>=4 || profile.gold < gear.cost) return false;
     profile.gold -= gear.cost;
     profile.owned.push(id);
     profile.copies[id] = 1;

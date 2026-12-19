@@ -235,3 +235,30 @@ assert(!findButton(ui.compare,'Enhance ·'));
 assert(!findButton(ui.compare,'Upgrade ·'));
 assert(findButton(ui.compare,'Check enhancement'));
 console.log('Forge tabs, protected project, salvage confirmation and return passed');
+
+// A legacy claim flag alone is insufficient evidence to delete a Legendary.
+saved={camp:true,profile:{lastClass:'knight',karlLegendaryGiftClaimed:true,
+  owned:['karl-4'],copies:{'karl-4':2},gold:77,scrap:3,loadouts:{knight:{Weapon:'karl-4'}}}};
+ui=await reload();
+ui['visit-hero'].click();
+const giveBack=findButton(ui.compare,'Return free K.A.R.L.');
+window.confirm=()=>false;
+giveBack.click();
+assert.equal(saved.profile.copies['karl-4'],2);
+window.confirm=()=>true;
+giveBack.click();
+assert.equal(saved.profile.copies['karl-4'],1);
+assert.equal(saved.profile.gold,77);
+assert.equal(saved.profile.scrap,3);
+assert.equal(saved.profile.loadouts.knight.Weapon,'karl-4');
+ui=await reload();
+ui['visit-hero'].click();
+findButton(ui.compare,'Unequip').click();
+assert(!findButton(ui.compare,'Return free K.A.R.L.'));
+saved={camp:true,profile:{lastClass:'knight',karlLegendaryGiftClaimed:true,owned:['karl-4']}};
+ui=await reload();
+ui['visit-hero'].click();
+window.confirm=()=>true;
+findButton(ui.compare,'Return free K.A.R.L.').click();
+ui=await reload();
+assert.deepEqual(saved.profile.owned,[]);

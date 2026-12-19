@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -1058,6 +1058,17 @@ function renderArmory(message = '') {
       renderArmory('Spare salvaged. Your original is safe.');
     });
     sell.className='tent-sell';
+    if (item.id==='karl-4' && profile.canReturnKarl) {
+      const giveBack=node('button','Return free K.A.R.L.');
+      giveBack.className='tent-sell';
+      giveBack.addEventListener('click',()=>{
+        if (!window.confirm('Only return a copy you received for free. Remove one Legendary K.A.R.L. permanently for no gold or scrap?')) return;
+        if (!returnKarl(profile)) return;
+        persist();
+        renderArmory('K.A.R.L. returned.');
+      });
+      info.append(giveBack);
+    }
     info.append(sell);
   }
   if (!improving || !worn) compare.append(controls);

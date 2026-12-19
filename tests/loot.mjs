@@ -11,34 +11,23 @@ assert.equal(readProfile({lastClass:'unknown'}).lastClass,null);
 assert.equal(readProfile({lastClass:'amazon'}).lastClass,'amazon');
 assert.equal(choices('knight','Helm').length,6);
 assert.equal(salvage(legacy,'iron'),false);
-const karlGift=readProfile({owned:['iron']});
-assert(karlGift.owned.includes('karl-4'));
-assert.equal(karlGift.copies['karl-4'],1);
-const karlReload=readProfile(JSON.parse(JSON.stringify(karlGift)));
-assert.equal(karlReload.copies['karl-4'],1);
-const migratedKarl=readProfile({karlGiftClaimed:true,owned:['karl'],copies:{karl:2},
-  loadouts:{knight:{Weapon:'karl'}}});
-assert.equal(migratedKarl.copies.karl,1);
-assert.equal(migratedKarl.copies['karl-4'],1);
-assert.equal(migratedKarl.loadouts.knight.Weapon,'karl-4');
-assert.equal(readProfile(JSON.parse(JSON.stringify(migratedKarl))).copies['karl-4'],1);
-const removedTestKarl=readProfile({karlGiftClaimed:true,karlLegendaryGiftClaimed:true,
-  karlSuperTestGiftClaimed:true,owned:['karl-5'],copies:{'karl-5':1},
-  loadouts:{knight:{Weapon:'karl-5'}}});
-assert(!removedTestKarl.owned.includes('karl-5'));
-assert.equal(removedTestKarl.copies['karl-4'],1);
-assert.equal(removedTestKarl.loadouts.knight.Weapon,'karl-4');
-assert.equal(readProfile(JSON.parse(JSON.stringify(removedTestKarl))).copies['karl-4'],1);
-const spareTestKarl=readProfile({karlGiftClaimed:true,karlLegendaryGiftClaimed:true,
-  karlSuperTestGiftClaimed:true,owned:['karl-5'],copies:{'karl-5':2}});
-assert.equal(spareTestKarl.copies['karl-5'],1);
-assert(salvage(karlReload,'karl-4'));
-assert(!readProfile(JSON.parse(JSON.stringify(karlReload))).owned.includes('karl-4'));
+assert.deepEqual(readProfile().owned,[]);
+for (const flags of [{},{karlGiftClaimed:true},{karlLegendaryGiftClaimed:true}]) {
+  const profile=readProfile({...flags,owned:['iron']});
+  assert.deepEqual(profile.copies,{iron:1});
+  assert.deepEqual(readProfile(JSON.parse(JSON.stringify(profile))).owned,['iron']);
+}
+for (const id of ['karl','karl-4','karl-5']) {
+  const original=readProfile({karlGiftClaimed:true,owned:[id],copies:{[id]:2},loadouts:{knight:{Weapon:id}}});
+  assert.deepEqual(original.copies,{[id]:2});
+  assert.equal(original.loadouts.knight.Weapon,id);
+  assert.deepEqual(readProfile(original).copies,original.copies);
+}
 assert.equal(catalog.karl.owner,null);
 assert.equal(catalog.karl.slot,'Weapon');
 assert.equal(catalog.karl.name,'K.A.R.L.');
 assert.equal(catalog['karl-4'].tier,4);
-assert.equal(catalog['karl-4'].bonus.attack,13);
+assert.equal(catalog['karl-4'].bonus.attack,catalog.karl.bonus.attack+2);
 
 const rolls = {drops:[]};
 for (const source of ['enemy','chest']) {
@@ -55,7 +44,7 @@ for (const source of ['enemy','chest']) {
 
 for (const item of Object.values(catalog)) {
   const owner = item.owner ?? 'knight';
-  const p = readProfile({karlGiftClaimed:true,karlLegendaryGiftClaimed:true});
+  const p = readProfile();
   let r = startRun(1,owner);
   r.drops = [item.id,item.id];
   r = save(r);
@@ -71,7 +60,7 @@ for (const item of Object.values(catalog)) {
   assert.deepEqual(save(startRun(5,owner,loaded)).perks,item.bonus);
   if (item.owner) assert(!equip(p,owner==='knight'?'amazon':'knight',item.id));
 }
-const p=readProfile({karlGiftClaimed:true,karlLegendaryGiftClaimed:true});
+const p=readProfile();
 collectDrops(p,{drops:['iron-4','war-4','blood-4','might-4']});
 for (const id of p.owned) assert(equip(p,'barbarian',id));
 const r=startRun(8,'barbarian',p);

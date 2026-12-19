@@ -99,7 +99,7 @@ assert.equal(catalog['knight-iron-3'].bonus.attack,catalog['knight-iron-2'].bonu
 assert.deepEqual(readProfile(copy(p),noRoll),p);
 console.log('Forge ranks, migration, class stock, purchases and reloads passed');
 
-const superLegendary=readProfile({karlGiftClaimed:true,karlLegendaryGiftClaimed:true,
+const superLegendary=readProfile({
   forgeXp:120,gold:10000,owned:['karl-4'],
   loadouts:{knight:{Weapon:'karl-4'}}});
 const superOffer=forgeOffer(superLegendary,'karl-4');
@@ -110,7 +110,7 @@ assert(superLegendary.owned.includes('karl-5'));
 assert.equal(superLegendary.loadouts.knight.Weapon,'karl-5');
 assert.equal(catalog['karl-5'].tier,5);
 
-const failedSuper=readProfile({karlGiftClaimed:true,karlLegendaryGiftClaimed:true,
+const failedSuper=readProfile({
   forgeXp:120,gold:10000,owned:['karl-4']});
 const failedGold=failedSuper.gold-catalog['karl-5'].cost;
 assert(forge(failedSuper,'knight','karl-4',()=>.05));
