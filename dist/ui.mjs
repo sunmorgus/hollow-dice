@@ -1,7 +1,7 @@
 import { drawItem } from './item-art.mjs';
 import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan } from './game.mjs';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
 const elements = new Map();
@@ -258,9 +258,10 @@ function renderLoadout(id) {
 
 function renderShop() {
   const stats = heroStats(run);
-  byId('shop-title').textContent = `Floor ${run.floor} workshop`;
+  const type=workshopType(run.floor);
+  byId('shop-title').textContent = type==='boss' ? 'Pre-boss workshop' : type==='midway' ? 'Midway workshop' : 'Workshop';
   byId('shop-mats').textContent = `${run.mats} mats`;
-  byId('leave-shop').textContent = `Continue to floor ${run.floor+1}`;
+  byId('leave-shop').textContent = type==='boss' ? `Face floor ${run.floor+1} boss` : `Continue to floor ${run.floor+1}`;
   for (const {stat,upgrade,name,purchase} of shopRows) {
     const cost = upgradeCost(run,stat);
     const capped = stat === 'accuracy' && stats.accuracy === 100;

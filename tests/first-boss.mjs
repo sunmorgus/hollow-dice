@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {catalog,equip,readProfile} from '../dist/armory.mjs';
-import {generate,startRun,tick,snapshot,restore,skillStats} from '../dist/game.mjs';
+import {generate,startRun,tick,leaveShop,snapshot,restore,skillStats} from '../dist/game.mjs';
 
 function enterFloor(floor,ring,alive=false) {
   const items=['marrow-1','shroud-1','lich-1',ring];
@@ -13,7 +13,9 @@ function enterFloor(floor,ring,alive=false) {
   Object.assign(r.hero,r.exit);
   r.exitTime=.84;
   if (alive) r.ally={...r.hero,hp:1,maxHp:skillStats(r.classId,r.perks).minionHp,cooldown:0};
-  const next=tick(r,1/60);
+  const exit=tick(r,1/60);
+  if (floor%6===0) assert.equal(exit.phase,'shop');
+  const next=leaveShop(exit);
   assert.equal(next.floor,floor);
   return next;
 }

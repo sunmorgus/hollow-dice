@@ -35,7 +35,7 @@ function advanceAttack(actor,dt) {
   attack.time += dt;
   if (attack.time >= attack.duration) attacks.delete(actor);
 }
-export const SHOP_INTERVAL = 4;
+const OPENING_DAMAGE_FLOORS = 4;
 export const BOSS_INTERVAL = 6;
 const BOSS_BALANCE_VERSION = 3;
 export const REVIVAL_FLOOR = 3;
@@ -131,19 +131,28 @@ export function upgradeGear(run,stat) {
   }
   return true;
 }
+export function workshopType(floor) {
+  const stage=floor%BOSS_INTERVAL;
+  if (stage===BOSS_INTERVAL-1) return 'boss';
+  if (stage===BOSS_INTERVAL/2) return 'midway';
+  return null;
+}
+
 // Preview the exact purchases without touching the live run.
 export function workshopPlan(run) {
   const plan=[];
   if (run.phase!=='shop') return plan;
   const preview={...run,gear:{...run.gear}};
+  const beforeBoss=workshopType(run.floor)==='boss';
   while (preview.mats>=8) {
-    const order=['attack','defense','health','accuracy'];
-    const affordable=order.filter(stat=>upgradeCost(preview,stat)<=preview.mats &&
-      (stat!=='accuracy' || heroStats(preview).accuracy<100));
-    if (!affordable.length) break;
-    // Favor the cheapest level, breaking ties in the order above.
-    const stat=preview.hp<=preview.maxHp*.7 && affordable.includes('health')
-      ? 'health' : affordable.sort((a,b)=>upgradeCost(preview,a)-upgradeCost(preview,b))[0];
+    // Reassess after each purchase so healing can give way to shields.
+    const order=beforeBoss
+      ? (preview.hp<preview.maxHp ? ['health','defense','attack','accuracy'] : ['defense','health','attack','accuracy'])
+      : ['attack','accuracy','defense','health'];
+    if (!beforeBoss && preview.hp<=preview.maxHp*.5) order.unshift('health');
+    const stat=order.find(key=>upgradeCost(preview,key)<=preview.mats &&
+      (key!=='accuracy' || heroStats(preview).accuracy<100));
+    if (!stat) break;
     if (!upgradeGear(preview,stat)) break;
     plan.push(stat);
   }
@@ -1204,7 +1213,7 @@ function enemyStrikes(run,attackers,dt,random) {
     const depthDamage = Math.floor((run.floor - 1) / 4);
     const tierDamage = enemy.kind === 'boss' ? bossTier(run.floor) * 2 - 1 : 0;
     const regularDamage = enemy.kind === 'boss' || enemy.kind === 'leader' ? 0 : Math.floor((run.floor-1)/8);
-    const strike = run.floor <= SHOP_INTERVAL ? 2.3 : type.strike;
+    const strike = run.floor <= OPENING_DAMAGE_FLOORS ? 2.3 : type.strike;
     const base = strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random));
     animateAttack(enemy,'lunge',target,.25);
@@ -1848,7 +1857,7 @@ function advanceRun(run,dt,random) {
     run.exitTime += dt;
     run.message = 'Floor clear · descending';
     if (run.exitTime >= .85) {
-      if (run.floor % SHOP_INTERVAL !== 0) return descend(run);
+      if (!workshopType(run.floor)) return descend(run);
       run.phase = 'shop';
       run.message = 'Workshop open';
     }

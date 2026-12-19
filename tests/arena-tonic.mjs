@@ -36,10 +36,10 @@ assert.equal(directions.size,4);
 for(const upgrade of [null,'attack','accuracy','health','defense']) {
   let r=startRun(seed,'necromancer');
   r.autoRoll=true;
-  let opened=false, reached=false;
+  let opened=false, reached=false, bought=false;
   for(let t=0;t<60000 && r.phase!=='lost';t++) {
     if(r.phase==='shop') {
-      if(upgrade) assert(upgradeGear(r,upgrade));
+      if(upgrade && !bought) bought=upgradeGear(r,upgrade);
       r=leaveShop(r);
     }
     const {floor,hp}=r;
@@ -56,6 +56,7 @@ for(const upgrade of [null,'attack','accuracy','health','defense']) {
       break;
     }
   }
+  if(upgrade) assert(bought);
   assert(reached);
 }
 console.log('Boss entrance tonic passed for every class and direction, including reloads and the reported seed');
