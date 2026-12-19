@@ -519,7 +519,7 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
   const ranks=masteryRanks(classId,profile?.mastery?.[classId]?.ranks);
   const perks=classBonuses(classId,loadout,enhancements,ranks);
   const {attack,accuracy,health,defense} = startingStats(classId,perks);
-  return loadFloor({seed,classId,ranks,loadout,enhancements,perks,banked:0,shieldCapacity:defense,
+  return loadFloor({seed,classId,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,
     floor:1,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
@@ -534,8 +534,13 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged} = run;
-  return {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged};
+  const {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled} = run;
+  return {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled};
+}
+
+// Secures cumulative rewards, not just the rewards from the boss floor.
+function markBossCheckpoint(run) {
+  run.checkpoint = {floor:run.floor,gold:run.gold,drops:run.drops?.length ?? 0};
 }
 
 export function restore(data,random) {
@@ -553,6 +558,13 @@ export function restore(data,random) {
   const restored = {...world,...data,classId,ranks,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
+  if (!Object.hasOwn(data,'checkpoint')) {
+    // Older saves lack reward history. Preserve existing gold and drops rather
+    // than guess and potentially discard rewards that were earned before a boss.
+    const clearedHere = data.floor%BOSS_INTERVAL===0 && data.enemies.some(e=>e.kind==='boss' && e.hp<=0);
+    const bossFloor = clearedHere ? data.floor : Math.floor((data.floor-1)/BOSS_INTERVAL)*BOSS_INTERVAL;
+    restored.checkpoint = bossFloor ? {floor:bossFloor,gold:data.gold,drops:data.drops?.length ?? 0} : null;
+  }
   if (data.shout > 0 && data.shoutAttacks == null) {
     restored.shoutAttacks = Math.min(SHOUT_ATTACKS,Math.ceil(data.shout));
     restored.corpseNotice = null;
@@ -586,6 +598,8 @@ function grantShield(run,amount) {
 }
 
 function descend(run) {
+  // Include the arena chests and any remaining guards when leaving the boss floor.
+  if (run.floor%BOSS_INTERVAL===0) markBossCheckpoint(run);
   const next = loadFloor({...run,floor:run.floor+1,power:run.power+.25});
   if (run.perks?.ward) {
     grantShield(next,3);
@@ -1154,6 +1168,7 @@ function hitEnemy(run,enemy,{damage,critical,assisted,pierced,bonusCrit},random)
       }
       rollDrop(run,enemy.kind === 'boss' ? 'boss' : 'enemy',random);
       run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
+      if (enemy.kind === 'boss') markBossCheckpoint(run);
     }
     run.message = `${enemyType(enemy.index,enemy.kind).name} defeated`;
     run.goal = null;
