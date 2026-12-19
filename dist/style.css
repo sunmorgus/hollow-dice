@@ -763,11 +763,11 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   .in-tent #pack-tools button,.tent-bar #back-classes,.tent-bar summary {min-height:32px}
 }
 
-/* Rowan keeps each trade on its own tab. */
+/* Aiden keeps each trade on its own tab. */
 .at-forge #camp-back {min-height:36px;margin-bottom:6px}
 .at-forge .pack-tabs [aria-pressed=true] {color:var(--gold);border-color:var(--gold);background:#573d32}
-#rowan-tip {display:flex;gap:9px;align-items:center;background:#181622;padding:6px;margin-top:6px;font-size:.82rem;line-height:1.3}
-#rowan-tip img {object-fit:cover;image-rendering:pixelated;flex:none}
+#aiden-tip {display:flex;gap:9px;align-items:center;background:#181622;padding:6px;margin-top:6px;font-size:.82rem;line-height:1.3}
+#aiden-tip img {object-fit:cover;image-rendering:pixelated;flex:none}
 #forge {display:block;margin:0 0 5px}
 #forge summary {cursor:pointer;color:var(--gold)}
 #forge summary::after {content:'Details';float:right;color:var(--muted)}
@@ -781,3 +781,5 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .at-forge .temper strong {display:block}
 .at-forge .temper button {margin-bottom:0}
 .at-forge .item-controls .quiet {font-size:.76rem;color:var(--muted)}
+#talk-aiden {flex:none;display:grid;justify-items:center;gap:2px;padding:2px 3px;font-size:.7rem;color:var(--gold)}
+#talk-aiden img {width:56px;height:56px}

@@ -30,7 +30,7 @@ Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**
 
 1. **Descend.** Only floor 1 and boss floors start in a small antechamber free of enemies and chests. The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Chests sit deep in the rooms. Some defenders rush the hero while others hold their posts until approached or hit. Reinforcements appear from floor 3 onward. Once they spot the hero, regular melee enemies can chase through corridors into other rooms. Archers can fire from farther away in these halls. Sword swings, enemy lunges, fireball releases, and summoning or revival spells each have their own combat animation. Starting on floor 5, Soot Archers post up away from room entrances, fire blazing shots, and retreat when approached. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
 2. **Choose a tactic and roll.** Gravecallers automatically roll a separate d6 for each revival attempt. A 4–6 raises a fallen minion. A 1–3 spends the cast without reviving it. This also applies to Gravecaller bosses. When a boss prepares its first spell, Auto roll randomly chooses one of the two offered tactics, skips Mend at full health, rolls the d6 and continues the fight. With Auto roll off, choose a tactic and tap **Roll d6**. A **1** backfires for 10% of max HP, rounded up. A **2** fizzles. Either low roll lets the enemy cast if you survive. On **3–6**, the tactic works. **Guard** blocks two or three hits on success. **Silence** cancels the spell on a 3–6. Other tactics heal the hero, add damage, pierce armor, or speed up attacks. In manual mode, tap **Continue** to resume combat.
-3. **Upgrade your gear.** Chests give materials. Spend them at Rowan’s workshop to boost attack, max health, accuracy, or defense. Health upgrades add 8 max HP and heal 30% of the new max HP. Defense upgrades add 16 shield points that absorb enemy damage before HP. Unspent shield carries over between floors.
+3. **Upgrade your gear.** Chests give materials. Spend them at Aiden’s workshop to boost attack, max health, accuracy, or defense. Health upgrades add 8 max HP and heal 30% of the new max HP. Defense upgrades add 16 shield points that absorb enemy damage before HP. Unspent shield carries over between floors.
 
 Choose a class when you start a run. The Knight and Barbarian fight up close, while the Amazon and Necromancer can attack enemies across the same room.
 
@@ -45,15 +45,15 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 
 ### Camp and permanent gear
 
-Your first visit starts with class selection. Camp remembers your last selection, even after a reload. Tap Weapon, Chest, Helm or Ring to filter your inventory or Rowan’s shop. Buying an item equips it immediately. Use **Unequip** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
+Your first visit starts with class selection. Camp remembers your last selection, even after a reload. Tap Weapon, Chest, Helm or Ring to filter your inventory or Aiden’s shop. Buying an item equips it immediately. Use **Unequip** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
 
 Gold from enemies and chests goes to one shared wallet. You keep it when you die or restart. Each class remembers its own gear, and a single shared item can serve all four classes at once. Materials and workshop purchases last for the current run only. **Gear** shows your current build and earnings. Saves are local to the browser and site address.
 
 The armory has 60 designs across five rarities, for 300 variants. Each class has six weapons. Chest, Helm and Ring each have 12 designs, including shared and class-specific gear. Bonuses can improve attack speed, critical chance, armor penetration, tonic healing, gold from chests and minion attack speed.
 
-Rowan offers two items per slot for your class. Dying or confirming a restart refreshes all eight offers. No design repeats from the previous stock, even at a different rarity. Reloading and switching classes preserve the rotation. Shared offers are the same for every class. Your inventory and loadouts persist.
+Aiden offers two items per slot for your class. Dying or confirming a restart refreshes all eight offers. No design repeats from the previous stock, even at a different rarity. Reloading and switching classes preserve the rotation. Shared offers are the same for every class. Your inventory and loadouts persist.
 
-Rowan sells Common through Epic gear. Uncommon, Rare and Epic prices are 1.6×, 2.6× and 4× the Common price, rounded to the nearest five gold. Legendary items only drop in the dungeon.
+Aiden sells Common through Epic gear. Uncommon, Rare and Epic prices are 1.6×, 2.6× and 4× the Common price, rounded to the nearest five gold. Legendary items only drop in the dungeon.
 
 Here are a few examples of class-specific gear.
 
@@ -103,7 +103,7 @@ Unused swings carry across floors. Another successful Shout resets the count to 
 
 | When | What happens |
 | --- | --- |
-| After every 4th floor | Rowan’s workshop opens. |
+| After every 4th floor | Aiden’s workshop opens. |
 | Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a marked arena beyond a small entry room. The boss leaves the throne as soon as all three guards fall and favors reviving fallen minions. Bosses and their minions stay inside the arena. The first boss has 80 HP and its three starting guards have 25% less health, rounded up. Every boss can summon or revive minions and enrages at half health. |
 | Floors 3 and 5 | One Gravecaller leads two weaker minions. |
 | Regular floors from 7 onward | Each Gravecaller leads four minions. From floor 10, two packs appear in separate rooms. Each leader can repeatedly raise its own fallen minions until defeated. |

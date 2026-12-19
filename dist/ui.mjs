@@ -106,7 +106,7 @@ const companionLines = {
   ],
   choose: [
     "Pick whoever throws the stick the farthest.",
-    "Still no Husky class? I'll speak to Rowan.",
+    "Still no Husky class? I'll speak to Aiden.",
     "You pick the hero. I call dibs on the bones.",
   ],
   lost: [
@@ -263,7 +263,14 @@ function renderShop() {
     renderLoadout('shop-loadout');
     byId('shop-hero').dataset.hero = run.classId;
     byId('shop-class').textContent = heroClass(run.classId).name;
-    byId('shop-status').textContent = 'Unspent materials carry over.';
+    const hurt=run.hp<=run.maxHp/2;
+    const canHeal=run.mats>=upgradeCost(run,'health');
+    const greeting=hurt ? (canHeal ? 'Hey, take a breath. Health will heal you right now.' :
+      'Rough floor, huh? Sit by the fire a minute. I’ve got you.') :
+      ['Dude, look at that flame. I could watch it all night.',
+       'Made a knife so sharp I cut my sandwich and the plate.',
+       'Glad you made it back. How’s that gear holding up?'][Math.floor(run.floor/4+2)%3];
+    byId('shop-status').textContent=greeting+' Unspent mats carry over.';
     shop.showModal();
     byId('shop-title').focus({preventScroll:true});
   }
@@ -537,7 +544,7 @@ const herbalistLines=[
   nataliaGreeting,
   'I asked for a pinch of mint. Who gave the Barbarian a shovel?',
   'Hummer, honey, drop it. That’s Mommy’s recipe, not a tissue!',
-  'Rowan said this squash would never grow. Now I need her to forge me a bigger pot.',
+  'Aiden said this squash would never grow. Now he’s forging me a bigger pot.',
   'I told the Gravecaller to leave my compost alone. Twice.',
 ];
 let nextHerbLine=0;
@@ -560,7 +567,7 @@ function visitCamp(room,itemId=null) {
   classPicker.classList.toggle('in-tent',room==='hero');
   const hub=room==='hub', hero=room==='hero', smith=room==='smith';
   const name=heroClass(selectedClass).name;
-  byId('camp-title').textContent=hub ? 'Camp' : hero ? 'Hero & Gear' : smith ? 'Rowan’s forge' : room==='garden' ? 'Greenhouse' : 'Kennel';
+  byId('camp-title').textContent=hub ? 'Camp' : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? 'Greenhouse' : 'Kennel';
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-back').hidden=hub;
@@ -693,6 +700,20 @@ function paintTier(el,item) {
   el.style.setProperty('--tier',tiers[item.tier].color);
 }
 
+const aidenLines=[
+  'Ever think about how a knife is just a really, really thin hammer? Yeah, me neither.',
+  'Rough run? Pull up a stool. You can tell me about it or we can just watch the fire.',
+  'Natalie said to dry her herbs. I may have misunderstood the assignment.',
+  'I made a tiny knife for cutting the wax off my other knives. Wanna see?',
+  'Thteve fell asleep on my apron. So, uh… I work sitting down now.',
+  'You came back. That’s the part I care about. We can fix the gear.'
+];
+let aidenLine=0;
+byId('talk-aiden').addEventListener('click',()=>{
+  byId('forge-guide').textContent=aidenLines[aidenLine];
+  aidenLine=(aidenLine+1)%aidenLines.length;
+});
+
 let forgeProject=null;
 const forgeTabs={shop:'shop-tab',enhance:'enhance-gear',upgrade:'upgrade-gear',salvage:'salvage-gear'};
 function suggestedWork(id) {
@@ -795,10 +816,10 @@ function renderArmory(message = '') {
   byId('return-project').hidden=!forgeProject;
   if (forgeProject) byId('return-project').textContent='Back to '+catalog[forgeProject.id].name;
   byId('forge-guide').textContent=({
-    shop:'Buy and equip new gear with gold. My stock changes after each run.',
-    enhance:'Spend gold and scrap for permanent +levels. They carry over when rarity changes.',
-    upgrade:'Spend gold to raise rarity. One copy becomes the new item and keeps its +level.',
-    salvage:'Trade one piece for gold and scrap. Spare copies come first. Equipped and enhanced last copies are safe.'
+    shop:'Hey, glad you’re here. Gold buys gear and equips it right away. Fresh stock after every run.',
+    enhance:'Got a favorite? I can add permanent +levels with gold and scrap. You keep them when rarity changes.',
+    upgrade:'I’ll use gold to raise one copy’s rarity. It keeps its +level and stays equipped if you’re wearing it.',
+    salvage:'Spare gear gets you gold and scrap. I’ll protect the last copy of anything equipped or enhanced.'
   })[tab] ?? '';
   byId('forge-result').textContent=inventory ? '' : message;
   byId('all-slots').hidden = campRoom!=='smith' || !selectedSlot;
@@ -891,7 +912,7 @@ function renderArmory(message = '') {
     selectedItem=null;
     byId('empty-stash').textContent = recycling
       ? 'Nothing safe to salvage. Find spare gear in the dungeon.'
-      : selectedSlot ? 'No gear for this slot. Try Rowan’s shop.' : 'Your pack is empty. Find gear in the dungeon or buy it from Rowan.';
+      : selectedSlot ? 'No gear for this slot. Try Aiden’s shop.' : 'Your pack is empty. Find gear in the dungeon or buy it from Aiden.';
     return;
   }
   if (!items.some(i=>i.id===selectedItem)) selectedItem = items[0].id;
@@ -1015,7 +1036,7 @@ function renderArmory(message = '') {
   if (!improving || !worn) compare.append(controls);
   if (!improving) {
     if (inventory || (usable && (tempers.has(item.id) || offers.has(item.id)))) {
-      const shortcut=node('button',stash ? 'Visit Rowan’s forge' : 'Forge this item');
+      const shortcut=node('button',stash ? 'Visit Aiden’s forge' : 'Forge this item');
       shortcut.className='forge-link';
       shortcut.addEventListener('click',()=>visitCamp('smith',usable ? item.id : null));
       compare.append(shortcut);
