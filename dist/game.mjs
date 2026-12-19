@@ -131,6 +131,25 @@ export function upgradeGear(run,stat) {
   }
   return true;
 }
+// Preview the exact purchases without touching the live run.
+export function workshopPlan(run) {
+  const plan=[];
+  if (run.phase!=='shop') return plan;
+  const preview={...run,gear:{...run.gear}};
+  while (preview.mats>=8) {
+    const order=['attack','defense','health','accuracy'];
+    const affordable=order.filter(stat=>upgradeCost(preview,stat)<=preview.mats &&
+      (stat!=='accuracy' || heroStats(preview).accuracy<100));
+    if (!affordable.length) break;
+    // Favor the cheapest level, breaking ties in the order above.
+    const stat=preview.hp<=preview.maxHp*.7 && affordable.includes('health')
+      ? 'health' : affordable.sort((a,b)=>upgradeCost(preview,a)-upgradeCost(preview,b))[0];
+    if (!upgradeGear(preview,stat)) break;
+    plan.push(stat);
+  }
+  return plan;
+}
+
 const directions = [[1,0], [-1,0], [0,1], [0,-1]];
 const gap = (a,b) => Math.hypot(a.x - b.x, a.y - b.y);
 const tile = (x,y) => y * SIZE + x;

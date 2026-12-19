@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readProfile,bank} from '../dist/armory.mjs';
-import {startRun,snapshot} from '../dist/game.mjs';
+import {startRun,snapshot,workshopPlan} from '../dist/game.mjs';
 
 // Load the real UI with a small in-memory DOM. No gameplay clock runs here.
 const noop=()=>{};
@@ -12,6 +12,7 @@ function element() {
     classList:{add:v=>classes.add(v),contains:v=>classes.has(v),toggle:noop},
     get lastChild(){return this.children.at(-1)},
     append(...nodes){this.children.push(...nodes)},
+    prepend(...nodes){this.children.unshift(...nodes)},
     replaceChildren(...nodes){this.children=nodes},
     addEventListener(name,fn){this[name+'Handler']=fn},
     click(){this.clickHandler({preventDefault:noop})},
@@ -269,3 +270,85 @@ ui['confirm-return-karl'].click();
 assert.equal(ui['camp-status'].textContent,'Returned one Legendary K.A.R.L.');
 ui=await reload();
 assert.deepEqual(saved.profile.owned,[]);
+
+// Drive the countdowns without waiting on real time.
+const pending=new Set();
+globalThis.setTimeout=fn=>{pending.add(fn);return fn};
+globalThis.clearTimeout=fn=>pending.delete(fn);
+globalThis.cancelAnimationFrame=noop;
+function seconds(n) {
+  while (n--) for (const fn of [...pending]) {
+    pending.delete(fn);
+    fn();
+  }
+}
+const autoProfile=readProfile({pet:'beagle',lastClass:'amazon',gold:100,scrap:3,forgeXp:12,
+  owned:['iron'],loadouts:{amazon:{Armor:'iron'}}});
+const workshop=startRun(114,'amazon',autoProfile);
+Object.assign(workshop,{phase:'shop',floor:4,hp:7,mats:18});
+assert.deepEqual(workshopPlan(workshop),['health','attack']);
+assert.equal(workshop.mats,18);
+assert.deepEqual(workshopPlan({...workshop,mats:7}),[]);
+assert(!workshopPlan({...workshop,baseAccuracy:100,mats:50}).includes('accuracy'));
+saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true};
+ui=await reload();
+assert.match(ui['auto-shop'].textContent,/Health/);
+seconds(1);
+assert(ui.shop.open);
+document.hidden=true;
+document.visibilitychangeHandler();
+seconds(3);
+assert.equal(saved.run.mats,18);
+document.hidden=false;
+document.visibilitychangeHandler();
+seconds(2);
+assert(!ui.shop.open);
+assert.equal(saved.run.floor,5);
+assert.equal(saved.run.gear.health,1);
+assert.equal(saved.run.gear.attack,1);
+assert.equal(saved.run.mats,2);
+assert.equal(saved.profile.gold,100);
+assert.equal(saved.profile.scrap,3);
+
+saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true};
+ui=await reload();
+ui['auto-shop'].click();
+seconds(5);
+assert(ui.shop.open && !saved.autoRoll);
+assert.equal(saved.run.mats,18);
+ui['leave-shop'].click();
+assert.equal(saved.run.floor,5);
+
+const defeat={...snapshot(workshop),phase:'lost',hp:0,gold:25,drops:['steel']};
+saved={profile:autoProfile,run:defeat,autoRoll:true};
+ui=await reload();
+seconds(4);
+assert(!ui['auto-retry'].hidden);
+window.pagehideHandler();
+seconds(1);
+assert.equal(saved.run.phase,'running');
+assert.equal(saved.run.floor,1);
+assert.equal(saved.run.classId,'amazon');
+assert.equal(saved.run.loadout.Armor,'iron');
+assert.equal(saved.run.mats,0);
+assert.equal(saved.profile.pet,'beagle');
+assert.equal(saved.profile.gold,125);
+assert.equal(saved.profile.forgeXp,15);
+assert.equal(saved.profile.copies.steel,1);
+assert.equal(saved.profile.rotation,1);
+assert(saved.autoRoll);
+assert.equal(pending.size,0);
+saved={profile:autoProfile,run:defeat,autoRoll:true};
+ui=await reload();
+ui['auto-retry'].click();
+seconds(7);
+assert.equal(saved.run.phase,'lost');
+assert(!saved.autoRoll);
+ui=await reload();
+assert.equal(pending.size,0);
+saved={profile:autoProfile,run:defeat,autoRoll:true};
+ui=await reload();
+ui.enter.click();
+seconds(7);
+assert(saved.camp && !saved.run);
+console.log('Auto shopping, manual control, hidden tabs, repeat runs and reward settlement passed');

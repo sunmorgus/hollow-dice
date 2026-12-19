@@ -802,3 +802,9 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #cole-line {font-size:clamp(.8rem,3.5vw,.94rem);margin-top:5px}
 #cole-choices {grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 #cole-choices button {padding:3px;font-size:clamp(.7rem,3.2vw,.86rem)}
+
+.auto-stop:not([hidden]) {
+  display:block;width:100%;margin:6px 0;padding:6px;
+  border-color:var(--gold);color:var(--gold);font-size:.81rem;line-height:1.4;
+}
+#auto-hint {display:block;color:var(--muted);font-size:.8rem;margin-top:4px}

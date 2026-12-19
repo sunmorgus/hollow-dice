@@ -1,7 +1,7 @@
 import { drawItem } from './item-art.mjs';
 import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
 const elements = new Map();
@@ -221,6 +221,7 @@ const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
   byId('shop-upgrades').append(row);
   purchase.addEventListener('click',() => {
     if (!upgradeGear(run,stat)) return;
+    if (autoRoll) setAutoRoll(false);
     byId('shop-status').textContent = `${upgrade.label} upgraded to ${formatStat(stat,heroStats(run)[stat])}.`;
     persist();
     render();
@@ -371,14 +372,71 @@ function showRollMode() {
   for (const button of toggles) {
     button.setAttribute('aria-pressed',String(autoRoll));
     button.textContent = autoRoll ? 'Auto roll ON' : 'Auto roll OFF';
-    button.title = 'Roll automatically for class skills and boss tactics';
+    button.title = 'Automatically roll dice, buy workshop boosts and restart after defeat';
   }
 }
-for (const button of toggles) button.addEventListener('click',() => {
-  run.autoRoll = autoRoll = !autoRoll;
+let pendingAuto=null;
+function cancelAuto() {
+  if (!pendingAuto) return;
+  clearTimeout(pendingAuto.timer);
+  pendingAuto=null;
+  byId('auto-shop').hidden=byId('auto-retry').hidden=true;
+}
+function setAutoRoll(enabled) {
+  run.autoRoll=autoRoll=enabled;
   showRollMode();
   persist();
-});
+  syncAuto();
+}
+for (const button of toggles) button.addEventListener('click',()=>setAutoRoll(!autoRoll));
+for (const id of ['auto-shop','auto-retry']) {
+  byId(id).addEventListener('click',()=>setAutoRoll(false));
+}
+
+function autoPhase() {
+  if (!autoRoll || document.hidden || menu.open || equipment.open || guide.open ||
+      classPicker.open || reset.open || resetBest.open || encounter.open) return null;
+  if (screen==='lost' && run.phase==='lost') return 'lost';
+  if (screen==='play' && run.phase==='shop' && shop.open) return 'shop';
+  return null;
+}
+
+// Use real seconds while the simulation is stopped. Never reuse a timer across runs.
+function syncAuto() {
+  const phase=autoPhase();
+  if (phase && pendingAuto?.run===run && pendingAuto.phase===phase) return;
+  cancelAuto();
+  if (!phase) return;
+  const buying=phase==='shop';
+  const plan=buying ? workshopPlan(run) : [];
+  const action=buying ? (plan.length ? plan.map(stat=>UPGRADES[stat].label).join(' + ') : 'Continue')
+    : 'Restart as '+heroClass(run.classId).name;
+  const stop=byId(buying ? 'auto-shop' : 'auto-retry');
+  stop.hidden=false;
+  const job={run,phase,seconds:buying ? 2 : 5};
+  pendingAuto=job;
+  function countdown() {
+    if (pendingAuto!==job) return;
+    if (job.run!==run || autoPhase()!==phase) return cancelAuto();
+    if (job.seconds>0) {
+      stop.textContent=action+' in '+job.seconds+'s · Stop Auto Roll';
+      job.seconds--;
+      job.timer=setTimeout(countdown,1000);
+      return;
+    }
+    cancelAuto();
+    if (buying) {
+      for (const stat of plan) upgradeGear(run,stat);
+      continueFromShop();
+    } else {
+      // Restored defeats may not have been settled yet. finishRun is idempotent.
+      persist();
+      start(run.classId);
+      invalidateScene();
+    }
+  }
+  countdown();
+}
 showRollMode();
 
 function listGear(panel,ids,heading,inventory = false) {
@@ -481,9 +539,11 @@ function render(remaining = enemiesLeft(run)) {
     byId('overlay-copy').textContent = 'Your hero explores, fights, and opens chests automatically.';
     byId('enter').textContent = 'Go to camp';
   }
+  syncAuto();
 }
 
 function start(classId) {
+  simulationTime=last=0;
   recordBeforeRun = record;
   run = startRun(undefined,classId,profile);
   run.autoRoll = autoRoll;
@@ -1173,6 +1233,7 @@ byId('descend').addEventListener('click',() => {
 });
 
 function openMenu() {
+  cancelAuto();
   const playing = screen === 'play';
   const remaining = enemiesLeft(run);
   byId('menu-title').textContent = playing ? 'Run paused' : 'Menu';
@@ -1270,6 +1331,7 @@ for (const button of speedButtons) button.addEventListener('click',() => {
 });
 byId('help').addEventListener('click',() => guide.showModal());
 byId('gear').addEventListener('click',() => {
+  cancelAuto();
   bank(profile,run);
   byId('gear-wallet').textContent = `${profile.gold} gold · +${run.gold} this run`;
   const passives = passiveBonuses(run.loadout,run.enhancements);
@@ -1349,14 +1411,17 @@ rollAction.addEventListener('click',() => {
   },75);
 });
 shop.addEventListener('cancel',event => event.preventDefault());
-byId('leave-shop').addEventListener('click',() => {
+byId('leave-shop').addEventListener('click',continueFromShop);
+function continueFromShop() {
+  if (run.phase!=='shop') return;
+  cancelAuto();
   run = leaveShop(run);
   shop.close();
   record = floorRecord(record,run);
   persist();
   render();
   byId('menu-button').focus({preventScroll:true});
-});
+}
 byId('restart').addEventListener('click',() => {
   if (screen!=='play') return;
   const drops = run.drops?.length ?? 0;
@@ -1386,15 +1451,19 @@ classPicker.addEventListener('close',()=>{ if (screen==='ready') persist(); });
 window.addEventListener('pagehide',persist);
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) {
+    cancelAuto();
     persist();
     cancelAnimationFrame(frameRequest);
     frameRequest = 0;
     last = 0;
     simulationTime = 0;
-  } else invalidateScene();
+  } else {
+    invalidateScene();
+    syncAuto();
+  }
 });
 for (const dialog of [menu,guide,reset,classPicker,resetBest,equipment,shop,encounter]) {
-  dialog.addEventListener('close',invalidateScene);
+  dialog.addEventListener('close',()=>{ invalidateScene(); syncAuto(); });
 }
 reducedMotion.addEventListener('change',invalidateScene);
 // A save from before boss auto-roll may already have a chosen or rolled tactic.
