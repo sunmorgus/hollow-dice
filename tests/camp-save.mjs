@@ -96,10 +96,20 @@ function findButton(el,prefix) {
     if (button) return button;
   }
 }
+assert(ui['gear-browser'].hidden);
+assert(!ui.slots.hidden);
+ui.slots.children[1].click();
+assert(ui.slots.hidden && !ui['gear-browser'].hidden);
+assert.equal(ui.stock.children.length,1);
+assert(!findButton(ui.compare,'Salvage'));
+findButton(ui.compare,'Equip').click();
+assert(ui['gear-browser'].hidden && !ui.slots.hidden);
+ui['open-pack'].click();
+assert(!ui['pack-tools'].hidden && !ui['pack-filter'].hidden);
+ui['pack-filter'].changeHandler({target:{value:'Armor'}});
 ui.stock.children.find(el=>el.title.includes('Iron Breastplate')).click();
 findButton(ui.compare,'Salvage extra').click();
 assert.equal(saved.profile.scrap,1);
-findButton(ui.compare,'Equip').click();
 assert(!findButton(ui.compare,'Enhance ·'));
 findButton(ui.compare,'Visit Rowan').click();
 assert(!ui['smith-room'].hidden && ui['hero-room'].hidden);
@@ -140,6 +150,12 @@ ui=await reload();
 ui['visit-hero'].click();
 assert.equal(saved.profile.loadouts.necromancer.Ring,'pact-2');
 assert(ui.slots.children[3].children.some(child=>child.textContent==='Rare'));
+ui.slots.children[3].click();
+assert.equal(ui['camp-title'].textContent,'Ring');
+ui['camp-back'].click();
+assert(!ui.slots.hidden && ui['gear-browser'].hidden);
+ui['camp-back'].click();
+assert(!ui['camp-hub'].hidden);
 const fresh=startRun(42,'necromancer',saved.profile);
 assert.equal(fresh.maxHp,startRun(42,'necromancer',profile).maxHp+4);
 assert.equal(fresh.perks.critChance,2);

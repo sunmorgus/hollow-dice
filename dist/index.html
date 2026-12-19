@@ -117,7 +117,7 @@
       <p>Each first kill in a room has a 25% chance to drop a corpse, up to one per room. Turn Auto roll off to pause and roll for your skill. A 4–6 activates it. Shout grants the Barbarian +3 attack for the next five swings, including misses. The Amazon’s Burn adds five fire arrows with +3 attack each. Each shot uses one, even on a miss. The Necromancer raises a 3 HP minion that stays until slain. Another successful Raise restores its health. With an Uncommon or better Pact Seal, entering a boss floor raises a minion or fully heals the one you have. Enemy rolls are always automatic.</p>
       <p>Choose a class to visit camp before a run. Visit the kennel to choose a pet. Open the hero’s tent to change class, equip gear or salvage items. Visit Rowan’s forge to buy, upgrade or enhance gear. Pets follow you without changing combat stats. The greenhouse will offer potions in a future update. Purchases equip immediately and stay in your stash. Each class remembers its own gear. Shared pieces can be worn by all four classes at once. Gold and gear are saved in this browser.</p>
       <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. “Picked up” marks new loot. “Gear effect” shows when an item triggers. Check Gear for passive bonuses and this run’s finds. Gear goes to your shared inventory when the run ends.</p>
-      <p>At camp, tap an item to compare it with your equipped gear. E marks equipped pieces. Tap a slot to filter. Sort by rarity or salvage Commons for 15 gold each. A slot filter limits bulk salvage to that slot. One copy of everything worn by any class is protected. Rowan offers two items per slot, from Common to Epic. Stock changes after each run. Legendary gear only drops in the dungeon.</p>
+      <p>In the hero’s tent, tap a slot to see gear your class can use. E marks equipped pieces. Open Full inventory &amp; salvage to manage all classes’ items. Sort by rarity or salvage Commons for 15 gold each. A slot filter limits bulk salvage to that slot. One copy of everything worn by any class is protected. Rowan offers two items per slot, from Common to Epic. Stock changes after each run. Legendary gear only drops in the dungeon.</p>
       <p>After defeat you keep your gold and drops, and Rowan earns 1 forge XP per cleared floor. Choosing End run in the menu forfeits this run’s rewards. All classes share the forge. A gold chevron marks upgrades you can afford now. At 10, 30 and 65 XP, tap Forge gear at Rowan’s forge and select an item to forge an Uncommon, Rare or Epic version for gold. Upgrade consumes one original and keeps the new version equipped on every class that wore it. Unequipped gear stays in inventory. At 30 XP every slot has a Rare or better offer. At 120 XP each slot has an Epic.</p>
       <p>At Rowan’s forge, select Forge gear → Enhance to spend gold and scrap. All rarities go to +10. Extra bonuses unlock at +3, +6 and +10. Each upgrade applies to every rarity of that item across classes and keeps your current loadout. Scrap stays in camp between runs.</p>
       <p>Salvage unwanted gear in the hero’s tent for gold and scrap. Common gear yields 1 scrap, Uncommon 2, Rare 4, Epic 7 and Legendary 12. Rowan protects your last copy of equipped or enhanced gear.</p>
@@ -218,9 +218,14 @@
         <div id="hero-room">
           <div class="tent-hero">
             <canvas id="tent-portrait" width="112" height="112" aria-hidden="true"></canvas>
-            <div><strong id="tent-class"></strong><div id="camp-stats"></div><div id="camp-skill"></div></div>
+            <strong id="tent-class"></strong>
+            <button id="back-classes" class="quiet">Change class</button>
           </div>
-          <button id="back-classes" class="quiet">Change class</button>
+          <details id="tent-stats">
+            <summary>Stats &amp; skill</summary>
+            <div id="camp-stats"></div><div id="camp-skill"></div>
+          </details>
+          <p class="tent-hint">Tap a slot to change gear</p>
         </div>
         <div id="smith-room">
           <div class="pack-tabs">
@@ -235,15 +240,22 @@
           <div id="forge-supplies"><span id="scrap"></span><span>Salvage in Hero’s tent</span></div>
         </div>
         <div id="slots" aria-label="Equipped gear and slot filters"></div>
-        <div class="pack-heading"><span id="filter-title"></span><button id="all-slots">Show all</button></div>
-        <div id="pack-tools" hidden>
-          <button id="sort-rarity" class="quiet">Sort · Rarest first</button>
-          <button id="sell-commons" class="quiet" aria-haspopup="dialog">Salvage Commons</button>
+        <button id="open-pack" class="quiet">Full inventory &amp; salvage</button>
+        <div id="gear-browser">
+          <select id="pack-filter" aria-label="Filter shared inventory">
+            <option value="">All slots</option><option value="Weapon">Weapon</option>
+            <option value="Armor">Chest</option><option value="Helm">Helm</option><option value="Ring">Ring</option>
+          </select>
+          <div class="pack-heading"><span id="filter-title"></span><button id="all-slots">Show all</button></div>
+          <div id="pack-tools" hidden>
+            <button id="sort-rarity" class="quiet">Sort · Rarest first</button>
+            <button id="sell-commons" class="quiet" aria-haspopup="dialog">Salvage Commons</button>
+          </div>
+          <div id="stock-info" hidden>New stock after each run</div>
+          <div id="stock" aria-label="Item grid"></div>
+          <p id="empty-stash" hidden></p>
+          <div id="compare" aria-live="polite" hidden></div>
         </div>
-        <div id="stock-info" hidden>New stock after each run</div>
-        <div id="stock" aria-label="Item grid"></div>
-        <p id="empty-stash" hidden></p>
-        <div id="compare" aria-live="polite" hidden></div>
       </div>
       <div id="camp-status" role="status"></div>
     </section>

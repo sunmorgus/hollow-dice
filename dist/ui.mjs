@@ -536,6 +536,7 @@ function visitCamp(room,itemId=null) {
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-back').hidden=hub;
+  byId('camp-back').textContent='Back to camp';
   byId('kennel-room').hidden=room!=='kennel';
   byId('equipment-room').hidden=!hero && !smith;
   byId('hero-room').hidden=!hero;
@@ -550,11 +551,11 @@ function visitCamp(room,itemId=null) {
   } else {
     selectedSlot=null;
     selectedItem=itemId ?? (hero ? recentDrop : null);
-    tab=hero ? 'inventory' : itemId ? 'upgrade' : 'shop';
+    tab=hero ? 'overview' : itemId ? 'upgrade' : 'shop';
     if (hero) {
       byId('tent-class').textContent=name;
       drawClassPortrait(byId('tent-portrait'),selectedClass);
-      recentDrop=null;
+      byId('tent-stats').open=false;
     }
     renderArmory();
   }
@@ -564,11 +565,30 @@ function visitCamp(room,itemId=null) {
 for (const room of ['hero','kennel','smith']) {
   byId('visit-'+room).addEventListener('click',()=>visitCamp(room));
 }
-byId('camp-back').addEventListener('click',()=>visitCamp('hub'));
+function campBack() {
+  if (campRoom==='hero' && tab!=='overview') visitCamp('hero');
+  else visitCamp('hub');
+}
+byId('camp-back').addEventListener('click',campBack);
+function browseTent(slot=null) {
+  tab=slot ? 'slot' : 'inventory';
+  selectedSlot=slot;
+  selectedItem=slot ? profile.loadouts[selectedClass][slot] : recentDrop;
+  if (!slot) recentDrop=null;
+  renderArmory();
+  classPicker.scrollTop=0;
+  byId('camp-title').focus({preventScroll:true});
+}
+byId('open-pack').addEventListener('click',()=>browseTent());
+byId('pack-filter').addEventListener('change',event=>{
+  selectedSlot=event.target.value || null;
+  selectedItem=null;
+  renderArmory();
+});
 classPicker.addEventListener('cancel',event=>{
   if (!byId('camp').hidden && campRoom!=='hub') {
     event.preventDefault();
-    visitCamp('hub');
+    campBack();
   }
 });
 
@@ -710,11 +730,23 @@ function renderArmory(message = '') {
   byId('camp-stats').textContent = `${stats.attack} ATK · ${stats.health} HP · ${stats.defense} DEF · ${stats.accuracy}% ACC`;
   byId('camp-skill').textContent = skill.name+' · '+skill.reward;
   byId('camp-skill').style.color = skill.color;
+  const overview=tab==='overview', slotView=tab==='slot', inventory=tab==='inventory';
+  byId('hero-room').hidden=!overview;
+  byId('slots').hidden=slotView || inventory;
+  byId('slots').className=overview ? 'tent-slots' : '';
+  byId('gear-browser').hidden=overview;
+  byId('open-pack').hidden=!overview;
+  byId('pack-filter').hidden=!inventory;
+  byId('pack-filter').value=selectedSlot ?? '';
+  if (slotView || inventory) {
+    byId('camp-title').textContent=slotView ? slotLabel(selectedSlot) : 'Inventory';
+    byId('camp-back').textContent='Back to hero’s tent';
+  }
   const upgrading = tab === 'upgrade';
   const stash = tab !== 'shop';
   byId('upgrade-gear').setAttribute('aria-pressed',String(upgrading));
   byId('shop-tab').setAttribute('aria-pressed',String(!stash));
-  byId('all-slots').hidden = !selectedSlot;
+  byId('all-slots').hidden = campRoom!=='smith' || !selectedSlot;
   const rank=forgeRank(profile);
   const offers=new Map(), tempers=new Map();
   for (const id of profile.owned) {
@@ -739,12 +771,12 @@ function renderArmory(message = '') {
   byId('forge-next').textContent=rank.goal ? 'Next · '+rank.next : 'Epic guaranteed in every slot';
   byId('stock-info').hidden = stash;
   byId('stock-info').textContent='Per slot · '+tiers[rank.low].name+'+ and '+tiers[rank.high].name+'+';
-  byId('pack-tools').hidden = upgrading || !stash || !profile.owned.length;
+  byId('pack-tools').hidden = !inventory || !profile.owned.length;
   if (stash) {
     byId('sort-rarity').textContent=profile.commonsFirst ? 'Sort · Common first' : 'Sort · Rarest first';
     byId('sell-commons').disabled=!commonSalvage(profile,selectedSlot).count;
   }
-  byId('filter-title').textContent = upgrading ? 'Upgrades · '+(selectedSlot ? slotLabel(selectedSlot) : heroClass(selectedClass).name) : selectedSlot ? slotLabel(selectedSlot) : stash ? 'Shared inventory' : 'Stock #'+(profile.rotation+1);
+  byId('filter-title').textContent = slotView ? heroClass(selectedClass).name+' · Choose an item' : upgrading ? 'Upgrades · '+(selectedSlot ? slotLabel(selectedSlot) : heroClass(selectedClass).name) : selectedSlot ? slotLabel(selectedSlot) : stash ? 'Shared inventory' : 'Stock #'+(profile.rotation+1);
   byId('camp-status').textContent = storageFailed ? 'Storage unavailable. Changes last only this session.' : message;
   byId('slots').replaceChildren(...slots.map(slot => {
     const button = node('button');
@@ -764,6 +796,7 @@ function renderArmory(message = '') {
     button.append(node('span',item?.name ?? fallback));
     button.setAttribute('aria-pressed',String(slot === selectedSlot));
     button.addEventListener('click',() => {
+      if (overview) return browseTent(slot);
       selectedSlot = slot === selectedSlot ? null : slot;
       if (selectedSlot && button.classList.contains('upgrade-ready') && campRoom==='smith') tab='upgrade';
       selectedItem = selectedSlot && tab!=='shop' ? item?.id : null;
@@ -772,8 +805,10 @@ function renderArmory(message = '') {
     });
     return button;
   }));
+  if (overview) return;
   let items = stash ? inventoryItems(profile,selectedSlot)
     : shopOffers(profile,selectedClass).filter(i=>!selectedSlot || i.slot===selectedSlot);
+  if (slotView) items=items.filter(item=>!item.owner || item.owner===selectedClass);
   if (upgrading) {
     // Put affordable upgrades first, then favor the equipped pieces.
     const priority=item=>{
@@ -872,15 +907,16 @@ function renderArmory(message = '') {
   controls.className = 'item-controls';
   const action = node('button',!usable ? who+' only' : worn ? 'Unequip' : owned ? 'Equip' : 'Buy & equip · '+item.cost+'g');
   if (upgrading && !worn) action.textContent='Equip '+tiers[item.tier].name+' '+item.name;
-  action.className = 'primary';
+  action.className = worn ? 'quiet' : 'primary';
   action.disabled = !usable || (!owned && item.cost>profile.gold);
   action.addEventListener('click',()=>{
     if (!equip(profile,selectedClass,item.id)) return;
     persist();
+    if (slotView && !worn) return visitCamp('hero');
     renderArmory(item.name+(worn?' removed.':owned?' equipped.':' purchased and equipped.'));
   });
   controls.append(action);
-  if (!upgrading && stash && canSalvage(profile,item.id)) {
+  if (inventory && canSalvage(profile,item.id)) {
     const spare=profile.copies[item.id]>1;
     const sell = node('button',(spare?'Salvage extra':'Salvage')+' · '+salvageValue(item)+'g + '+scrapValue(item)+' scrap');
     sell.addEventListener('click',()=>{
