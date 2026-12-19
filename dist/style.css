@@ -637,7 +637,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 }
 .place span {
   background:#302533;border:2px solid #dba266;color:#ffdf99;line-height:1.15;
-  text-shadow:1px 2px #0c1018;padding:4px 6px;white-space:nowrap;
+  max-width:100%;text-align:center;text-shadow:1px 2px #0c1018;
+  padding:4px 6px;white-space:normal;
   box-shadow:0 2px 0 2px #161525,inset 0 -3px #1c1828,inset 0 2px #624039;
 }
 .place:disabled span {background:#1d2430;border-color:#798287;color:#ccd3c5;box-shadow:0 2px 0 2px #101321}
