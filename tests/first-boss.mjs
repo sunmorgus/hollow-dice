@@ -25,7 +25,12 @@ for (let seed=1;seed<=20;seed++) {
   const guards=enemies.filter(e=>e.kind==='bossMinion');
   assert.equal(guards.length,3);
   assert(guards.every(e=>e.maxHp===(e.index===0 ? 22 : 24)));
-  assert.equal(generate(seed,12).enemies.find(e=>e.kind==='boss').maxHp,98);
+  for (const [floor,hp] of [[12,98],[18,136],[24,173],[30,211]]) {
+    const bosses=generate(seed,floor).enemies.filter(e=>e.kind==='boss');
+    assert.equal(bosses.length,1);
+    assert.equal(bosses[0].maxHp,hp);
+    assert.equal(bosses[0].hp,hp);
+  }
 }
 assert(!enterFloor(6,'pact').ally);
 assert(!enterFloor(3,'pact-1').ally);
