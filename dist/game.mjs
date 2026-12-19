@@ -1,4 +1,4 @@
-import { catalog, bonuses, bonusSources, rollDrop } from './armory.mjs';
+import { catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
 const GRID = 3;
 const CELL = 12;
 const LARGE_CELL = 21;
@@ -507,9 +507,10 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     const base=catalog[id]?.base;
     if (profile?.enhancements?.[base]) enhancements[base]=profile.enhancements[base];
   }
-  const perks = bonuses(loadout,enhancements);
+  const ranks=masteryRanks(classId,profile?.mastery?.[classId]?.ranks);
+  const perks=classBonuses(classId,loadout,enhancements,ranks);
   const {attack,accuracy,health,defense} = startingStats(classId,perks);
-  return loadFloor({seed,classId,loadout,enhancements,perks,banked:0,shieldCapacity:defense,
+  return loadFloor({seed,classId,ranks,loadout,enhancements,perks,banked:0,shieldCapacity:defense,
     floor:1,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
@@ -524,8 +525,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,shopRefreshed} = run;
-  return {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,shopRefreshed};
+  const {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed} = run;
+  return {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed};
 }
 
 export function restore(data,random) {
@@ -538,8 +539,10 @@ export function restore(data,random) {
   const maxDefense = Math.max(data.shieldCapacity ?? 0,gear.defense * UPGRADES.defense.amount);
   const defense = Math.max(0,Math.min(data.defense ?? maxDefense,maxDefense));
   // Older saves used 94% base accuracy before it became a saved stat.
-  const restored = {...world,...data,classId:Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight',baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
-    gear,defense,perks:bonuses(data.loadout,data.enhancements),hero:{...data.hero,walking:false},
+  const classId=Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight';
+  const ranks=masteryRanks(classId,data.ranks);
+  const restored = {...world,...data,classId,ranks,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
+    gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
   if (data.shout > 0 && data.shoutAttacks == null) {
     restored.shoutAttacks = Math.min(SHOUT_ATTACKS,Math.ceil(data.shout));

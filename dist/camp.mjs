@@ -112,8 +112,12 @@ export function drawClearing(ctx,hero,pet) {
     box(x-35,y,71,3,ink);
     for(const side of [-1,1]) lantern(x+side*27,y-7);
     if(royal) {
-      box(x-7,y-30,15,15,ink);box(x-6,y-29,13,13,cream);
-      for(const [u,v] of [[-4,-4],[3,-4],[0,0],[-4,3],[3,3]]) box(x+u,y-23+v,2,2,'#7c334a');
+      box(x-7,y-30,15,15,ink);box(x-6,y-29,13,13,'#452c59');
+      // Branching skill tree on the purple tent.
+      box(x-1,y-23,3,6,sun);
+      box(x-4,y-24,9,2,sun);
+      for(const u of [-4,4]) box(x+u-1,y-27,3,4,cream);
+      box(x-1,y-28,3,4,'#91ffcd');
     } else {
       box(x-5,y-31,11,11,ink);box(x-4,y-30,9,9,'#377485');
       box(x-1,y-30,3,10,sun);box(x-4,y-27,9,2,sun);

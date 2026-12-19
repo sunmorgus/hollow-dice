@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -67,14 +67,23 @@ let lastSave = 0;
 let shown = '';
 const camera = {x:run.hero.x*25,y:run.hero.y*25};
 let floor = run.floor;
-let frameRequest = 0;
+let frameRequest = 0, backgroundTimer=null;
 let lastPaint = -Infinity;
 let needsPaint = true;
 let narrowCanvas = false;
 const paintInterval = 1000/30;
 
 function requestFrame() {
-  if (!frameRequest && !document.hidden) frameRequest = requestAnimationFrame(frame);
+  if (!document.hidden) {
+    if (!frameRequest) frameRequest=requestAnimationFrame(frame);
+  } else if (autoRoll && playingDungeon() && backgroundTimer===null) {
+    // Hidden tabs stop animation frames. Run fixed simulation steps without painting.
+    last ||= performance.now();
+    backgroundTimer=setTimeout(()=>{
+      backgroundTimer=null;
+      if (document.hidden && autoRoll && playingDungeon()) frame(performance.now());
+    },1000);
+  }
 }
 
 function invalidateScene() {
@@ -394,7 +403,7 @@ for (const id of ['auto-shop','auto-retry']) {
 }
 
 function autoPhase() {
-  if (!autoRoll || document.hidden || menu.open || equipment.open || guide.open ||
+  if (!autoRoll || menu.open || equipment.open || guide.open ||
       classPicker.open || reset.open || resetBest.open || encounter.open) return null;
   if (screen==='lost' && run.phase==='lost') return 'lost';
   if (screen==='play' && run.phase==='shop' && shop.open) return 'shop';
@@ -417,17 +426,18 @@ function syncAuto() {
   const clock=node('strong');
   const label=node('span',action);
   stop.replaceChildren(clock,label,node('small','Stop Auto Roll'));
-  const job={run,phase,seconds:duration};
+  const job={run,phase,deadline:performance.now()+duration*1000};
   pendingAuto=job;
   function countdown() {
     if (pendingAuto!==job) return;
     if (job.run!==run || autoPhase()!==phase) return cancelAuto();
-    if (job.seconds>0) {
-      clock.textContent=job.seconds+'s';
-      stop.setAttribute('aria-label',action+' in '+job.seconds+' seconds. Stop Auto Roll');
-      stop.style.setProperty('--remaining',100*job.seconds/duration+'%');
-      job.seconds--;
-      job.timer=setTimeout(countdown,1000);
+    const remaining=job.deadline-performance.now();
+    const seconds=Math.ceil(remaining/1000);
+    if (seconds>0) {
+      clock.textContent=seconds+'s';
+      stop.setAttribute('aria-label',action+' in '+seconds+' seconds. Stop Auto Roll');
+      stop.style.setProperty('--remaining',100*seconds/duration+'%');
+      job.timer=setTimeout(countdown,remaining-(seconds-1)*1000);
       return;
     }
     cancelAuto();
@@ -539,6 +549,7 @@ function render(remaining = enemiesLeft(run)) {
     byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · +${run.gold} gold · ${profile.gold} in wallet`;
     const rank=forgeRank(profile);
     byId('overlay-copy').append(node('br'),`Forge ${rank.level} · +${run.floor-1} XP`+(rank.goal ? ` · ${profile.forgeXp}/${rank.goal}` : ' · Max rank'));
+    if(run.masteryEarned) byId('overlay-copy').append(node('br'),'+'+run.masteryEarned+' '+heroClass(run.classId).name+' mastery XP');
     byId('enter').textContent = 'Return to camp';
   } else {
     byId('overlay-title').textContent = 'The descent';
@@ -590,7 +601,7 @@ function chooseClass() {
   byId('choose-hero').hidden = false;
   classPicker.setAttribute('aria-labelledby','class-title');
   for (const [id,{stats,action}] of Object.entries(classCards)) {
-    const perks = bonuses(profile.loadouts[id],profile.enhancements);
+    const perks = classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks);
     const base = startingStats(id,perks);
     const skill = skillStats(id,perks);
     stats.textContent = `${base.attack} ATK · ${base.health} HP · ${base.accuracy}% ACC`;
@@ -626,6 +637,42 @@ function talkToHerbalist() {
   nextHerbLine=(nextHerbLine+1)%herbalistLines.length;
 }
 byId('talk-herbalist').addEventListener('click',talkToHerbalist);
+function masterySummary() {
+  const {xp,ranks}=profile.mastery[selectedClass];
+  return xp+' XP · '+masteryPaths[selectedClass].map(([name],i)=>{
+    const cost=masteryCosts[ranks[i]];
+    return name+' '+ranks[i]+(cost ? ' → '+cost+' XP' : ' MAX');
+  }).join(' · ');
+}
+function renderSkills() {
+  const {xp,ranks}=profile.mastery[selectedClass];
+  byId('skill-owner').textContent=heroClass(selectedClass).name;
+  byId('skill-xp').textContent=xp+' mastery XP';
+  drawClassPortrait(byId('skill-portrait'),selectedClass);
+  const paths=masteryPaths[selectedClass].map(([name,,amount,unit],i)=>{
+    const rank=ranks[i],cost=masteryCosts[rank];
+    const card=node('section');
+    const value=n=>'+'+(n*amount)+(unit.startsWith('%')?'':' ')+unit;
+    const action=node('button',cost ? 'Train · '+cost+' XP' : 'Max rank');
+    action.disabled=!cost || xp<cost;
+    action.className=action.disabled?'quiet':'primary';
+    action.setAttribute('aria-label',name+' · '+action.textContent);
+    action.addEventListener('click',()=>{
+      if(campRoom!=='skills' || !train(profile,selectedClass,i)) return;
+      persist();
+      renderSkills();
+      byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' : name+' trained · '+value(rank+1);
+    });
+    card.append(node('strong',name+' · '+rank+'/'+masteryCosts.length),
+      node('div',rank ? value(rank) : 'Untrained'));
+    if(cost) card.append(node('small','Next · '+value(rank+1)+(xp<cost?' · Need '+(cost-xp)+' XP':'')));
+    card.append(action);
+    return card;
+  });
+  byId('skill-paths').replaceChildren(...paths);
+}
+byId('open-skills').addEventListener('click',()=>visitCamp('skills'));
+
 function visitCamp(room,itemId=null) {
   campRoom=room;
   forgeProject=null;
@@ -634,11 +681,12 @@ function visitCamp(room,itemId=null) {
   classPicker.classList.toggle('in-tent',room==='hero');
   const hub=room==='hub', hero=room==='hero', smith=room==='smith';
   const name=heroClass(selectedClass).name;
-  byId('camp-title').textContent=hub ? 'Camp' : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : "Cole's Kennel";
+  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? 'Skill Tent' : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : "Cole's Kennel";
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-back').hidden=hub;
   byId('camp-back').textContent='Back to camp';
+  byId('skills-room').hidden=room!=='skills';
   byId('garden-room').hidden=room!=='garden';
   byId('kennel-room').hidden=room!=='kennel';
   byId('equipment-room').hidden=!hero && !smith;
@@ -646,8 +694,12 @@ function visitCamp(room,itemId=null) {
   byId('smith-room').hidden=!smith;
   byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' : '';
   if (hub) {
+    const {ranks,xp}=profile.mastery[selectedClass];
+    byId('training-ready').textContent=ranks.some(n=>xp>=masteryCosts[n]) ? 'Train now' : '';
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
     byId('party').textContent=name+' · '+companions[profile.pet].name;
+  } else if (room==='skills') {
+    renderSkills();
   } else if (room==='garden') {
     if (profile.pet==='beagle') {
       showHerbalistLine('There’s my sweet Hummer! You get a kiss. Your hero gets to explain the boot prints in my thyme.');
@@ -670,7 +722,7 @@ function visitCamp(room,itemId=null) {
   classPicker.scrollTop=0;
   byId('camp-title').focus({preventScroll:true});
 }
-for (const room of ['hero','kennel','smith','garden']) {
+for (const room of ['hero','kennel','smith','garden','skills']) {
   byId('visit-'+room).addEventListener('click',()=>visitCamp(room));
 }
 function campBack() {
@@ -892,7 +944,7 @@ byId('confirm-return-karl').addEventListener('click',()=>{
 
 function renderArmory(message = '') {
   const loadout = profile.loadouts[selectedClass];
-  const perks = bonuses(loadout,profile.enhancements);
+  const perks = classBonuses(selectedClass,loadout,profile.enhancements,profile.mastery[selectedClass].ranks);
   const stats = startingStats(selectedClass,perks);
   const skill = skillStats(selectedClass,perks);
   byId('scrap').textContent=profile.scrap+' scrap';
@@ -903,6 +955,7 @@ function renderArmory(message = '') {
   const inventory=tab==='inventory';
   if (inventory) {
     byId('wallet').classList.toggle('large-gold',profile.gold>=100000);
+    byId('open-skills').textContent='Skill Tent · '+masterySummary();
     byId('tent-hp').textContent='HP '+stats.health+'/'+stats.health;
     byId('tent-def').textContent='DEF '+stats.defense;
     const group=['Armor','Helm'].includes(selectedSlot) ? 'Arm' : selectedSlot;
@@ -1258,16 +1311,20 @@ function openMenu() {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+function playingDungeon() {
+  return screen==='play' && run.phase==='running' && !menu.open && !guide.open &&
+    !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
+}
 function frame(time) {
   frameRequest = 0;
-  if (document.hidden) return;
-  const active = screen === 'play' && run.phase === 'running' && !menu.open && !guide.open && !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
+  if (document.hidden && !autoRoll) return;
+  const active = playingDungeon();
   const elapsed = time-lastPaint;
-  if (active && elapsed < paintInterval-.5) {
+  if (active && !document.hidden && elapsed < paintInterval-.5) {
     requestFrame();
     return;
   }
-  const dt = Math.min((time - (last || time))/1000,.1);
+  const dt = Math.min((time - (last || time))/1000,document.hidden ? 60 : .1);
   last = time;
   lastPaint = Number.isFinite(elapsed) ? time-elapsed%paintInterval : time;
   if (active) {
@@ -1301,11 +1358,11 @@ function frame(time) {
   camera.x += (run.hero.x*25-camera.x)*smoothing;
   const framing = run.phase === 'encounter' && narrowCanvas ? 28 : 0;
   camera.y += (run.hero.y*25 + framing-camera.y)*smoothing;
-  if (active || needsPaint) {
+  if (!document.hidden && (active || needsPaint)) {
     drawScene(canvas,run,camera,time/1000,enemyType,reducedMotion.matches,profile.pet);
     needsPaint = false;
   }
-  if (active) requestFrame();
+  if (playingDungeon()) requestFrame();
   else last = 0;
 }
 
@@ -1367,6 +1424,9 @@ byId('gear').addEventListener('click',() => {
     ['Crit damage','+'+(6+(perks.crit ?? 0))],
     ['Armor penetration',perks.piercing ?? 0],
   ]) fields.push(node('dt',name),node('dd',String(value)));
+  masteryPaths[run.classId].forEach(([name,,amount,unit],i)=>{
+    if(run.ranks[i]) fields.push(node('dt',name),node('dd','+'+amount*run.ranks[i]+' '+unit));
+  });
   byId('gear-stats').replaceChildren(...fields);
   equipment.showModal();
   equipment.scrollTop=0;
@@ -1423,6 +1483,7 @@ function continueFromShop() {
   cancelAuto();
   run = leaveShop(run);
   shop.close();
+  invalidateScene();
   record = floorRecord(record,run);
   persist();
   render();
@@ -1432,7 +1493,7 @@ byId('restart').addEventListener('click',() => {
   if (screen!=='play') return;
   const drops = run.drops?.length ?? 0;
   const recordLoss = record.best>recordBeforeRun.best ? ' Your new floor record will also be lost.' : '';
-  byId('forfeit').textContent = `You’ll lose ${run.gold} gold, ${drops} gear ${drops===1 ? 'drop' : 'drops'} and ${run.floor-1} forge XP from this run. Materials and workshop upgrades reset.${recordLoss}`;
+  byId('forfeit').textContent = `You’ll lose ${run.gold} gold, ${drops} gear ${drops===1 ? 'drop' : 'drops'} and ${run.floor-1} forge XP${masteryGain(run.floor) ? " plus "+masteryGain(run.floor)+" mastery XP" : ""} from this run. Materials and workshop upgrades reset.${recordLoss}`;
   reset.showModal();
 });
 byId('confirm').addEventListener('click',event => {
@@ -1457,16 +1518,18 @@ classPicker.addEventListener('close',()=>{ if (screen==='ready') persist(); });
 window.addEventListener('pagehide',persist);
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) {
-    cancelAuto();
     persist();
     cancelAnimationFrame(frameRequest);
-    frameRequest = 0;
-    last = 0;
-    simulationTime = 0;
+    frameRequest=0;
+    last=0;
+    requestFrame();
   } else {
+    if (backgroundTimer!==null) clearTimeout(backgroundTimer);
+    backgroundTimer=null;
+    last=0;
     invalidateScene();
-    syncAuto();
   }
+  syncAuto();
 });
 for (const dialog of [menu,guide,reset,classPicker,resetBest,equipment,shop,encounter]) {
   dialog.addEventListener('close',()=>{ invalidateScene(); syncAuto(); });

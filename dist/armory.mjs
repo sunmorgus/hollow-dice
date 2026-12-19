@@ -6,6 +6,41 @@ export const companions = {
   demon:{name:'Lord Gary',portrait:'demonFace'},
 };
 const classes = ['knight','amazon','barbarian','necromancer'];
+// Branch order is part of the save format. Each class earns its own XP.
+export const masteryCosts=[10,25,50];
+export const masteryPaths={
+  knight:[['Bulwark','defense',5,'starting shield'],['Sanctuary','prayerShield',1,'shield per Prayer']],
+  amazon:[['Split shot','multishot',4,'% multishot chance'],['Wildfire','fire',1,'fire arrow damage']],
+  barbarian:[['War cry','shout',1,'Shout attack'],['Echo','swings',2,'swings per Shout']],
+  necromancer:[['Bone armor','minionHp',3,'minion HP'],['Soul blade','minionDamage',1,'minion attack']]
+};
+export function masteryRanks(owner,ranks) {
+  return masteryPaths[owner].map((_,i)=>{
+    const rank=ranks?.[i];
+    return Number.isInteger(rank) && rank>=0 && rank<=masteryCosts.length ? rank : 0;
+  });
+}
+export function masteryGain(floor) {
+  return Number.isSafeInteger(floor) ? Math.max(0,floor-10) : 0;
+}
+export function train(profile,owner,branch) {
+  if (!classes.includes(owner) || ![0,1].includes(branch)) return false;
+  const skill=profile.mastery[owner];
+  const cost=masteryCosts[skill.ranks[branch]];
+  if (!cost || skill.xp<cost) return false;
+  skill.xp-=cost;
+  skill.ranks[branch]++;
+  return true;
+}
+export function classBonuses(owner,loadout,levels,ranks) {
+  const perks=bonuses(loadout,levels);
+  masteryRanks(owner,ranks).forEach((rank,i)=>{
+    const [,key,amount]=masteryPaths[owner][i];
+    if (rank) perks[key]=(perks[key]??0)+rank*amount;
+  });
+  return perks;
+}
+
 export const catalog = {};
 function item(id,slot,name,cost,description,bonus,owner = null) {
   catalog[id] = {id,slot,name,cost,description,bonus,owner};
@@ -415,6 +450,10 @@ export function finishRun(profile,run,random = Math.random) {
   if (run.shopRefreshed) return;
   collectDrops(profile,run);
   profile.forgeXp += Math.max(0,run.floor-1);
+  if (run.phase==='lost' && classes.includes(run.classId)) {
+    run.masteryEarned=masteryGain(run.floor);
+    profile.mastery[run.classId].xp+=run.masteryEarned;
+  }
   profile.rotation++;
   restock(profile,random);
   run.shopRefreshed = true;
@@ -453,7 +492,12 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const level=enhancementLevel(catalog[id],saved?.enhancements);
     if (level) enhancements[catalog[id].base]=level;
   }
-  const profile = {version:3,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const mastery={};
+  for (const owner of classes) {
+    const {xp,ranks}=saved?.mastery?.[owner]??{};
+    mastery[owner]={xp:Number.isSafeInteger(xp) && xp>=0 ? xp : 0,ranks:masteryRanks(owner,ranks)};
+  }
+  const profile = {version:3,mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   // The old claim flag was also set for legitimate owners. Never delete on load.
   if (copies['karl-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {
     profile.canReturnKarl=true;

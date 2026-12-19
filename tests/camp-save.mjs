@@ -272,14 +272,19 @@ ui=await reload();
 assert.deepEqual(saved.profile.owned,[]);
 
 // Drive the countdowns without waiting on real time.
+let now=1000;
+globalThis.performance={now:()=>now};
 const pending=new Set();
 globalThis.setTimeout=fn=>{pending.add(fn);return fn};
 globalThis.clearTimeout=fn=>pending.delete(fn);
 globalThis.cancelAnimationFrame=noop;
 function seconds(n) {
-  while (n--) for (const fn of [...pending]) {
-    pending.delete(fn);
-    fn();
+  while (n--) {
+    now+=1000;
+    for (const fn of [...pending]) {
+      pending.delete(fn);
+      fn();
+    }
   }
 }
 const autoProfile=readProfile({pet:'beagle',lastClass:'amazon',gold:100,scrap:3,forgeXp:12,
@@ -299,17 +304,23 @@ assert.equal(ui['auto-shop'].children[0].textContent,'1s');
 assert(ui.shop.open);
 document.hidden=true;
 document.visibilitychangeHandler();
-seconds(3);
-assert.equal(saved.run.mats,18);
+seconds(1);
+assert.equal(saved.run.floor,5);
+assert.equal(saved.run.mats,2);
+const still=JSON.stringify(saved.run.hero);
+seconds(2);
+window.pagehideHandler();
+assert.notEqual(JSON.stringify(saved.run.hero),still);
+assert.equal(pending.size,1);
 document.hidden=false;
 document.visibilitychangeHandler();
-seconds(2);
+assert.equal(pending.size,0);
 assert(!ui.shop.open);
 assert.equal(saved.run.floor,5);
 assert.equal(saved.run.gear.health,1);
 assert.equal(saved.run.gear.attack,1);
 assert.equal(saved.run.mats,2);
-assert.equal(saved.profile.gold,100);
+assert.equal(saved.profile.gold,100+saved.run.gold);
 assert.equal(saved.profile.scrap,3);
 
 saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true};
@@ -320,11 +331,16 @@ assert(ui.shop.open && !saved.autoRoll);
 assert.equal(saved.run.mats,18);
 ui['leave-shop'].click();
 assert.equal(saved.run.floor,5);
+document.hidden=true;
+document.visibilitychangeHandler();
+assert.equal(pending.size,0);
 
 const defeat={...snapshot(workshop),phase:'lost',hp:0,gold:25,drops:['steel']};
 saved={profile:autoProfile,run:defeat,autoRoll:true};
 ui=await reload();
 assert.equal(ui['auto-retry'].children[0].textContent,'5s');
+document.hidden=true;
+document.visibilitychangeHandler();
 seconds(4);
 assert.equal(ui['auto-retry'].children[0].textContent,'1s');
 assert(!ui['auto-retry'].hidden);
@@ -341,6 +357,15 @@ assert.equal(saved.profile.forgeXp,15);
 assert.equal(saved.profile.copies.steel,1);
 assert.equal(saved.profile.rotation,1);
 assert(saved.autoRoll);
+assert.equal(pending.size,1);
+for(let t=0;t<1200 && saved.profile.rotation===1;t++) seconds(1);
+assert.equal(saved.profile.rotation,2);
+assert.equal(saved.run.phase,'lost');
+seconds(5);
+assert.equal(saved.run.phase,'running');
+assert.equal(pending.size,1);
+document.hidden=false;
+document.visibilitychangeHandler();
 assert.equal(pending.size,0);
 saved={profile:autoProfile,run:defeat,autoRoll:true};
 ui=await reload();
@@ -356,3 +381,32 @@ ui.enter.click();
 seconds(7);
 assert(saved.camp && !saved.run);
 console.log('Auto shopping, manual control, hidden tabs, repeat runs and reward settlement passed');
+
+const veteran=readProfile({lastClass:'amazon',mastery:{amazon:{xp:10,ranks:[0,0]}}});
+saved={profile:veteran,run:null,camp:true};
+ui=await reload();
+ui['visit-skills'].click();
+assert.equal(ui['camp-title'].textContent,'Skill Tent');
+ui['skill-paths'].children[0].lastChild.click();
+assert.deepEqual(saved.profile.mastery.amazon,{xp:0,ranks:[1,0]});
+ui=await reload();
+ui['visit-hero'].click();
+ui['open-skills'].click();
+assert.equal(ui['skill-owner'].textContent,'Amazon');
+assert.match(ui['skill-paths'].children[0].children[1].textContent,/4%/);
+const deep=startRun(9,'amazon',saved.profile);
+deep.floor=17;
+saved.run=snapshot(deep);
+saved.camp=false;
+ui=await reload();
+document.hidden=true;
+document.visibilitychangeHandler();
+assert.equal(pending.size,0); // Resume menu remains a pause.
+document.hidden=false;
+document.visibilitychangeHandler();
+ui.restart.click();
+assert.match(ui.forfeit.textContent,/7 mastery XP/);
+ui.confirm.click();
+assert.deepEqual(saved.profile.mastery.amazon,{xp:0,ranks:[1,0]});
+assert.equal(saved.run,null);
+console.log('Skill Tent, shortcut, manual pause and forfeiture passed');
