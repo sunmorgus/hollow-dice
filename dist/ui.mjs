@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageCommonDuplicates, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -49,8 +49,16 @@ if (!profile.lastClass && stored?.run && Object.hasOwn(HERO_CLASSES,stored.run.c
 }
 let storageFailed = false;
 bank(profile,run);
-let autoRoll = stored?.autoRoll ?? run.autoRoll ?? true;
-run.autoRoll = autoRoll;
+// Preserve existing players’ coupled automation choices when migrating older saves.
+const legacyAuto = stored?.autoRoll ?? stored?.run?.autoRoll ?? false;
+const automation = {
+  roll: stored?.autoRoll ?? run.autoRoll ?? true,
+  shop: stored?.autoShop ?? legacyAuto,
+  replay: stored?.autoReplay ?? legacyAuto,
+  salvage: stored?.autoSalvage ?? false,
+};
+run.autoRoll = automation.roll;
+const backgroundPlay = () => automation.roll || automation.shop || automation.replay;
 let screen = run.phase === 'lost' ? 'lost' : stored?.run ? 'play' : 'ready';
 let record = floorRecord(stored ?? {});
 if (record.best && stored?.run?.floor===record.best && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
@@ -76,12 +84,12 @@ const paintInterval = 1000/30;
 function requestFrame() {
   if (!document.hidden) {
     if (!frameRequest) frameRequest=requestAnimationFrame(frame);
-  } else if (autoRoll && playingDungeon() && backgroundTimer===null) {
+  } else if (backgroundPlay() && playingDungeon() && backgroundTimer===null) {
     // Hidden tabs stop animation frames. Run fixed simulation steps without painting.
     last ||= performance.now();
     backgroundTimer=setTimeout(()=>{
       backgroundTimer=null;
-      if (document.hidden && autoRoll && playingDungeon()) frame(performance.now());
+      if (document.hidden && backgroundPlay() && playingDungeon()) frame(performance.now());
     },1000);
   }
 }
@@ -93,11 +101,19 @@ function invalidateScene() {
 
 function persist() {
   bank(profile,run);
-  if (run.phase === 'lost') finishRun(profile,run);
+  if (run.phase === 'lost') {
+    const fresh = !run.shopRefreshed;
+    finishRun(profile,run);
+    if (fresh && automation.salvage) {
+      const sale = salvageCommonDuplicates(profile);
+      if (sale.count) run.autoSalvaged = sale;
+    }
+  }
   try {
     const camp = screen==='ready' && classPicker.open && !byId('camp').hidden;
     localStorage.setItem(key,JSON.stringify({
-      run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll,
+      run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
+      autoShop:automation.shop,autoReplay:automation.replay,autoSalvage:automation.salvage,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
     storageFailed = false;
@@ -230,7 +246,7 @@ const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
   byId('shop-upgrades').append(row);
   purchase.addEventListener('click',() => {
     if (!upgradeGear(run,stat)) return;
-    if (autoRoll) setAutoRoll(false);
+    if (automation.shop) setAutomation('shop',false);
     byId('shop-status').textContent = `${upgrade.label} upgraded to ${formatStat(stat,heroStats(run)[stat])}.`;
     persist();
     render();
@@ -377,12 +393,24 @@ function renderSkillBanner() {
   byId('skill-detail').textContent = missed ? 'No effect'+(active ? ' · '+active : '') : active || notice.result;
 }
 
-const toggles = [byId('auto-roll'),byId('class-auto-roll')];
-function showRollMode() {
-  for (const button of toggles) {
-    button.setAttribute('aria-pressed',String(autoRoll));
-    button.textContent = autoRoll ? 'Auto roll ON' : 'Auto roll OFF';
-    button.title = 'Automatically roll dice, buy workshop boosts and restart after defeat';
+const automationLabels = {roll:'Auto Roll',shop:'Auto Shop',replay:'Auto Replay',salvage:'Auto Salvage'};
+const automationHelp = {
+  roll:'Automatically roll hero skill and boss tactic dice',
+  shop:'Automatically buy dungeon workshop boosts and continue',
+  replay:'Automatically restart the same class after defeat',
+  salvage:'After defeat, salvage spare Common gear, retaining one of every item',
+};
+const automationButtons = Object.fromEntries(Object.keys(automationLabels).map(mode=>[
+  mode, [byId('menu-auto-'+mode),byId('camp-auto-'+mode),
+    ...(mode==='roll' ? [byId('auto-roll'),byId('class-auto-roll')] : [])],
+]));
+function showAutomation() {
+  for (const [mode,buttons] of Object.entries(automationButtons)) {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed',String(automation[mode]));
+      button.textContent = automationLabels[mode]+' '+(automation[mode] ? 'ON' : 'OFF');
+      button.title = automationHelp[mode];
+    }
   }
 }
 let pendingAuto=null;
@@ -392,22 +420,29 @@ function cancelAuto() {
   pendingAuto=null;
   byId('auto-shop').hidden=byId('auto-retry').hidden=true;
 }
-function setAutoRoll(enabled) {
-  run.autoRoll=autoRoll=enabled;
-  showRollMode();
+function setAutomation(mode,enabled) {
+  automation[mode]=enabled;
+  run.autoRoll=automation.roll;
+  showAutomation();
   persist();
   syncAuto();
+  if (!backgroundPlay() && backgroundTimer!==null) {
+    clearTimeout(backgroundTimer);
+    backgroundTimer=null;
+  }
+  invalidateScene();
 }
-for (const button of toggles) button.addEventListener('click',()=>setAutoRoll(!autoRoll));
-for (const id of ['auto-shop','auto-retry']) {
-  byId(id).addEventListener('click',()=>setAutoRoll(false));
+for (const [mode,buttons] of Object.entries(automationButtons)) {
+  for (const button of buttons) button.addEventListener('click',()=>setAutomation(mode,!automation[mode]));
 }
+byId('auto-shop').addEventListener('click',()=>setAutomation('shop',false));
+byId('auto-retry').addEventListener('click',()=>setAutomation('replay',false));
 
 function autoPhase() {
-  if (!autoRoll || menu.open || equipment.open || guide.open ||
+  if (menu.open || equipment.open || guide.open ||
       classPicker.open || reset.open || resetBest.open || encounter.open) return null;
-  if (screen==='lost' && run.phase==='lost') return 'lost';
-  if (screen==='play' && run.phase==='shop' && shop.open) return 'shop';
+  if (automation.replay && screen==='lost' && run.phase==='lost') return 'lost';
+  if (automation.shop && screen==='play' && run.phase==='shop' && shop.open) return 'shop';
   return null;
 }
 
@@ -426,7 +461,8 @@ function syncAuto() {
   const duration=buying ? 2 : 5;
   const clock=node('strong');
   const label=node('span',action);
-  stop.replaceChildren(clock,label,node('small','Stop Auto Roll'));
+  const stopLabel = buying ? 'Stop Auto Shop' : 'Stop Auto Replay';
+  stop.replaceChildren(clock,label,node('small',stopLabel));
   const job={run,phase,deadline:performance.now()+duration*1000};
   pendingAuto=job;
   function countdown() {
@@ -436,7 +472,7 @@ function syncAuto() {
     const seconds=Math.ceil(remaining/1000);
     if (seconds>0) {
       clock.textContent=seconds+'s';
-      stop.setAttribute('aria-label',action+' in '+seconds+' seconds. Stop Auto Roll');
+      stop.setAttribute('aria-label',action+' in '+seconds+' seconds. '+stopLabel);
       stop.style.setProperty('--remaining',100*seconds/duration+'%');
       job.timer=setTimeout(countdown,remaining-(seconds-1)*1000);
       return;
@@ -454,7 +490,7 @@ function syncAuto() {
   }
   countdown();
 }
-showRollMode();
+showAutomation();
 
 function listGear(panel,ids,heading,inventory = false) {
   panel.hidden = !ids?.length && !inventory;
@@ -545,12 +581,16 @@ function render(remaining = enemiesLeft(run)) {
   if (killer) drawEnemyPortrait(portrait,enemyType(killer.index,killer.kind),killer.kind === 'boss');
   byId('earnings').hidden = true;
   if (screen === 'lost') {
-    listGear(byId('earnings'),run.drops,'Added to inventory');
+    listGear(byId('earnings'),run.drops,run.autoSalvaged ? 'Loot found this run' : 'Added to inventory');
     byId('overlay-title').textContent = run.message || `Fell on floor ${run.floor}`;
     byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · +${run.gold} gold · ${profile.gold} in wallet`;
     const rank=forgeRank(profile);
     byId('overlay-copy').append(node('br'),`Forge ${rank.level} · +${run.floor-1} XP`+(rank.goal ? ` · ${profile.forgeXp}/${rank.goal}` : ' · Max rank'));
     if(run.masteryEarned) byId('overlay-copy').append(node('br'),'+'+run.masteryEarned+' '+heroClass(run.classId).name+' mastery XP');
+    if (run.autoSalvaged?.count) {
+      const {count,gold,scrap}=run.autoSalvaged;
+      byId('overlay-copy').append(node('br'),'Auto Salvage: '+count+' spare Common'+(count===1?'':'s')+' · +'+gold+'g · +'+scrap+' scrap');
+    }
     byId('enter').textContent = 'Return to camp';
   } else {
     byId('overlay-title').textContent = 'The descent';
@@ -564,7 +604,7 @@ function start(classId) {
   simulationTime=last=0;
   recordBeforeRun = record;
   run = startRun(undefined,classId,profile);
-  run.autoRoll = autoRoll;
+  run.autoRoll = automation.roll;
   record = floorRecord(record,run);
   screen = 'play';
   camera.x = run.hero.x*25;
@@ -752,7 +792,7 @@ function returnToCamp() {
   if (screen!=='ready') {
     // Detach the finished run before any camp edits or background saves.
     run = startRun(undefined,profile.lastClass ?? run.classId,profile);
-    run.autoRoll = autoRoll;
+    run.autoRoll = automation.roll;
     screen = 'ready';
     simulationTime = 0;
     render();
@@ -1318,7 +1358,7 @@ function playingDungeon() {
 }
 function frame(time) {
   frameRequest = 0;
-  if (document.hidden && !autoRoll) return;
+  if (document.hidden && !backgroundPlay()) return;
   const active = playingDungeon();
   const elapsed = time-lastPaint;
   if (active && !document.hidden && elapsed < paintInterval-.5) {
@@ -1541,6 +1581,7 @@ if (autoResolveBoss(run)) {
   if (run.phase === 'lost') screen = 'lost';
   persist();
 }
+if (run.phase==='lost') persist();
 render();
 // Restored runs wait for Resume. Other phases have their own dialogs.
 if (screen === 'play' && run.phase === 'running') openMenu();
