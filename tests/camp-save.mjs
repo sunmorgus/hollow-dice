@@ -327,10 +327,13 @@ saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true};
 ui=await reload();
 ui['auto-shop'].click();
 seconds(5);
-assert(ui.shop.open && !saved.autoRoll);
+assert(ui.shop.open && !saved.autoShop);
+assert(saved.autoRoll && saved.autoReplay);
 assert.equal(saved.run.mats,18);
 ui['leave-shop'].click();
 assert.equal(saved.run.floor,5);
+ui['menu-auto-roll'].click();
+ui['menu-auto-replay'].click();
 document.hidden=true;
 document.visibilitychangeHandler();
 assert.equal(pending.size,0);
@@ -372,7 +375,7 @@ ui=await reload();
 ui['auto-retry'].click();
 seconds(7);
 assert.equal(saved.run.phase,'lost');
-assert(!saved.autoRoll);
+assert(!saved.autoReplay && saved.autoRoll && saved.autoShop);
 ui=await reload();
 assert.equal(pending.size,0);
 saved={profile:autoProfile,run:defeat,autoRoll:true};
@@ -381,6 +384,92 @@ ui.enter.click();
 seconds(7);
 assert(saved.camp && !saved.run);
 console.log('Auto shopping, manual control, hidden tabs, repeat runs and reward settlement passed');
+
+// All four modes are independent, persisted and mirrored between menu and camp.
+saved={profile:autoProfile,camp:true,autoRoll:true,autoShop:false,autoReplay:false,autoSalvage:false};
+ui=await reload();
+assert.equal(ui['camp-auto-roll'].textContent,'Auto Roll ON');
+assert.equal(ui['menu-auto-shop'].textContent,'Auto Shop OFF');
+ui['camp-auto-shop'].click();
+ui['camp-auto-replay'].click();
+ui['camp-auto-salvage'].click();
+ui['menu-auto-roll'].click();
+assert.deepEqual([saved.autoRoll,saved.autoShop,saved.autoReplay,saved.autoSalvage],[false,true,true,true]);
+assert.equal(ui['camp-auto-roll'].textContent,'Auto Roll OFF');
+assert.equal(ui['menu-auto-salvage'].textContent,'Auto Salvage ON');
+assert.equal(ui['menu-auto-shop'].textContent,'Auto Shop ON');
+ui=await reload();
+assert.equal(ui['camp-auto-replay'].textContent,'Auto Replay ON');
+assert.equal(ui['class-auto-roll'].textContent,'Auto Roll OFF');
+assert.equal(ui['camp-auto-salvage'].textContent,'Auto Salvage ON');
+
+// Auto Shop works with manual dice and no replay.
+saved={profile:autoProfile,run:snapshot(workshop),autoRoll:false,autoShop:true,autoReplay:false,autoSalvage:false};
+ui=await reload();
+assert.equal(ui['auto-shop'].children[2].textContent,'Stop Auto Shop');
+seconds(2);
+assert.equal(saved.run.floor,5);
+assert.equal(saved.run.autoRoll,false);
+assert.equal(saved.autoReplay,false);
+
+// Auto Roll alone must not buy upgrades or restart.
+saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true,autoShop:false,autoReplay:false,autoSalvage:false};
+ui=await reload();
+seconds(5);
+assert(ui.shop.open);
+assert.equal(saved.run.mats,18);
+assert.equal(pending.size,0);
+saved={profile:autoProfile,run:defeat,autoRoll:true,autoShop:false,autoReplay:false,autoSalvage:false};
+ui=await reload();
+seconds(7);
+assert.equal(saved.run.phase,'lost');
+assert.equal(pending.size,0);
+
+// Auto Replay works with manual dice and without shopping, even in a hidden tab.
+saved={profile:autoProfile,run:defeat,autoRoll:false,autoShop:false,autoReplay:true,autoSalvage:false};
+ui=await reload();
+assert.equal(ui['auto-retry'].children[2].textContent,'Stop Auto Replay');
+document.hidden=true;
+document.visibilitychangeHandler();
+seconds(5);
+assert.equal(saved.run.phase,'running');
+assert.equal(saved.run.autoRoll,false);
+assert.equal(saved.autoShop,false);
+assert.equal(pending.size,1);
+document.hidden=false;
+document.visibilitychangeHandler();
+assert.equal(pending.size,0);
+
+// Opt-in salvage runs once on defeat, keeps a copy of each Common and
+// never sells higher rarities. No reload can duplicate the proceeds.
+const salvageProfile=readProfile({lastClass:'amazon',gold:100,scrap:3,
+  owned:['iron','wind','wind-1'],copies:{iron:2,wind:1,'wind-1':2},
+  loadouts:{amazon:{Armor:'iron'}},enhancements:{wind:2}});
+const salvageDefeat={...defeat,drops:['iron','wind','steel','wind-1']};
+saved={profile:salvageProfile,run:salvageDefeat,autoRoll:false,autoShop:false,autoReplay:false,autoSalvage:true};
+ui=await reload();
+assert.deepEqual(saved.run.autoSalvaged,{count:3,gold:45,scrap:3});
+assert.deepEqual(saved.profile.copies,{iron:1,wind:1,'wind-1':3,steel:1});
+assert.equal(saved.profile.gold,170);
+assert.equal(saved.profile.scrap,6);
+assert.equal(saved.profile.loadouts.amazon.Armor,'iron');
+assert.equal(saved.profile.enhancements.wind,2);
+const afterSalvage=structuredClone(saved.profile);
+ui=await reload();
+window.pagehideHandler();
+assert.deepEqual(saved.profile,afterSalvage);
+assert.equal(saved.run.autoSalvaged.count,3);
+assert.equal(pending.size,0);
+
+// A forfeit never collects drops or auto-salvages the existing inventory.
+saved={profile:salvageProfile,run:snapshot(startRun(8,'amazon',salvageProfile)),autoRoll:false,autoShop:false,autoReplay:false,autoSalvage:true};
+ui=await reload();
+ui.restart.click();
+ui.confirm.click();
+assert.deepEqual(saved.profile.copies,salvageProfile.copies);
+assert.equal(saved.profile.scrap,salvageProfile.scrap);
+assert.equal(saved.run,null);
+console.log('Independent automation, legacy migration, synchronized toggles, manual dice, salvage settlement and forfeiture passed');
 
 const veteran=readProfile({lastClass:'amazon',mastery:{amazon:{xp:10,ranks:[0,0]}}});
 saved={profile:veteran,run:null,camp:true};
