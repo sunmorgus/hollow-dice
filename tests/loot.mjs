@@ -12,18 +12,18 @@ assert.equal(readProfile({lastClass:'amazon'}).lastClass,'amazon');
 assert.equal(choices('knight','Helm').length,6);
 assert.equal(salvage(legacy,'iron'),false);
 const karlGift=readProfile({owned:['iron']});
-assert(karlGift.owned.includes('karl-4'));
-assert.equal(karlGift.copies['karl-4'],1);
+assert(karlGift.owned.includes('karl-5'));
+assert.equal(karlGift.copies['karl-5'],1);
 const karlReload=readProfile(JSON.parse(JSON.stringify(karlGift)));
-assert.equal(karlReload.copies['karl-4'],1);
+assert.equal(karlReload.copies['karl-5'],1);
 const migratedKarl=readProfile({karlGiftClaimed:true,owned:['karl'],copies:{karl:2},
   loadouts:{knight:{Weapon:'karl'}}});
 assert.equal(migratedKarl.copies.karl,1);
-assert.equal(migratedKarl.copies['karl-4'],1);
-assert.equal(migratedKarl.loadouts.knight.Weapon,'karl-4');
-assert.equal(readProfile(JSON.parse(JSON.stringify(migratedKarl))).copies['karl-4'],1);
-assert(salvage(karlReload,'karl-4'));
-assert(!readProfile(JSON.parse(JSON.stringify(karlReload))).owned.includes('karl-4'));
+assert.equal(migratedKarl.copies['karl-5'],1);
+assert.equal(migratedKarl.loadouts.knight.Weapon,'karl-5');
+assert.equal(readProfile(JSON.parse(JSON.stringify(migratedKarl))).copies['karl-5'],1);
+assert(salvage(karlReload,'karl-5'));
+assert(!readProfile(JSON.parse(JSON.stringify(karlReload))).owned.includes('karl-5'));
 assert.equal(catalog.karl.owner,null);
 assert.equal(catalog.karl.slot,'Weapon');
 assert.equal(catalog.karl.name,'K.A.R.L.');
@@ -45,7 +45,7 @@ for (const source of ['enemy','chest']) {
 
 for (const item of Object.values(catalog)) {
   const owner = item.owner ?? 'knight';
-  const p = readProfile();
+  const p = readProfile({karlGiftClaimed:true,karlLegendaryGiftClaimed:true,karlSuperTestGiftClaimed:true});
   let r = startRun(1,owner);
   r.drops = [item.id,item.id];
   r = save(r);
@@ -61,7 +61,7 @@ for (const item of Object.values(catalog)) {
   assert.deepEqual(save(startRun(5,owner,loaded)).perks,item.bonus);
   if (item.owner) assert(!equip(p,owner==='knight'?'amazon':'knight',item.id));
 }
-const p=readProfile();
+const p=readProfile({karlGiftClaimed:true,karlLegendaryGiftClaimed:true,karlSuperTestGiftClaimed:true});
 collectDrops(p,{drops:['iron-4','war-4','blood-4','might-4']});
 for (const id of p.owned) assert(equip(p,'barbarian',id));
 const r=startRun(8,'barbarian',p);
