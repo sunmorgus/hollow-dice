@@ -355,6 +355,24 @@ export function salvageCommons(profile,slot=null) {
   return sale;
 }
 
+// Automated salvage is deliberately more conservative than the manual Commons
+// action: the last copy of every item and all higher-rarity items stay in camp.
+export function salvageCommonDuplicates(profile) {
+  let count=0, gold=0, scrap=0;
+  for (const id of profile.owned) {
+    const item=catalog[id];
+    if (item.tier!==0 || profile.copies[id]<=1) continue;
+    const quantity=profile.copies[id]-1;
+    profile.copies[id]=1;
+    count+=quantity;
+    gold+=quantity*salvageValue(item);
+    scrap+=quantity*scrapValue(item);
+  }
+  profile.gold+=gold;
+  profile.scrap+=scrap;
+  return {count,gold,scrap};
+}
+
 export function inventoryItems(profile,slot=null) {
   const direction=profile.commonsFirst ? 1 : -1;
   return profile.owned.map(id=>catalog[id]).filter(item=>matchesSlot(item,slot))
