@@ -389,6 +389,9 @@ console.log('Auto shopping, manual control, hidden tabs, repeat runs and reward 
 saved={profile:autoProfile,camp:true,autoRoll:true,autoShop:false,autoReplay:false,autoSalvage:false};
 ui=await reload();
 assert.equal(ui['camp-auto-roll'].textContent,'Auto Roll ON');
+assert(!ui['camp-menu-button'].hidden);
+ui['camp-menu-button'].click();
+assert(ui['camp-menu'].open);
 assert.equal(ui['menu-auto-shop'].textContent,'Auto Shop OFF');
 ui['camp-auto-shop'].click();
 ui['camp-auto-replay'].click();
@@ -398,10 +401,22 @@ assert.deepEqual([saved.autoRoll,saved.autoShop,saved.autoReplay,saved.autoSalva
 assert.equal(ui['camp-auto-roll'].textContent,'Auto Roll OFF');
 assert.equal(ui['menu-auto-salvage'].textContent,'Auto Salvage ON');
 assert.equal(ui['menu-auto-shop'].textContent,'Auto Shop ON');
+ui['camp-menu-close'].click();
+assert(!ui['camp-menu'].open);
 ui=await reload();
 assert.equal(ui['camp-auto-replay'].textContent,'Auto Replay ON');
 assert.equal(ui['class-auto-roll'].textContent,'Auto Roll OFF');
 assert.equal(ui['camp-auto-salvage'].textContent,'Auto Salvage ON');
+assert.equal(ui['camp-salvage-tier'].value,'0');
+ui['camp-salvage-tier'].value='3';
+ui['camp-salvage-tier'].changeHandler();
+assert.equal(saved.autoSalvageTier,3);
+assert.equal(ui['menu-salvage-tier'].value,'3');
+ui=await reload();
+assert.equal(ui['camp-salvage-tier'].value,'3');
+ui['menu-salvage-tier'].value='1';
+ui['menu-salvage-tier'].changeHandler();
+assert.equal(ui['camp-salvage-tier'].value,'1');
 
 // Auto Shop works with manual dice and no replay.
 saved={profile:autoProfile,run:snapshot(workshop),autoRoll:false,autoShop:true,autoReplay:false,autoSalvage:false};
@@ -440,25 +455,25 @@ document.hidden=false;
 document.visibilitychangeHandler();
 assert.equal(pending.size,0);
 
-// Opt-in salvage runs once on defeat, keeps a copy of each Common and
-// never sells higher rarities. No reload can duplicate the proceeds.
+// Opt-in salvage runs once on defeat, protects equipped/enhanced last copies,
+// sells all other eligible gear, and never sells above the chosen rarity. No reload can duplicate the proceeds.
 const salvageProfile=readProfile({lastClass:'amazon',gold:100,scrap:3,
   owned:['iron','wind','wind-1'],copies:{iron:2,wind:1,'wind-1':2},
   loadouts:{amazon:{Armor:'iron'}},enhancements:{wind:2}});
 const salvageDefeat={...defeat,drops:['iron','wind','steel','wind-1']};
 saved={profile:salvageProfile,run:salvageDefeat,autoRoll:false,autoShop:false,autoReplay:false,autoSalvage:true};
 ui=await reload();
-assert.deepEqual(saved.run.autoSalvaged,{count:3,gold:45,scrap:3});
-assert.deepEqual(saved.profile.copies,{iron:1,wind:1,'wind-1':3,steel:1});
-assert.equal(saved.profile.gold,170);
-assert.equal(saved.profile.scrap,6);
+assert.deepEqual(saved.run.autoSalvaged,{count:4,gold:60,scrap:4});
+assert.deepEqual(saved.profile.copies,{iron:1,wind:1,'wind-1':3});
+assert.equal(saved.profile.gold,185);
+assert.equal(saved.profile.scrap,7);
 assert.equal(saved.profile.loadouts.amazon.Armor,'iron');
 assert.equal(saved.profile.enhancements.wind,2);
 const afterSalvage=structuredClone(saved.profile);
 ui=await reload();
 window.pagehideHandler();
 assert.deepEqual(saved.profile,afterSalvage);
-assert.equal(saved.run.autoSalvaged.count,3);
+assert.equal(saved.run.autoSalvaged.count,4);
 assert.equal(pending.size,0);
 
 // A forfeit never collects drops or auto-salvages the existing inventory.
@@ -470,6 +485,31 @@ assert.deepEqual(saved.profile.copies,salvageProfile.copies);
 assert.equal(saved.profile.scrap,salvageProfile.scrap);
 assert.equal(saved.run,null);
 console.log('Independent automation, legacy migration, synchronized toggles, manual dice, salvage settlement and forfeiture passed');
+
+const checkpointProfile=readProfile({lastClass:'amazon',gold:100,forgeXp:12,owned:['iron'],loadouts:{amazon:{Armor:'iron'}}});
+const checkpointRun=startRun(99,'amazon',checkpointProfile);
+Object.assign(checkpointRun,{floor:15,gold:240,drops:['wind-2','steel','iron-4','wind-3'],checkpoint:{floor:12,gold:180,drops:3}});
+bank(checkpointProfile,checkpointRun);
+saved={profile:checkpointProfile,run:snapshot(checkpointRun),best:15,bestClass:'amazon',recordBeforeRun:{best:8,bestClass:'knight'},autoRoll:true,autoShop:false,autoReplay:false,autoSalvage:true,autoSalvageTier:3};
+ui=await reload();
+ui.restart.click();
+assert.match(ui.forfeit.textContent,/floor 12/);
+assert.match(ui.forfeit.textContent,/Keep 180 gold, 3 gear drops and 12 forge XP plus 3 mastery XP/);
+assert.match(ui.forfeit.textContent,/lose 60 gold, 1 gear drop and 2 forge XP plus 2 mastery XP/);
+ui.confirm.click();
+assert.equal(saved.run,null);
+assert(saved.camp);
+assert.equal(saved.profile.gold,100+180+55+15);
+assert.equal(saved.profile.scrap,5);
+assert.equal(saved.profile.forgeXp,24);
+assert.equal(saved.profile.mastery.amazon.xp,3);
+assert.deepEqual(saved.profile.copies,{iron:1,'iron-4':1});
+assert.equal(saved.best,13);
+assert.equal(saved.profile.rotation,0);
+const afterCheckpoint=structuredClone(saved.profile);
+ui=await reload();
+assert.deepEqual(saved.profile,afterCheckpoint);
+console.log('Checkpoint forfeiture preserves cumulative secure loot and XP, discards later rewards, and honors salvage threshold.');
 
 const veteran=readProfile({lastClass:'amazon',mastery:{amazon:{xp:10,ranks:[0,0]}}});
 saved={profile:veteran,run:null,camp:true};
