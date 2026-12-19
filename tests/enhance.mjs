@@ -48,6 +48,7 @@ assert.equal(restore(copy(snapshot(original))).maxHp,original.maxHp);
 assert(equip(saved,'necromancer','marrow-4'));
 const r=startRun(77,'necromancer',saved);
 const resumed=restore(copy(snapshot(r)));
+assert.equal(r.perks.minionHp,catalog['marrow-4'].bonus.minionHp+9);
 assert.equal(r.perks.minionDamage,(catalog['marrow-4'].bonus.minionDamage ?? 0)+3);
 assert.deepEqual(heroStats(r),heroStats(resumed));
 assert.deepEqual(r.perks,resumed.perks);

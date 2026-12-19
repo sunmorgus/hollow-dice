@@ -125,7 +125,7 @@ function enhancementStats(item,level) {
     case 'Weapon': return {
       speed:level*2,attack:milestones,
       ...(item.owner==='barbarian' ? {accuracy:level} : {}),
-      ...(item.owner==='necromancer' ? {minionDamage:milestones} : {})
+      ...(item.owner==='necromancer' ? {minionDamage:milestones, minionHp:milestones*3} : {})
     };
     case 'Armor': return {health:level*2,defense:milestones*3};
     case 'Helm': return {defense:level*2,health:milestones*3};

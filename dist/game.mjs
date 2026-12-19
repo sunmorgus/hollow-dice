@@ -396,9 +396,9 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
       && (i === rooms.length - 2 || (floor >= SECOND_CALLER_FLOOR && i === 3));
     const packRoll = i ? random(12) : 11;
     let count = 1;
-    if (i && floor >= 15 && packRoll < 2) count = 3;
+    if (i && floor >= 19 && packRoll < 2) count = 3;
     else if (packRoll < (floor >= 9 ? 6 : floor >= 5 ? 5 : 4)) count = 2;
-    if (room.hall) count = Math.max(count,floor < 4 ? 2 : floor < 15 ? 3 : 4);
+    if (room.hall) count = Math.max(count,floor < 4 ? 2 : floor < 16 ? 3 : 4);
     if (leaderRoom) count = earlyPack ? 2 : 4;
     if (bossRoom) count = grandArena ? 3 : Math.min(2,count);
     if (dedicatedArena && i === 0) count = 0;

@@ -413,13 +413,19 @@ function syncAuto() {
     : 'Restart as '+heroClass(run.classId).name;
   const stop=byId(buying ? 'auto-shop' : 'auto-retry');
   stop.hidden=false;
-  const job={run,phase,seconds:buying ? 2 : 5};
+  const duration=buying ? 2 : 5;
+  const clock=node('strong');
+  const label=node('span',action);
+  stop.replaceChildren(clock,label,node('small','Stop Auto Roll'));
+  const job={run,phase,seconds:duration};
   pendingAuto=job;
   function countdown() {
     if (pendingAuto!==job) return;
     if (job.run!==run || autoPhase()!==phase) return cancelAuto();
     if (job.seconds>0) {
-      stop.textContent=action+' in '+job.seconds+'s · Stop Auto Roll';
+      clock.textContent=job.seconds+'s';
+      stop.setAttribute('aria-label',action+' in '+job.seconds+' seconds. Stop Auto Roll');
+      stop.style.setProperty('--remaining',100*job.seconds/duration+'%');
       job.seconds--;
       job.timer=setTimeout(countdown,1000);
       return;

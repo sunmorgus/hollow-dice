@@ -804,7 +804,14 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #cole-choices button {padding:3px;font-size:clamp(.7rem,3.2vw,.86rem)}
 
 .auto-stop:not([hidden]) {
-  display:block;width:100%;margin:6px 0;padding:6px;
-  border-color:var(--gold);color:var(--gold);font-size:.81rem;line-height:1.4;
+  position:sticky;top:0;z-index:2;display:grid;grid-template-columns:52px 1fr;
+  width:100%;margin:6px 0;padding:7px 8px 11px;align-items:center;
+  border-color:var(--gold);font-size:.81rem;line-height:1.3;
+}
+.auto-stop strong {grid-row:1/3;color:var(--gold);font-size:1.55rem}
+.auto-stop small {font-size:.78rem;color:#99ffcd}
+.auto-stop::after {
+  content:"";position:absolute;inset:auto 6px 3px;height:4px;
+  background:linear-gradient(to right,var(--gold) var(--remaining),#101722 var(--remaining));
 }
 #auto-hint {display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
