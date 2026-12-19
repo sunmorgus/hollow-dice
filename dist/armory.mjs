@@ -256,13 +256,18 @@ export function salvage(profile,id,allowLast=false) {
 }
 
 // Shared items can be in several loadouts, but only one copy is needed.
+function matchesSlot(item,slot) {
+  if (slot==='Arm') return item.slot==='Armor' || item.slot==='Helm';
+  return !slot || item.slot===slot;
+}
+
 export function commonSalvage(profile,slot=null) {
   const worn = new Set(Object.values(profile.loadouts).flatMap(loadout=>Object.values(loadout)));
   const items = [];
   let count=0, gold=0;
   for (const id of profile.owned) {
     const item=catalog[id];
-    if (item.tier!==0 || (slot && item.slot!==slot)) continue;
+    if (item.tier!==0 || !matchesSlot(item,slot)) continue;
     const quantity=profile.copies[id]-(worn.has(id) || enhancementLevel(item,profile.enhancements) ? 1 : 0);
     if (quantity<1) continue;
     items.push({id,quantity});
@@ -286,7 +291,7 @@ export function salvageCommons(profile,slot=null) {
 
 export function inventoryItems(profile,slot=null) {
   const direction=profile.commonsFirst ? 1 : -1;
-  return profile.owned.map(id=>catalog[id]).filter(item=>!slot || item.slot===slot)
+  return profile.owned.map(id=>catalog[id]).filter(item=>matchesSlot(item,slot))
     .sort((a,b)=>direction*(a.tier-b.tier) || a.name.localeCompare(b.name));
 }
 
@@ -477,4 +482,19 @@ export function bonuses(loadout,levels) {
     }
   }
   return total;
+}
+
+
+// Compare the same bonuses that combat uses, including permanent enhancements.
+export function gearDeltas(item,current,levels) {
+  const before=bonuses([current?.id],levels), after=bonuses([item.id],levels);
+  const effects={bossPact:'boss minion revival/heal',...Object.fromEntries(Object.values(traits))};
+  const result=[];
+  for (const key of new Set([...Object.keys(after),...Object.keys(before)])) {
+    const change=(after[key]??0)-(before[key]??0);
+    if (!change) continue;
+    const label=effects[key] ? '+ '+effects[key] : describe(key,Math.abs(change));
+    result.push({change,text:change>0 ? label : label.replace('+','-')});
+  }
+  return result;
 }

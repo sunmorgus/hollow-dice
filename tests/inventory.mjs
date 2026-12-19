@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {catalog,readProfile,equip,commonSalvage,salvageCommons,inventoryItems} from '../dist/armory.mjs';
+import {gearDeltas,catalog,readProfile,equip,commonSalvage,salvageCommons,inventoryItems} from '../dist/armory.mjs';
 const all = Object.keys(catalog);
 const p=readProfile({owned:all,gold:10,copies:{iron:4,lich:2,'lich-2':3}});
 assert.equal(inventoryItems(p).length,300);
@@ -36,3 +36,17 @@ assert.equal(salvageCommons(single).gold,15);
 assert.deepEqual(single.owned,[]);
 assert.deepEqual(single.copies,{});
 console.log('Inventory sort, preview, filters, protected equipment and bulk salvage passed');
+
+const bag=readProfile({owned:['steel','iron','precision','knight-iron']});
+assert.deepEqual(inventoryItems(bag,'Arm').map(i=>i.id),['iron','steel']);
+assert.equal(commonSalvage(bag,'Arm').count,2);
+salvageCommons(bag,'Arm');
+assert.deepEqual(bag.owned,['precision','knight-iron']);
+assert.deepEqual(gearDeltas(catalog.scale,catalog.iron,{iron:2}).map(d=>d.text),
+  ['+10 starting shield','-12 max HP']);
+assert.deepEqual(gearDeltas(catalog['pact-2'],catalog['pact-1'],{pact:2}).map(d=>d.text),['+4 max HP']);
+for (const item of Object.values(catalog)) {
+  const deltas=gearDeltas(item,undefined,{[item.base]:10});
+  assert(deltas.length && deltas.every(d=>d.change>0 && !d.text.includes('undefined')));
+  assert.deepEqual(gearDeltas(item,item,{}),[]);
+}
