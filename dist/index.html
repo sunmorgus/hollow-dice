@@ -204,7 +204,7 @@
           <button class="place" id="visit-smith"><span>Rowan’s forge</span></button>
           <button class="place" id="visit-kennel"><span>Kennel</span></button>
           <button class="place" id="visit-games" disabled><span>Gambling tent<small>Coming soon</small></span></button>
-          <button class="place" id="visit-garden" disabled><span>Greenhouse<small>Coming soon</small></span></button>
+          <button class="place" id="visit-garden"><span>Greenhouse</span></button>
         </div>
         <div id="party"></div>
         <button id="descend" class="primary">Enter dungeon</button>
@@ -213,6 +213,15 @@
         <canvas id="camp-view" width="200" height="64" aria-label="Your companions"></canvas>
         <div id="pets" role="group" aria-label="Choose a pet"></div>
         <div id="pet-greeting" class="companion"></div>
+      </div>
+      <div id="garden-room" hidden>
+        <img src="herbalist.webp" loading="lazy" alt="A grinning herbalist in glasses holds up a glowing potion beneath the squash vines.">
+        <div class="garden-dialogue">
+          <strong>The Herbalist</strong>
+          <div id="herbalist-line" aria-live="polite"></div>
+        </div>
+        <button class="quiet" id="talk-herbalist">Talk again</button>
+        <div class="garden-note">Potion crafting · Coming soon</div>
       </div>
       <div id="equipment-room" hidden>
         <div id="hero-room">

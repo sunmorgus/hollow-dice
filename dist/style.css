@@ -691,3 +691,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #slots.tent-slots .upgrade-ready::after {right:13px;top:calc(50% - 3px)}
 #open-pack {width:100%;font-size:.85rem}
 #pack-filter {width:100%;font:inherit;color:var(--ink);background:#1a2130;border:2px solid var(--rim);padding:7px;min-height:44px}
+
+#garden-room img {
+  display:block;width:100%;aspect-ratio:3/2;object-fit:cover;image-rendering:pixelated;
+  border:2px solid #81a981;
+}
+.garden-dialogue {
+  padding:12px;border:2px solid #81a981;border-top:none;background:#112326;
+  color:var(--ink);line-height:1.35;
+}
+.garden-dialogue strong {display:block;color:#ffce79;margin-bottom:6px}
+#herbalist-line {min-height:4.05em}
+#talk-herbalist {width:100%;margin:12px 0}
+.garden-note {text-align:center;color:var(--muted);font-size:.85rem}

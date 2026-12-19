@@ -528,15 +528,30 @@ function chooseClass() {
 }
 
 let selectedClass, selectedSlot, selectedItem, tab, campRoom, recentDrop;
+const herbalistLines=[
+  'Yes, that’s my step stool. Go on. Make the joke. I grow the antidote, too.',
+  'You’re bleeding on my basil. Sit down, sweetheart. Let me see.',
+  'I asked for a pinch of mint. Who gave the Barbarian a shovel?',
+  'Hummer, honey, drop it. That’s Mommy’s recipe, not a tissue!',
+  'Rowan said this squash would never grow. Now I need her to forge me a bigger pot.',
+  'I told the Gravecaller to leave my compost alone. Twice.',
+];
+let nextHerbLine=0;
+function talkToHerbalist() {
+  byId('herbalist-line').textContent=herbalistLines[nextHerbLine];
+  nextHerbLine=(nextHerbLine+1)%herbalistLines.length;
+}
+byId('talk-herbalist').addEventListener('click',talkToHerbalist);
 function visitCamp(room,itemId=null) {
   campRoom=room;
   const hub=room==='hub', hero=room==='hero', smith=room==='smith';
   const name=heroClass(selectedClass).name;
-  byId('camp-title').textContent=hub ? 'Camp' : hero ? 'Hero’s tent' : smith ? 'Rowan’s forge' : 'Kennel';
+  byId('camp-title').textContent=hub ? 'Camp' : hero ? 'Hero’s tent' : smith ? 'Rowan’s forge' : room==='garden' ? 'Greenhouse' : 'Kennel';
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-back').hidden=hub;
   byId('camp-back').textContent='Back to camp';
+  byId('garden-room').hidden=room!=='garden';
   byId('kennel-room').hidden=room!=='kennel';
   byId('equipment-room').hidden=!hero && !smith;
   byId('hero-room').hidden=!hero;
@@ -545,6 +560,10 @@ function visitCamp(room,itemId=null) {
   if (hub) {
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
     byId('party').textContent=name+' · '+companions[profile.pet].name;
+  } else if (room==='garden') {
+    if (profile.pet==='beagle') {
+      byId('herbalist-line').textContent='There’s my sweet Hummer! You get a kiss. Your hero gets to explain the boot prints in my thyme.';
+    } else talkToHerbalist();
   } else if (room==='kennel') {
     renderPet();
     greet('pet-greeting','resume');
@@ -562,7 +581,7 @@ function visitCamp(room,itemId=null) {
   classPicker.scrollTop=0;
   byId('camp-title').focus({preventScroll:true});
 }
-for (const room of ['hero','kennel','smith']) {
+for (const room of ['hero','kennel','smith','garden']) {
   byId('visit-'+room).addEventListener('click',()=>visitCamp(room));
 }
 function campBack() {
