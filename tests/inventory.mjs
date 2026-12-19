@@ -31,7 +31,7 @@ assert.equal(restored.copies['lich-2'],3);
 assert.equal(restored.copies.lich,1);
 assert.equal(restored.copies.wind,1);
 assert.equal(restored.copies.scale,undefined);
-const noKarlGift={karlGiftClaimed:true,karlLegendaryGiftClaimed:true,karlSuperTestGiftClaimed:true};
+const noKarlGift={karlGiftClaimed:true,karlLegendaryGiftClaimed:true};
 const single=readProfile({...noKarlGift,owned:['iron']});
 assert.equal(salvageCommons(single).gold,15);
 assert.deepEqual(single.owned,[]);

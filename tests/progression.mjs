@@ -4,7 +4,7 @@ import {startRun, heroStats, snapshot, restore, rollSkill, finishSkill, upgradeG
 
 const saved = data => JSON.parse(JSON.stringify(data));
 const reload = run => restore(saved(snapshot(run)));
-const noKarlGift={karlGiftClaimed:true,karlLegendaryGiftClaimed:true,karlSuperTestGiftClaimed:true};
+const noKarlGift={karlGiftClaimed:true,karlLegendaryGiftClaimed:true};
 let profile = readProfile(noKarlGift);
 profile.stock = ['bone','precision','iron'];
 let run = startRun(1,'necromancer');
