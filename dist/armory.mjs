@@ -355,19 +355,24 @@ export function salvageCommons(profile,slot=null) {
   return sale;
 }
 
-// Automated salvage is deliberately more conservative than the manual Commons
-// action: the last copy of every item and all higher-rarity items stay in camp.
-export function salvageCommonDuplicates(profile) {
+// Automatic and manual salvage share the worn/enhanced last-copy protection.
+// Legendary and Super Legendary items are never eligible for automation.
+export function salvageThroughTier(profile,maxTier=0) {
+  if (!Number.isInteger(maxTier) || maxTier<0 || maxTier>3) return {count:0,gold:0,scrap:0};
+  const worn = new Set(Object.values(profile.loadouts).flatMap(loadout=>Object.values(loadout)));
   let count=0, gold=0, scrap=0;
   for (const id of profile.owned) {
     const item=catalog[id];
-    if (item.tier!==0 || profile.copies[id]<=1) continue;
-    const quantity=profile.copies[id]-1;
-    profile.copies[id]=1;
+    if (item.tier>maxTier) continue;
+    const quantity=profile.copies[id]-(worn.has(id) || enhancementLevel(item,profile.enhancements) ? 1 : 0);
+    if (quantity<1) continue;
+    profile.copies[id]-=quantity;
+    if (!profile.copies[id]) delete profile.copies[id];
     count+=quantity;
     gold+=quantity*salvageValue(item);
     scrap+=quantity*scrapValue(item);
   }
+  profile.owned=profile.owned.filter(id=>profile.copies[id]);
   profile.gold+=gold;
   profile.scrap+=scrap;
   return {count,gold,scrap};
@@ -465,16 +470,45 @@ function restock(profile,random) {
 }
 
 export function finishRun(profile,run,random = Math.random) {
-  if (run.shopRefreshed) return;
+  if (run.shopRefreshed || run.forfeitSettled) return;
   collectDrops(profile,run);
-  profile.forgeXp += Math.max(0,run.floor-1);
+  const cleared=Math.max(0,run.floor-1,run.checkpoint?.floor ?? 0);
+  profile.forgeXp += cleared;
   if (run.phase==='lost' && classes.includes(run.classId)) {
-    run.masteryEarned=masteryGain(run.floor);
+    run.masteryEarned=masteryGain(cleared+1);
     profile.mastery[run.classId].xp+=run.masteryEarned;
   }
   profile.rotation++;
   restock(profile,random);
   run.shopRefreshed = true;
+}
+
+// Only rewards earned after the most recent boss checkpoint are forfeited.
+export function forfeitSummary(run) {
+  const checkpoint=run.checkpoint ?? {floor:0,gold:0,drops:0};
+  const securedFloor=checkpoint.floor;
+  const cleared=Math.max(0,run.floor-1,securedFloor);
+  return {
+    checkpoint,
+    gold:Math.max(0,run.gold-checkpoint.gold),
+    drops:Math.max(0,(run.drops?.length ?? 0)-checkpoint.drops),
+    forgeXp:cleared-securedFloor,
+    masteryXp:masteryGain(cleared+1)-masteryGain(securedFloor+1),
+  };
+}
+export function forfeitRun(profile,run) {
+  if (run.forfeitSettled || run.shopRefreshed) return null;
+  const {checkpoint,gold}=forfeitSummary(run);
+  bank(profile,run);
+  profile.gold=Math.max(0,profile.gold-gold);
+  const drops=(run.drops ?? []).slice(0,checkpoint.drops);
+  if (checkpoint.floor) {
+    collectDrops(profile,{...run,drops});
+    profile.forgeXp+=checkpoint.floor;
+    if (classes.includes(run.classId)) profile.mastery[run.classId].xp+=masteryGain(checkpoint.floor+1);
+  }
+  run.forfeitSettled=true;
+  return {checkpoint,drops};
 }
 
 export function shopOffers(profile,owner) {
