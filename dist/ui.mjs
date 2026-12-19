@@ -528,17 +528,25 @@ function chooseClass() {
 }
 
 let selectedClass, selectedSlot, selectedItem, tab, campRoom, recentDrop;
+const nataliaGreeting='¡Hola! Soy Natalia. ¿Vienes por una poción o a pisarme la albahaca otra vez?';
 const herbalistLines=[
   'Yes, that’s my step stool. Go on. Make the joke. I grow the antidote, too.',
   'You’re bleeding on my basil. Sit down, sweetheart. Let me see.',
+  nataliaGreeting,
   'I asked for a pinch of mint. Who gave the Barbarian a shovel?',
   'Hummer, honey, drop it. That’s Mommy’s recipe, not a tissue!',
   'Rowan said this squash would never grow. Now I need her to forge me a bigger pot.',
   'I told the Gravecaller to leave my compost alone. Twice.',
 ];
 let nextHerbLine=0;
+function showHerbalistLine(line) {
+  const spanish=line===nataliaGreeting;
+  byId('herbalist-name').textContent=spanish ? 'Natalia · Herbolaria' : 'Natalie · Herbalist';
+  byId('herbalist-name').lang=byId('herbalist-line').lang=spanish ? 'es' : 'en';
+  byId('herbalist-line').textContent=line;
+}
 function talkToHerbalist() {
-  byId('herbalist-line').textContent=herbalistLines[nextHerbLine];
+  showHerbalistLine(herbalistLines[nextHerbLine]);
   nextHerbLine=(nextHerbLine+1)%herbalistLines.length;
 }
 byId('talk-herbalist').addEventListener('click',talkToHerbalist);
@@ -562,7 +570,7 @@ function visitCamp(room,itemId=null) {
     byId('party').textContent=name+' · '+companions[profile.pet].name;
   } else if (room==='garden') {
     if (profile.pet==='beagle') {
-      byId('herbalist-line').textContent='There’s my sweet Hummer! You get a kiss. Your hero gets to explain the boot prints in my thyme.';
+      showHerbalistLine('There’s my sweet Hummer! You get a kiss. Your hero gets to explain the boot prints in my thyme.');
     } else talkToHerbalist();
   } else if (room==='kennel') {
     renderPet();
