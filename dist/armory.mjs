@@ -421,13 +421,17 @@ export function readProfile(saved,random = Math.random,best = 0) {
   const owned = [...new Set((Array.isArray(saved?.owned) ? saved.owned : [])
     .filter(id => typeof id === 'string' && Object.hasOwn(catalog,id)))];
   const karlGiftClaimed = saved?.karlGiftClaimed === true;
-  const alreadyOwnsKarl = owned.includes('karl');
-  if (!karlGiftClaimed && !alreadyOwnsKarl) owned.push('karl');
+  const karlLegendaryGiftClaimed = saved?.karlLegendaryGiftClaimed === true;
+  const replaceKarlGift = !karlLegendaryGiftClaimed && karlGiftClaimed && owned.includes('karl');
+  const grantKarlLegendary = !karlLegendaryGiftClaimed && !owned.includes('karl-4') && !owned.includes('karl-5');
+  const karlGiftReplacement = owned.includes('karl-5') ? 'karl-5' : 'karl-4';
+  if (grantKarlLegendary && !owned.includes('karl-4')) owned.push('karl-4');
   const loadouts = {};
   for (const owner of classes) {
     loadouts[owner] = {};
     for (const slot of slots) {
-      const id = saved?.loadouts?.[owner]?.[slot];
+      const savedId = saved?.loadouts?.[owner]?.[slot];
+      const id = replaceKarlGift && savedId==='karl' ? karlGiftReplacement : savedId;
       if (owned.includes(id) && catalog[id].slot === slot && (!catalog[id].owner || catalog[id].owner === owner)) loadouts[owner][slot] = id;
     }
   }
@@ -436,7 +440,12 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const count = saved?.copies?.[id];
     copies[id] = Number.isSafeInteger(count) && count > 0 ? count : 1;
   }
-  if (!karlGiftClaimed && !alreadyOwnsKarl) copies.karl = 1;
+  if (replaceKarlGift && copies.karl>1) copies.karl--;
+  else if (replaceKarlGift) {
+    delete copies.karl;
+    owned.splice(owned.indexOf('karl'),1);
+  }
+  if (grantKarlLegendary) copies['karl-4'] = 1;
   const lastClass = classes.includes(saved?.lastClass) ? saved.lastClass : null;
   const rotation = Number.isSafeInteger(saved?.rotation) && saved.rotation >= 0 ? saved.rotation : 0;
   const pet = typeof saved?.pet==='string' && Object.hasOwn(companions,saved.pet) ? saved.pet : 'husky';
@@ -449,7 +458,7 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const level=enhancementLevel(catalog[id],saved?.enhancements);
     if (level) enhancements[catalog[id].base]=level;
   }
-  const profile = {version:3,forgeXp,scrap,enhancements,pet,karlGiftClaimed:true,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const profile = {version:3,forgeXp,scrap,enhancements,pet,karlGiftClaimed:true,karlLegendaryGiftClaimed:true,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   const stock = saved?.stock;
   if (Array.isArray(stock) && stock.length===20 && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
     && new Set(stock.map(id=>catalog[id].base)).size===20
