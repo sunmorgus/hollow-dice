@@ -71,7 +71,7 @@ for(const [xp,level,low,high] of [[0,1,0,1],[10,2,1,1],[30,3,1,2],[65,4,2,2],[12
     assert.equal(p.forgeXp,xp);
   }
 }
-const p=readProfile({forgeXp:23,owned:['iron-1','gale'],loadouts:{amazon:{Armor:'iron-1'}},gold:2000},rng);
+const p=readProfile({forgeXp:23,owned:['iron-1','gale'],loadouts:{amazon:{Armor:'iron-1'},knight:{Armor:'iron-1'}},gold:2000},rng);
 assert(!forge(p,'knight','iron-1'));
 const lost=startRun(1);
 lost.phase='lost';
@@ -105,19 +105,19 @@ const stash=readProfile({forgeXp:65,gold:2000,owned:['iron','bastion','wind'],
 for (const [owner,id] of [['knight','iron'],['amazon','wind'],['amazon','bastion']]) {
   const gold=stash.gold;
   const {next}=forgeOffer(stash,id);
-  assert(forge(stash,owner,id,false));
+  assert(forge(stash,owner,id));
   assert.equal(stash.gold,gold-next.cost);
   assert.equal(stash.copies[next.id],1);
   assert.equal(stash.copies[id],undefined);
   assert(!stash.owned.includes(id));
-  assert.equal(stash.loadouts[owner][next.slot],undefined);
+  assert.equal(stash.loadouts[owner][next.slot],id==='wind' ? undefined : next.id);
   assert.deepEqual(readProfile(copy(stash),noRoll),stash);
 }
-assert(equip(stash,'knight','iron-1'));
+
 assert.equal(stash.loadouts.knight.Armor,'iron-1');
 assert.equal(stash.loadouts.barbarian.Armor,'iron-1');
 const spare=readProfile({forgeXp:65,gold:2000,owned:['iron'],copies:{iron:2},loadouts:{knight:{Armor:'iron'}}},rng);
-assert(forge(spare,'knight','iron',false));
+assert(forge(spare,'knight','iron'));
 assert.deepEqual(spare.copies,{iron:1,'iron-1':1});
-assert.equal(spare.loadouts.knight.Armor,'iron');
+assert.equal(spare.loadouts.knight.Armor,'iron-1');
 console.log('Forging consumes one original, updates shared loadouts and respects spare copies');

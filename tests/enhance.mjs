@@ -36,7 +36,7 @@ for(const id of ['iron','wind','marrow-4','steel','might','blood']) {
   assert.deepEqual(p,capped);
 }
 assert.equal(enhancementOffer(p,'iron-4'),null);
-assert(forge(p,'amazon','iron',true));
+assert(forge(p,'amazon','iron'));
 assert.equal(enhancementOffer(p,'iron-1'),null);
 assert.equal(salvageCommons(p).count,0);
 assert(!salvage(p,'wind',true));

@@ -131,15 +131,11 @@ saved={camp:true,profile:readProfile({gold:1000,forgeXp:65,lastClass:'necromance
 ui=await reload();
 ui['visit-smith'].click();
 ui['upgrade-gear'].click();
-findButton(ui.compare,'Upgrade only').click();
-assert.equal(saved.profile.loadouts.necromancer.Ring,undefined);
+findButton(ui.compare,'Upgrade ·').click();
+assert.equal(saved.profile.loadouts.necromancer.Ring,'pact-2');
 assert(!saved.profile.owned.includes('pact-1'));
 assert(saved.profile.owned.includes('pact-2'));
 const afterForge=saved.profile.gold;
-assert(findButton(ui.compare,'Equip Rare Pact Seal +2'));
-ui.slots.children[3].click();
-findButton(ui.compare,'Equip Rare Pact Seal +2').click();
-assert.equal(saved.profile.gold,afterForge);
 ui=await reload();
 ui['visit-hero'].click();
 assert.equal(saved.profile.loadouts.necromancer.Ring,'pact-2');

@@ -319,7 +319,7 @@ export function forgeOffer(profile,id) {
   return null;
 }
 
-export function forge(profile,owner,id,equipNow=true) {
+export function forge(profile,owner,id) {
   const offer=forgeOffer(profile,id);
   if (!offer || forgeRank(profile).level<offer.level || !classes.includes(owner)) return false;
   const {next}=offer;
@@ -329,17 +329,13 @@ export function forge(profile,owner,id,equipNow=true) {
   if (--profile.copies[id]===0) {
     delete profile.copies[id];
     profile.owned=profile.owned.filter(key=>key!==id);
-    // Other classes already wearing this shared item follow it to its new tier.
-    for (const name of classes) {
-      const set=profile.loadouts[name];
-      if (set[next.slot]!==id) continue;
-      if (name===owner && !equipNow) delete set[next.slot];
-      else set[next.slot]=next.id;
-    }
   }
   profile.owned.push(next.id);
   profile.copies[next.id]=1;
-  if (equipNow) profile.loadouts[owner][next.slot]=next.id;
+  // Shared loadouts follow the upgraded item. Leave unrelated slots alone.
+  for (const set of Object.values(profile.loadouts)) {
+    if (set[next.slot]===id) set[next.slot]=next.id;
+  }
   return true;
 }
 

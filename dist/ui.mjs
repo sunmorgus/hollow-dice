@@ -940,29 +940,17 @@ function renderArmory(message = '') {
       preview.append(node('small','Unlock at forge rank '+level));
     } else {
       const shortfall=next.cost-profile.gold;
-      preview.append(node('small','Cost · '+next.cost+'g'+(shortfall>0 ? ' · Need '+shortfall+' more gold' : '')));
-      const lastCopy=profile.copies[item.id]===1;
-      const shared=lastCopy && Object.entries(profile.loadouts).some(([owner,set])=>
-        owner!==selectedClass && set[item.slot]===item.id);
-      preview.append(node('small','Consumes 1 '+tiers[item.tier].name+' '+item.name+'.'));
-      if (shared) preview.append(node('small','Other classes wearing this item keep the upgraded version.'));
-      if (worn && lastCopy) preview.append(node('small','Upgrade only will leave your '+slotLabel(item.slot).toLowerCase()+' slot empty.'));
-      const choices=node('div');
-      choices.className='item-controls';
-      for (const equipNow of [false,true]) {
-        const make=node('button',equipNow ? 'Upgrade & equip' : 'Upgrade only');
-        make.disabled=shortfall>0;
-        make.addEventListener('click',()=>{
-          if (!forge(profile,selectedClass,item.id,equipNow)) return;
-          tab='upgrade';
-          selectedItem=next.id;
-          persist();
-          const result=equipNow ? ' equipped.' : ' added to inventory.';
-          renderArmory(tiers[next.tier].name+' '+next.name+result);
-        });
-        choices.append(make);
-      }
-      preview.append(choices);
+      if (shortfall>0) preview.append(node('small','Need '+shortfall+' more gold'));
+      const make=node('button','Upgrade · '+next.cost+'g');
+      make.className='primary';
+      make.disabled=shortfall>0;
+      make.addEventListener('click',()=>{
+        if (!forge(profile,selectedClass,item.id)) return;
+        selectedItem=next.id;
+        persist();
+        renderArmory(tiers[next.tier].name+' '+next.name+(worn ? ' equipped.' : ' in inventory.'));
+      });
+      preview.append(make);
     }
     compare.append(preview);
   } else if (stash && usable) {
