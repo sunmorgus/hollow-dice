@@ -16,6 +16,7 @@ const speedButtons = [...menu.querySelectorAll('[data-speed]')];
 const guide = byId('guide');
 const reset = byId('reset');
 const classPicker = byId('class-picker');
+const returnDialog=byId('return-karl-dialog');
 const salvageDialog = byId('salvage-dialog');
 const resetBest = byId('reset-best');
 const equipment = byId('equipment');
@@ -812,6 +813,17 @@ byId('confirm-salvage').addEventListener('click',()=>{
   renderArmory('Salvaged '+count+' · +'+gold+' gold · +'+(item ? scrapValue(item) : count)+' scrap');
 });
 
+byId('confirm-return-karl').addEventListener('click',()=>{
+  if (!returnDialog.open) return;
+  returnDialog.close();
+  if (!returnKarl(profile)) {
+    renderArmory('Could not return this copy. Equipped or enhanced gear is protected.');
+    return;
+  }
+  persist();
+  renderArmory('Returned one Legendary K.A.R.L.');
+});
+
 function renderArmory(message = '') {
   const loadout = profile.loadouts[selectedClass];
   const perks = bonuses(loadout,profile.enhancements);
@@ -1061,12 +1073,9 @@ function renderArmory(message = '') {
     if (item.id==='karl-4' && profile.canReturnKarl) {
       const giveBack=node('button','Return free K.A.R.L.');
       giveBack.className='tent-sell';
-      giveBack.addEventListener('click',()=>{
-        if (!window.confirm('Only return a copy you received for free. Remove one Legendary K.A.R.L. permanently for no gold or scrap?')) return;
-        if (!returnKarl(profile)) return;
-        persist();
-        renderArmory('K.A.R.L. returned.');
-      });
+      giveBack.type='button';
+      giveBack.setAttribute('aria-haspopup','dialog');
+      giveBack.addEventListener('click',()=>returnDialog.showModal());
       info.append(giveBack);
     }
     info.append(sell);
