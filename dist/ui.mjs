@@ -586,6 +586,7 @@ function visitCamp(room,itemId=null) {
       showHerbalistLine('There’s my sweet Hummer! You get a kiss. Your hero gets to explain the boot prints in my thyme.');
     } else talkToHerbalist();
   } else if (room==='kennel') {
+    byId('cole-line').textContent='Hey! How was your day? Scoot over, Dozer. Let’s hear it.';
     renderPet();
     greet('pet-greeting','resume');
   } else {
@@ -638,6 +639,30 @@ function returnToCamp() {
   }
   if (profile.lastClass) openCamp(profile.lastClass,drops);
   else chooseClass();
+}
+
+const coleReplies={
+  good:[
+    'Yes! What was the best part? Dozer’s already wagging and we haven’t even heard it yet.',
+    'I love seeing you smile like that. Tell me the whole story. I’ve got time.',
+  ],
+  rough:[
+    'Aw, man. Want to sit with me? Dozer’s got his chin on your knee already.',
+    'You can tell me the messy parts, too. Link and I are good listeners.',
+  ],
+  story:[
+    'It all started with dinosaurs. I wanted a T. rex. Now I’ve got Link, a snake with even shorter arms.',
+    'My beagle Dozer dug up a bone. For about ten seconds I was a paleontologist.',
+    'Link shed his skin today. Dozer barked at it. He thinks I got a second snake.',
+    'Lord Gary caught me sketching him as a dinosaur. He asked for a bigger crown.',
+  ],
+};
+for (const [choice,lines] of Object.entries(coleReplies)) {
+  let next=0;
+  byId('cole-'+choice).addEventListener('click',()=>{
+    byId('cole-line').textContent=lines[next];
+    next=(next+1)%lines.length;
+  });
 }
 
 function renderPet() {
