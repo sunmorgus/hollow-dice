@@ -1,5 +1,5 @@
 import { drawItem } from './item-art.mjs';
-import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageCommonDuplicates, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -16,6 +16,7 @@ const speedButtons = [...menu.querySelectorAll('[data-speed]')];
 const guide = byId('guide');
 const reset = byId('reset');
 const classPicker = byId('class-picker');
+const campMenu = byId('camp-menu');
 const returnDialog=byId('return-karl-dialog');
 const salvageDialog = byId('salvage-dialog');
 const resetBest = byId('reset-best');
@@ -56,6 +57,7 @@ const automation = {
   shop: stored?.autoShop ?? legacyAuto,
   replay: stored?.autoReplay ?? legacyAuto,
   salvage: stored?.autoSalvage ?? false,
+  salvageTier: Number.isInteger(stored?.autoSalvageTier) && stored.autoSalvageTier>=0 && stored.autoSalvageTier<=3 ? stored.autoSalvageTier : 0,
 };
 run.autoRoll = automation.roll;
 const backgroundPlay = () => automation.roll || automation.shop || automation.replay;
@@ -105,7 +107,7 @@ function persist() {
     const fresh = !run.shopRefreshed;
     finishRun(profile,run);
     if (fresh && automation.salvage) {
-      const sale = salvageCommonDuplicates(profile);
+      const sale = salvageThroughTier(profile,automation.salvageTier);
       if (sale.count) run.autoSalvaged = sale;
     }
   }
@@ -113,7 +115,7 @@ function persist() {
     const camp = screen==='ready' && classPicker.open && !byId('camp').hidden;
     localStorage.setItem(key,JSON.stringify({
       run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
-      autoShop:automation.shop,autoReplay:automation.replay,autoSalvage:automation.salvage,
+      autoShop:automation.shop,autoReplay:automation.replay,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
     storageFailed = false;
@@ -398,13 +400,19 @@ const automationHelp = {
   roll:'Automatically roll hero skill and boss tactic dice',
   shop:'Automatically buy dungeon workshop boosts and continue',
   replay:'Automatically restart the same class after defeat',
-  salvage:'After defeat, salvage spare Common gear, retaining one of every item',
+  salvage:'Salvage gear up to the selected rarity when a run ends; equipped and enhanced gear is protected',
 };
 const automationButtons = Object.fromEntries(Object.keys(automationLabels).map(mode=>[
   mode, [byId('menu-auto-'+mode),byId('camp-auto-'+mode),
     ...(mode==='roll' ? [byId('auto-roll'),byId('class-auto-roll')] : [])],
 ]));
+const salvageSelectors=[byId('menu-salvage-tier'),byId('camp-salvage-tier')];
+byId('camp-menu-button').addEventListener('click',()=>{
+  if (screen==='ready' && classPicker.open && campRoom==='hub') campMenu.showModal();
+});
+byId('camp-menu-close').addEventListener('click',()=>campMenu.close());
 function showAutomation() {
+  for (const select of salvageSelectors) select.value=String(automation.salvageTier);
   for (const [mode,buttons] of Object.entries(automationButtons)) {
     for (const button of buttons) {
       button.setAttribute('aria-pressed',String(automation[mode]));
@@ -435,6 +443,13 @@ function setAutomation(mode,enabled) {
 for (const [mode,buttons] of Object.entries(automationButtons)) {
   for (const button of buttons) button.addEventListener('click',()=>setAutomation(mode,!automation[mode]));
 }
+for (const select of salvageSelectors) select.addEventListener('change',()=>{
+  const tier=Number(select.value);
+  if (!Number.isInteger(tier) || tier<0 || tier>3) return showAutomation();
+  automation.salvageTier=tier;
+  showAutomation();
+  persist();
+});
 byId('auto-shop').addEventListener('click',()=>setAutomation('shop',false));
 byId('auto-retry').addEventListener('click',()=>setAutomation('replay',false));
 
@@ -585,11 +600,11 @@ function render(remaining = enemiesLeft(run)) {
     byId('overlay-title').textContent = run.message || `Fell on floor ${run.floor}`;
     byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · +${run.gold} gold · ${profile.gold} in wallet`;
     const rank=forgeRank(profile);
-    byId('overlay-copy').append(node('br'),`Forge ${rank.level} · +${run.floor-1} XP`+(rank.goal ? ` · ${profile.forgeXp}/${rank.goal}` : ' · Max rank'));
+    byId('overlay-copy').append(node('br'),`Forge ${rank.level} · +${Math.max(run.floor-1,run.checkpoint?.floor ?? 0)} XP`+(rank.goal ? ` · ${profile.forgeXp}/${rank.goal}` : ' · Max rank'));
     if(run.masteryEarned) byId('overlay-copy').append(node('br'),'+'+run.masteryEarned+' '+heroClass(run.classId).name+' mastery XP');
     if (run.autoSalvaged?.count) {
       const {count,gold,scrap}=run.autoSalvaged;
-      byId('overlay-copy').append(node('br'),'Auto Salvage: '+count+' spare Common'+(count===1?'':'s')+' · +'+gold+'g · +'+scrap+' scrap');
+      byId('overlay-copy').append(node('br'),'Auto Salvage: '+count+' item'+(count===1?'':'s')+' · +'+gold+'g · +'+scrap+' scrap');
     }
     byId('enter').textContent = 'Return to camp';
   } else {
@@ -725,6 +740,7 @@ function visitCamp(room,itemId=null) {
   byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : "Cole's Kennel";
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
+  byId('camp-menu-button').hidden=!hub;
   byId('camp-back').hidden=hub;
   byId('camp-back').textContent='Back to camp';
   byId('skills-room').hidden=room!=='skills';
@@ -786,8 +802,8 @@ classPicker.addEventListener('cancel',event=>{
   }
 });
 
-function returnToCamp() {
-  const drops = run.phase==='lost' ? run.drops : null;
+function returnToCamp(securedDrops=null) {
+  const drops = run.phase==='lost' ? run.drops : Array.isArray(securedDrops) ? securedDrops : null;
   if (screen==='lost') persist();
   if (screen!=='ready') {
     // Detach the finished run before any camp edits or background saves.
@@ -1530,11 +1546,21 @@ function continueFromShop() {
   render();
   byId('menu-button').focus({preventScroll:true});
 }
+function recordAfterForfeit() {
+  const checkpoint=run.checkpoint;
+  return checkpoint?.floor
+    ? floorRecord(recordBeforeRun,{floor:Math.min(run.floor,checkpoint.floor+1),classId:run.classId})
+    : recordBeforeRun;
+}
 byId('restart').addEventListener('click',() => {
   if (screen!=='play') return;
-  const drops = run.drops?.length ?? 0;
-  const recordLoss = record.best>recordBeforeRun.best ? ' Your new floor record will also be lost.' : '';
-  byId('forfeit').textContent = `You’ll lose ${run.gold} gold, ${drops} gear ${drops===1 ? 'drop' : 'drops'} and ${run.floor-1} forge XP${masteryGain(run.floor) ? " plus "+masteryGain(run.floor)+" mastery XP" : ""} from this run. Materials and workshop upgrades reset.${recordLoss}`;
+  const loss=forfeitSummary(run);
+  const checkpoint=loss.checkpoint;
+  const recordLoss=record.best>recordAfterForfeit().best ? ' Your floor record since the checkpoint will also be lost.' : '';
+  const secured=checkpoint.floor
+    ? `Boss checkpoint: floor ${checkpoint.floor}. Keep ${checkpoint.gold} gold, ${checkpoint.drops} gear drops and ${checkpoint.floor} forge XP${masteryGain(checkpoint.floor+1) ? ' plus '+masteryGain(checkpoint.floor+1)+' mastery XP' : ''}. `
+    : 'No boss defeated yet. ';
+  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. Materials and workshop upgrades reset.${recordLoss}`;
   reset.showModal();
 });
 byId('confirm').addEventListener('click',event => {
@@ -1542,11 +1568,13 @@ byId('confirm').addEventListener('click',event => {
   if (screen!=='play' || !reset.open) return;
   reset.close();
   menu.close();
-  // Only gold has already been credited. Discard unclaimed drops and XP
-  // by skipping finishRun, keeping the current stock and all prior gear.
-  profile.gold = Math.max(0,profile.gold-(run.banked ?? 0));
-  record = recordBeforeRun;
-  returnToCamp();
+  const keptRecord=recordAfterForfeit();
+  const settled=forfeitRun(profile,run);
+  if (!settled) return;
+  const sale=settled.checkpoint.floor && automation.salvage ? salvageThroughTier(profile,automation.salvageTier) : null;
+  record=keptRecord;
+  returnToCamp(settled.drops);
+  if (sale?.count) byId('camp-status').textContent=`Auto Salvage: ${sale.count} items · +${sale.gold}g · +${sale.scrap} scrap`;
 });
 byId('reset-best-button').addEventListener('click',() => resetBest.showModal());
 byId('confirm-reset-best').addEventListener('click',() => {
@@ -1555,7 +1583,7 @@ byId('confirm-reset-best').addEventListener('click',() => {
   persist();
   render();
 });
-classPicker.addEventListener('close',()=>{ if (screen==='ready') persist(); });
+classPicker.addEventListener('close',()=>{ if (campMenu.open) campMenu.close(); if (screen==='ready') persist(); });
 window.addEventListener('pagehide',persist);
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) {
