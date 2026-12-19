@@ -11,6 +11,11 @@ assert.equal(readProfile({lastClass:'unknown'}).lastClass,null);
 assert.equal(readProfile({lastClass:'amazon'}).lastClass,'amazon');
 assert.equal(choices('knight','Helm').length,6);
 assert.equal(salvage(legacy,'iron'),false);
+assert.equal(catalog.karl.owner,null);
+assert.equal(catalog.karl.slot,'Weapon');
+assert.equal(catalog.karl.name,'K.A.R.L.');
+assert.equal(catalog['karl-4'].tier,4);
+assert.equal(catalog['karl-4'].bonus.attack,13);
 
 const rolls = {drops:[]};
 for (const source of ['enemy','chest']) {

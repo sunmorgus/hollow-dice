@@ -87,6 +87,17 @@ export function drawItem(canvas,id,art) {
     bar(10,8,9,3,dark);
     rect(9,4,2,6,gold);rect(18,4,2,6,gold);rect(12,3,5,5,mid);rect(13,2,3,6,light);
     if(id==='fang'){rect(11,5,7,5,'#d8edbd');rect(12,7,2,2,ink);rect(15,7,2,2,ink);rect(13,10,3,2,light)}
+  } else if(id==='karl') {
+    bar(11,5,3,17,dark);
+    rect(12,4,1,18,light);
+    rect(9,3,7,2,mid);
+    rect(11,2,3,4,gold);
+    rect(7,8,10,3,dark);
+    rect(8,9,8,1,mid);
+    rect(10,12,5,3,wood);
+    rect(11,15,3,6,dark);
+    jewel(12,6,'#d7b1ff');
+    rect(9,5,2,2,'#ff3762');
   } else {
     const hood=id==='cinder';
     bar(5,7,14,11,dark);rect(7,5,10,10,mid);rect(9,4,6,3,light);

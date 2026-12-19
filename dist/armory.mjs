@@ -52,6 +52,8 @@ design('hunger','Weapon','Wolfbite',210,{speed:10,critChance:4},'barbarian','bar
 design('roar','Weapon','Thunderhead',225,{shout:2,swings:1},'barbarian','blood','violet','bolt');
 design('cleaver','Weapon','Siege Cleaver',180,{piercing:2,health:4},'barbarian','barbarian-iron','jade','guard');
 
+design('karl','Weapon','K.A.R.L.',500,{attack:7,speed:20,health:10,defense:6,accuracy:10,critChance:10,crit:5,piercing:3},null,'karl','night','bolt');
+
 design('marrow','Weapon','Marrow Wand',195,{minionHp:3,minionDamage:1},'necromancer','fang','bone','fangs');
 design('hex','Weapon','Hexfire Staff',200,{speed:10,piercing:1},'necromancer','necromancer-iron','ruby','flame');
 design('dirge','Weapon','Staff of Dirges',185,{minionSpeed:25},'necromancer','fang','violet','wings');
