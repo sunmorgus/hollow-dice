@@ -662,3 +662,4 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #kennel-room #pets button {flex-direction:column;font-size:.8rem}
 #kennel-room #pets canvas {width:min(64px,90%);height:auto}
 #kennel-room #camp-view {max-height:none;height:auto}
+#slots small {color:var(--tier);font-size:.62rem;overflow-wrap:anywhere}

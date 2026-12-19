@@ -754,7 +754,8 @@ function renderArmory(message = '') {
     if (item) {
       paintTier(button,item);
       button.append(icon(item));
-      markUpgrade(button,item,slotLabel(slot)+' · '+item.name);
+      button.append(node('small',tiers[item.tier].name));
+      markUpgrade(button,item,slotLabel(slot)+' · '+tiers[item.tier].name+' '+item.name);
     } else {
       const ghost = icon(catalog[slot === 'Weapon' ? selectedClass+'-iron' : {Armor:'iron',Helm:'steel',Ring:'precision'}[slot]]);
       ghost.className = 'ghost';
@@ -780,7 +781,7 @@ function renderArmory(message = '') {
       const ready=tempers.get(item.id)?.ready || (offer && offer.level<=rank.level && offer.next.cost<=profile.gold);
       return (ready ? 0 : 2) + Number(loadout[item.slot]!==item.id);
     };
-    items=items.filter(item=>offers.has(item.id) || tempers.has(item.id))
+    items=items.filter(item=>offers.has(item.id) || tempers.has(item.id) || (item.id===selectedItem && (!item.owner || item.owner===selectedClass)))
       .sort((a,b)=>priority(a)-priority(b));
   }
   const stock = byId('stock');
@@ -850,9 +851,27 @@ function renderArmory(message = '') {
     if (current) versus.append(node('div',current.description));
     compare.append(versus);
   }
+  // Show higher tiers already owned from drops, shops or older saves.
+  if (worn && stash) {
+    const better=profile.owned.map(id=>catalog[id]).reduce((best,candidate)=>
+      candidate.base===item.base && candidate.tier>best.tier ? candidate : best,item);
+    if (better.id!==item.id) {
+      const label=tiers[better.tier].name+' '+gearDetails(better,profile.enhancements).name;
+      const switchGear=node('button','Equip '+label);
+      switchGear.className='forge-link primary';
+      switchGear.addEventListener('click',()=>{
+        if (!equip(profile,selectedClass,better.id)) return;
+        selectedItem=better.id;
+        persist();
+        renderArmory(label+' equipped.');
+      });
+      compare.append(node('small','Higher rarity in inventory · Already owned'),switchGear);
+    }
+  }
   const controls = node('div');
   controls.className = 'item-controls';
   const action = node('button',!usable ? who+' only' : worn ? 'Unequip' : owned ? 'Equip' : 'Buy & equip · '+item.cost+'g');
+  if (upgrading && !worn) action.textContent='Equip '+tiers[item.tier].name+' '+item.name;
   action.className = 'primary';
   action.disabled = !usable || (!owned && item.cost>profile.gold);
   action.addEventListener('click',()=>{
@@ -861,7 +880,7 @@ function renderArmory(message = '') {
     renderArmory(item.name+(worn?' removed.':owned?' equipped.':' purchased and equipped.'));
   });
   controls.append(action);
-  if (stash && canSalvage(profile,item.id)) {
+  if (!upgrading && stash && canSalvage(profile,item.id)) {
     const spare=profile.copies[item.id]>1;
     const sell = node('button',(spare?'Salvage extra':'Salvage')+' · '+salvageValue(item)+'g + '+scrapValue(item)+' scrap');
     sell.addEventListener('click',()=>{
@@ -872,7 +891,7 @@ function renderArmory(message = '') {
     });
     controls.append(sell);
   }
-  if (!upgrading) compare.append(controls);
+  if (!upgrading || !worn) compare.append(controls);
   if (!upgrading) {
     if (usable && (tempers.has(item.id) || offers.has(item.id))) {
       const shortcut=node('button',stash ? 'Visit Rowan’s forge' : 'Forge this item');
@@ -922,6 +941,12 @@ function renderArmory(message = '') {
     } else {
       const shortfall=next.cost-profile.gold;
       preview.append(node('small','Cost · '+next.cost+'g'+(shortfall>0 ? ' · Need '+shortfall+' more gold' : '')));
+      const lastCopy=profile.copies[item.id]===1;
+      const shared=lastCopy && Object.entries(profile.loadouts).some(([owner,set])=>
+        owner!==selectedClass && set[item.slot]===item.id);
+      preview.append(node('small','Consumes 1 '+tiers[item.tier].name+' '+item.name+'.'));
+      if (shared) preview.append(node('small','Other classes wearing this item keep the upgraded version.'));
+      if (worn && lastCopy) preview.append(node('small','Upgrade only will leave your '+slotLabel(item.slot).toLowerCase()+' slot empty.'));
       const choices=node('div');
       choices.className='item-controls';
       for (const equipNow of [false,true]) {
@@ -932,7 +957,7 @@ function renderArmory(message = '') {
           tab='upgrade';
           selectedItem=next.id;
           persist();
-          const result=equipNow ? ' equipped. Original kept.' : ' added to inventory. Gear unchanged.';
+          const result=equipNow ? ' equipped.' : ' added to inventory.';
           renderArmory(tiers[next.tier].name+' '+next.name+result);
         });
         choices.append(make);

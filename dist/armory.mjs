@@ -308,7 +308,7 @@ export function forgeRank(profile) {
   return {...ranks[index],level:index+1,goal:ranks[index+1]?.xp};
 }
 
-// Commission a higher tier directly, keeping the original for other builds.
+// Forge one owned copy into the next missing rarity.
 export function forgeOffer(profile,id) {
   const item=catalog[id];
   if (!item || !profile.owned.includes(id)) return null;
@@ -324,7 +324,19 @@ export function forge(profile,owner,id,equipNow=true) {
   if (!offer || forgeRank(profile).level<offer.level || !classes.includes(owner)) return false;
   const {next}=offer;
   if ((next.owner && next.owner!==owner) || profile.gold<next.cost) return false;
+  if (!profile.copies[id]) return false;
   profile.gold-=next.cost;
+  if (--profile.copies[id]===0) {
+    delete profile.copies[id];
+    profile.owned=profile.owned.filter(key=>key!==id);
+    // Other classes already wearing this shared item follow it to its new tier.
+    for (const name of classes) {
+      const set=profile.loadouts[name];
+      if (set[next.slot]!==id) continue;
+      if (name===owner && !equipNow) delete set[next.slot];
+      else set[next.slot]=next.id;
+    }
+  }
   profile.owned.push(next.id);
   profile.copies[next.id]=1;
   if (equipNow) profile.loadouts[owner][next.slot]=next.id;

@@ -124,3 +124,37 @@ assert(!saved.camp);
 assert.equal(saved.run.floor,1);
 assert.equal(saved.run.classId,'amazon');
 console.log('Camp reload, defeat rewards, cancellation, forfeiture and next run passed');
+
+// The last Uncommon Pact Seal becomes Rare and retains its +2 enhancement.
+saved={camp:true,profile:readProfile({gold:1000,forgeXp:65,lastClass:'necromancer',
+  owned:['pact-1'],enhancements:{pact:2},loadouts:{necromancer:{Ring:'pact-1'}}})};
+ui=await reload();
+ui['visit-smith'].click();
+ui['upgrade-gear'].click();
+findButton(ui.compare,'Upgrade only').click();
+assert.equal(saved.profile.loadouts.necromancer.Ring,undefined);
+assert(!saved.profile.owned.includes('pact-1'));
+assert(saved.profile.owned.includes('pact-2'));
+const afterForge=saved.profile.gold;
+assert(findButton(ui.compare,'Equip Rare Pact Seal +2'));
+ui.slots.children[3].click();
+findButton(ui.compare,'Equip Rare Pact Seal +2').click();
+assert.equal(saved.profile.gold,afterForge);
+ui=await reload();
+ui['visit-hero'].click();
+assert.equal(saved.profile.loadouts.necromancer.Ring,'pact-2');
+assert(ui.slots.children[3].children.some(child=>child.textContent==='Rare'));
+const fresh=startRun(42,'necromancer',saved.profile);
+assert.equal(fresh.maxHp,startRun(42,'necromancer',profile).maxHp+4);
+assert.equal(fresh.perks.critChance,2);
+saved.profile.owned.push('pact-1');
+saved.profile.copies['pact-1']=1;
+saved.profile.loadouts.necromancer.Ring='pact-1';
+ui=await reload();
+ui['visit-smith'].click();
+ui['upgrade-gear'].click();
+ui.slots.children[3].click();
+findButton(ui.compare,'Equip Rare Pact Seal +2').click();
+assert.equal(saved.profile.loadouts.necromancer.Ring,'pact-2');
+assert.equal(saved.profile.gold,afterForge);
+console.log('Pact Seal forging, existing copies, free equip, reload and combat stats passed');

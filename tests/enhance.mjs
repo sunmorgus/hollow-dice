@@ -36,13 +36,13 @@ for(const id of ['iron','wind','marrow-4','steel','might','blood']) {
   assert.deepEqual(p,capped);
 }
 assert.equal(enhancementOffer(p,'iron-4'),null);
-assert(forge(p,'amazon','iron',false));
+assert(forge(p,'amazon','iron',true));
 assert.equal(enhancementOffer(p,'iron-1'),null);
 assert.equal(salvageCommons(p).count,0);
 assert(!salvage(p,'wind',true));
 const saved=readProfile(copy(p));
 assert.deepEqual(saved,p);
-assert.equal(startRun(1,'amazon',saved).maxHp,original.maxHp+20);
+assert.equal(startRun(1,'amazon',saved).maxHp,original.maxHp+23);
 assert.equal(startRun(1,'knight',saved).defense,9);
 assert.equal(restore(copy(snapshot(original))).maxHp,original.maxHp);
 assert(equip(saved,'necromancer','marrow-4'));

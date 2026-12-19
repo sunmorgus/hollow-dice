@@ -85,9 +85,10 @@ assert(!forge(p,'knight','steel'));
 assert(!forge({...p,gold:0},'knight','iron-1'));
 assert(forge(p,'knight','iron-1'));
 assert.equal(p.gold,2000-catalog['iron-2'].cost);
-assert.equal(p.loadouts.amazon.Armor,'iron-1');
+assert.equal(p.loadouts.amazon.Armor,'iron-2');
 assert.equal(p.loadouts.knight.Armor,'iron-2');
-assert.equal(p.copies['iron-1'],1);
+assert(!p.owned.includes('iron-1'));
+assert.equal(p.copies['iron-1'],undefined);
 assert.equal(p.copies['iron-2'],1);
 assert(!forge(p,'knight','iron-2'));
 p.forgeXp=65;
@@ -100,17 +101,23 @@ console.log('Forge ranks, migration, class stock, purchases and reloads passed')
 
 const stash=readProfile({forgeXp:65,gold:2000,owned:['iron','bastion','wind'],
   loadouts:{knight:{Armor:'iron'},amazon:{Armor:'bastion'},barbarian:{Armor:'iron'}}},rng);
-const originalLoadouts=copy(stash.loadouts);
+
 for (const [owner,id] of [['knight','iron'],['amazon','wind'],['amazon','bastion']]) {
   const gold=stash.gold;
   const {next}=forgeOffer(stash,id);
   assert(forge(stash,owner,id,false));
   assert.equal(stash.gold,gold-next.cost);
   assert.equal(stash.copies[next.id],1);
-  assert.equal(stash.copies[id],1);
-  assert.deepEqual(readProfile(copy(stash),noRoll).loadouts,originalLoadouts);
+  assert.equal(stash.copies[id],undefined);
+  assert(!stash.owned.includes(id));
+  assert.equal(stash.loadouts[owner][next.slot],undefined);
+  assert.deepEqual(readProfile(copy(stash),noRoll),stash);
 }
 assert(equip(stash,'knight','iron-1'));
 assert.equal(stash.loadouts.knight.Armor,'iron-1');
-assert.equal(stash.loadouts.barbarian.Armor,'iron');
-console.log('Upgrade only preserves shared gear, empty slots and saved loadouts');
+assert.equal(stash.loadouts.barbarian.Armor,'iron-1');
+const spare=readProfile({forgeXp:65,gold:2000,owned:['iron'],copies:{iron:2},loadouts:{knight:{Armor:'iron'}}},rng);
+assert(forge(spare,'knight','iron',false));
+assert.deepEqual(spare.copies,{iron:1,'iron-1':1});
+assert.equal(spare.loadouts.knight.Armor,'iron');
+console.log('Forging consumes one original, updates shared loadouts and respects spare copies');
