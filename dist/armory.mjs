@@ -94,6 +94,7 @@ export const tiers = [
   {name:'Rare',color:'#76baff'},
   {name:'Epic',color:'#cc96ff'},
   {name:'Legendary',color:'#ffa552'},
+  {name:'Super Legendary',color:'#fff17a'},
 ];
 const traits = {
   Weapon:['siphon','Heal 2 HP every 5 kills'],
@@ -186,7 +187,7 @@ for (const base of originals) {
   base.tier = 0;
   base.base = base.id;
   const key = Object.keys(base.bonus)[0];
-  for (let tier=1;tier<tiers.length;tier++) {
+  for (let tier=1;tier<=4;tier++) {
     const id = base.id+'-'+tier;
     const bonus = {...base.bonus};
     bonus[key] += increment[key] ?? 1;
@@ -215,6 +216,23 @@ for (const base of originals) {
   }
 }
 
+const karlSuperBonus = {...catalog['karl-4'].bonus};
+for (const [stat,value] of Object.entries({
+  attack:2,speed:10,health:8,defense:5,accuracy:5,critChance:5,crit:3,piercing:2,
+})) karlSuperBonus[stat] = (karlSuperBonus[stat] ?? 0)+value;
+catalog['karl-5'] = {
+  ...catalog['karl-4'],
+  id:'karl-5',
+  tier:5,
+  cost:5000,
+  bonus:karlSuperBonus,
+  description:[
+    ...Object.entries(karlSuperBonus).filter(([stat])=>stat!=='siphon').map(([stat,value])=>describe(stat,value)),
+    traits.Weapon[1],
+    'Super Legendary',
+  ].join(' · '),
+};
+
 export function rollDrop(run,source,random) {
   const boss = source === 'boss';
   if (!boss && random() >= (source === 'chest' ? .06 : .02)) return;
@@ -238,8 +256,8 @@ export function collectDrops(profile,run) {
   run.claimed = run.drops.length;
 }
 
-export const salvageValue = item => [15,30,55,95,160][item.tier];
-export const scrapValue = item => [1,2,4,7,12][item.tier];
+export const salvageValue = item => [15,30,55,95,160,250][item.tier];
+export const scrapValue = item => [1,2,4,7,12,20][item.tier];
 export function canSalvage(profile,id) {
   if (!profile.copies[id] || !Object.hasOwn(catalog,id)) return false;
   if (profile.copies[id]>1) return true;
@@ -319,6 +337,9 @@ export function forgeRank(profile) {
 export function forgeOffer(profile,id) {
   const item=catalog[id];
   if (!item || !profile.owned.includes(id)) return null;
+  if (id==='karl-4' && !profile.owned.includes('karl-5')) {
+    return {next:catalog['karl-5'],level:5,chance:.05};
+  }
   for (let tier=item.tier+1;tier<=3;tier++) {
     const next=catalog[item.base+'-'+tier];
     if (!profile.owned.includes(next.id)) return {next,level:tier+1};
@@ -326,13 +347,14 @@ export function forgeOffer(profile,id) {
   return null;
 }
 
-export function forge(profile,owner,id) {
+export function forge(profile,owner,id,random = Math.random) {
   const offer=forgeOffer(profile,id);
   if (!offer || forgeRank(profile).level<offer.level || !classes.includes(owner)) return false;
   const {next}=offer;
   if ((next.owner && next.owner!==owner) || profile.gold<next.cost) return false;
   if (!profile.copies[id]) return false;
   profile.gold-=next.cost;
+  if (offer.chance && random()>=offer.chance) return true;
   if (--profile.copies[id]===0) {
     delete profile.copies[id];
     profile.owned=profile.owned.filter(key=>key!==id);

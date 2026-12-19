@@ -581,6 +581,13 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .found-gear > div {display:flex;align-items:center;gap:7px;padding:4px;background:#191827;margin-top:3px;border-left:3px solid var(--tier);color:var(--tier)}
 .found-gear small,.found-gear span {display:block;color:var(--muted);font-size:.74rem}
 #earnings {max-height:120px;overflow:auto}
+[data-tier="5"] canvas {filter:drop-shadow(0 0 4px #fff17a) drop-shadow(0 0 8px #c46cff)}
+.item-tile[data-tier="5"],#slots button[data-tier="5"],#compare[data-tier="5"],
+#loot-toast[data-tier="5"],.found-gear > div[data-tier="5"],#pack-list > div[data-tier="5"],
+#gear-loadout > div[data-tier="5"],#shop-loadout > div[data-tier="5"] {
+  box-shadow:0 0 8px 2px #fff17a,0 0 16px #c46cff;
+}
+.item-title[data-tier="5"] canvas {filter:drop-shadow(0 0 5px #fff17a) drop-shadow(0 0 10px #c46cff)}
 
 #forge {background:#211d29;border:2px solid #805e4e;padding:6px 8px;margin:8px 0;color:var(--muted);font-size:.78rem;}
 .forge-track {background:#110f1a;border:1px solid #906949;margin:4px 0}

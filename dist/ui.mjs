@@ -723,6 +723,7 @@ function icon(item) {
 
 function paintTier(el,item) {
   el.style.setProperty('--tier',tiers[item.tier].color);
+  el.dataset.tier=String(item.tier);
 }
 
 const aidenLines=[
@@ -978,6 +979,7 @@ function renderArmory(message = '') {
   const worn = current?.id===item.id;
   const title = node('div');
   title.className = 'item-title';
+  paintTier(title,item);
   const copy = node('div');
   const who = item.owner ? heroClass(item.owner).name : 'All classes';
   copy.append(node('strong',item.name),node('small',tiers[item.tier].name+' · '+slotLabel(item.slot)+' · '+who+(worn?' · Equipped':'')));
@@ -1087,7 +1089,8 @@ function renderWork(compare,item,temper,offer,rank) {
     return;
   }
   if (!enhancing && !offer) {
-    panel.append(node('strong',item.tier===4 ? 'Legendary · Maximum rarity' :
+    panel.append(node('strong',item.tier===5 ? 'Super Legendary · Maximum rarity' :
+      item.tier===4 ? 'Legendary · Maximum rarity' :
       item.tier===3 ? 'Epic · Find legendary gear in the dungeon.' : 'You own every higher forge tier.'));
     if (temper) link('Check enhancement','enhance');
     return;
@@ -1110,6 +1113,7 @@ function renderWork(compare,item,temper,offer,rank) {
     const heading=node('strong',tiers[item.tier].name+' → '+tiers[next.tier].name);
     heading.style.color=tiers[next.tier].color;
     panel.append(heading,node('div',gearDeltas(next,item,profile.enhancements).map(d=>d.text).join(' · ')));
+    if (offer.chance) panel.append(node('small','5% rare find. If it fails, K.A.R.L. stays Legendary; gold is still spent.'));
     if (level>rank.level) {
       panel.append(node('small','Cost · '+cost+'g · Requires forge rank '+level+'. Clear floors to earn XP.'));
       if (temper) link('Check enhancement','enhance');
@@ -1131,10 +1135,12 @@ function renderWork(compare,item,temper,offer,rank) {
   make.className='primary';
   make.addEventListener('click',()=>{
     if (enhancing ? !enhance(profile,item.id) : !forge(profile,selectedClass,item.id)) return;
-    selectedItem=enhancing ? item.id : offer.next.id;
+    const upgraded=enhancing || profile.owned.includes(offer.next.id);
+    selectedItem=enhancing ? item.id : upgraded ? offer.next.id : item.id;
     persist();
     renderArmory(enhancing ? catalog[item.id].name+' +'+temper.level+' · '+temper.gain :
-      'Upgraded to '+tiers[offer.next.tier].name+' '+gearDetails(offer.next,profile.enhancements).name);
+      upgraded ? 'Upgraded to '+tiers[offer.next.tier].name+' '+gearDetails(offer.next,profile.enhancements).name :
+        'The forge failed to awaken K.A.R.L. · Legendary retained');
   });
   panel.append(make);
 }
