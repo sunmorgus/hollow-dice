@@ -506,9 +506,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #slots span {font-size:.69rem;overflow-wrap:anywhere;color:var(--tier,var(--muted))}
 #slots canvas {width:34px;height:34px}
 .ghost {opacity:.32;filter:grayscale(1)}
-.pack-tabs {grid-template-columns:1fr 1fr}
-.pack-tabs button {padding:3px;font-size:.8rem}
-.pack-tabs img {vertical-align:middle;image-rendering:pixelated;margin-right:5px}
+.pack-tabs {grid-template-columns:repeat(4,minmax(0,1fr))}
+.pack-tabs button {min-width:0;padding:2px;font-size:clamp(10px,3vw,14px)}
 .pack-heading {display:flex;align-items:center;justify-content:space-between;color:var(--gold);font-size:.82rem;min-height:34px}
 #all-slots {min-height:30px;padding:3px 9px;font-size:.73rem}
 #pack-tools:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px}
@@ -583,12 +582,9 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .found-gear small,.found-gear span {display:block;color:var(--muted);font-size:.74rem}
 #earnings {max-height:120px;overflow:auto}
 
-#forge {background:#211d29;border:2px solid #805e4e;padding:6px 8px;margin:8px 0;color:var(--muted);font-size:.78rem;display:grid;grid-template-columns:1fr;gap:0 8px;align-items:center}
-#forge>div:first-child {display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;color:var(--gold)}
+#forge {background:#211d29;border:2px solid #805e4e;padding:6px 8px;margin:8px 0;color:var(--muted);font-size:.78rem;}
 .forge-track {background:#110f1a;border:1px solid #906949;margin:4px 0}
 #forge-fill {height:6px;background:linear-gradient(#ffe595 50%,#db8b45 50%)}
-.forge-preview strong {color:var(--tier)}
-.forge-preview button {width:100%;margin-top:5px;font-size:.82rem}
 #stock-info {font-size:.76rem;color:var(--muted);margin:-3px 0 5px}
 #stock-info:not([hidden]) + #stock:not([hidden]) {--tile:62px;grid-template-columns:repeat(4,minmax(0,1fr));max-height:none}
 #stock-info:not([hidden]) + #stock canvas {width:46px;height:46px;margin:0 auto}
@@ -611,7 +607,6 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   #pets button {flex-direction:column;gap:2px;font-size:.7rem}
 }
 
-#forge-supplies {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin:0 0 7px}
 #scrap,.temper strong {color:var(--gold)}
 .item-tile em {position:absolute;bottom:0;left:0;background:#141524eb;color:#ffda82;font-style:normal;font-size:.68rem;padding:1px 2px}
 .temper {padding:8px;border:2px solid #976642;background:linear-gradient(#36292c,#211d29);margin-top:8px;line-height:1.4;color:#aff1cc}
@@ -767,3 +762,22 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   .in-tent #camp,.in-tent #equipment-room {gap:3px}
   .in-tent #pack-tools button,.tent-bar #back-classes,.tent-bar summary {min-height:32px}
 }
+
+/* Rowan keeps each trade on its own tab. */
+.at-forge #camp-back {min-height:36px;margin-bottom:6px}
+.at-forge .pack-tabs [aria-pressed=true] {color:var(--gold);border-color:var(--gold);background:#573d32}
+#rowan-tip {display:flex;gap:9px;align-items:center;background:#181622;padding:6px;margin-top:6px;font-size:.82rem;line-height:1.3}
+#rowan-tip img {object-fit:cover;image-rendering:pixelated;flex:none}
+#forge {display:block;margin:0 0 5px}
+#forge summary {cursor:pointer;color:var(--gold)}
+#forge summary::after {content:'Details';float:right;color:var(--muted)}
+#forge[open] summary::after {content:'Hide'}
+#forge-result:not(:empty) {font-size:.82rem;color:#a4ffd1;text-align:center;padding:5px}
+#return-project {width:100%;font-size:.84rem}
+.at-forge #slots button {min-height:56px}
+.at-forge #slots :is(span,small) {display:none}
+.at-forge #stock:not([hidden]) {--tile:clamp(50px,15vw,72px);grid-template-columns:repeat(5,minmax(0,1fr))}
+.at-forge #stock-info:not([hidden]) + #stock {grid-template-columns:repeat(4,minmax(0,1fr))}
+.at-forge .temper strong {display:block}
+.at-forge .temper button {margin-bottom:0}
+.at-forge .item-controls .quiet {font-size:.76rem;color:var(--muted)}

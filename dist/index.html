@@ -237,16 +237,21 @@
           </div>
         </div>
         <div id="smith-room">
-          <div class="pack-tabs">
-            <button id="shop-tab"><img src="rowan.webp" alt="" width="30" height="30">Buy gear</button>
-            <button id="upgrade-gear" aria-controls="stock compare">Forge gear</button>
+          <div class="pack-tabs" role="group" aria-label="Forge actions">
+            <button id="shop-tab">Buy</button>
+            <button id="enhance-gear">Enhance</button>
+            <button id="upgrade-gear">Upgrade</button>
+            <button id="salvage-gear">Salvage</button>
           </div>
-          <div id="forge">
-            <div><strong id="forge-level"></strong><span id="forge-xp"></span></div>
+          <div id="rowan-tip"><img src="rowan.webp" alt="Rowan" width="44" height="44"><span id="forge-guide"></span></div>
+          <details id="forge">
+            <summary><strong id="forge-level"></strong> · <span id="scrap"></span></summary>
+            <span id="forge-xp"></span>
             <div class="forge-track"><div id="forge-fill"></div></div>
             <span id="forge-next"></span>
-          </div>
-          <div id="forge-supplies"><span id="scrap"></span><span>Salvage in Hero’s tent</span></div>
+          </details>
+          <button class="quiet" id="return-project" hidden></button>
+          <div id="forge-result" role="status"></div>
         </div>
         <div id="slots" aria-label="Equipped gear and slot filters"></div>
         <div id="gear-browser">
