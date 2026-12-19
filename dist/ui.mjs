@@ -682,7 +682,7 @@ function visitCamp(room,itemId=null) {
   classPicker.classList.toggle('in-tent',room==='hero');
   const hub=room==='hub', hero=room==='hero', smith=room==='smith';
   const name=heroClass(selectedClass).name;
-  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? 'Skill Tent' : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : "Cole's Kennel";
+  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : "Cole's Kennel";
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-back').hidden=hub;
@@ -956,7 +956,7 @@ function renderArmory(message = '') {
   const inventory=tab==='inventory';
   if (inventory) {
     byId('wallet').classList.toggle('large-gold',profile.gold>=100000);
-    byId('open-skills').textContent='Skill Tent · '+masterySummary();
+    byId('open-skills').textContent="Riley's Skill Mastery · "+masterySummary();
     byId('tent-hp').textContent='HP '+stats.health+'/'+stats.health;
     byId('tent-def').textContent='DEF '+stats.defense;
     const group=['Armor','Helm'].includes(selectedSlot) ? 'Arm' : selectedSlot;
