@@ -1,3 +1,4 @@
+import {drawClearing} from './camp.mjs';
 import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from "./game.mjs";
 
 const shades = {
@@ -1597,4 +1598,8 @@ export function drawCamp(canvas,id,pet='husky') {
   ctx.drawImage(hero,76-Math.floor(hero.width/2),55-hero.height);
   const friend = spriteImage(pet,1,-1,0,false);
   ctx.drawImage(friend,123,55-friend.height);
+}
+
+export function drawCampsite(canvas,id,pet) {
+  drawClearing(canvas.getContext('2d'),spriteImage(id,1,1,0,false),spriteImage(pet,1,-1,0,false));
 }

@@ -476,7 +476,6 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #camp-stats {color:var(--ink)}
 .coin {width:12px;height:14px;background:#f1b445;border:2px solid #ffda83;box-shadow:inset 2px 0 #ad5f37;clip-path:polygon(25% 0,75% 0,75% 14%,100% 14%,100% 86%,75% 86%,75% 100%,25% 100%,25% 86%,0 86%,0 14%,25% 14%)}
 #camp-status {text-align:center;font-size:.8rem;color:var(--gold);margin:6px 0}
-.camp-actions {display:grid;grid-template-columns:1fr 1.6fr;gap:7px}
 #shop-gear {margin-top:8px;border:2px solid #805e4e;background:#201c2a}
 #shop-gear summary {cursor:pointer;color:var(--gold);padding:10px;line-height:1.4;background:linear-gradient(#40303a,#2b2331)}
 #gear-loadout,#shop-loadout {
@@ -584,8 +583,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .found-gear small,.found-gear span {display:block;color:var(--muted);font-size:.74rem}
 #earnings {max-height:120px;overflow:auto}
 
-#forge {background:#211d29;border:2px solid #805e4e;padding:6px 8px;margin:8px 0;color:var(--muted);font-size:.78rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center}
-#upgrade-gear {grid-column:2;grid-row:1/4;padding:4px 7px;font-size:.8rem;color:var(--gold)}
+#forge {background:#211d29;border:2px solid #805e4e;padding:6px 8px;margin:8px 0;color:var(--muted);font-size:.78rem;display:grid;grid-template-columns:1fr;gap:0 8px;align-items:center}
 #forge>div:first-child {display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;color:var(--gold)}
 .forge-track {background:#110f1a;border:1px solid #906949;margin:4px 0}
 #forge-fill {height:6px;background:linear-gradient(#ffe595 50%,#db8b45 50%)}
@@ -623,3 +621,44 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .temper-track .filled {background:linear-gradient(#ffe594 50%,#d88336 50%)}
 .temper-track .next {background:#935d39}
 .temper button {width:100%;font-size:.83rem;margin:6px 0;padding:6px 2px}
+
+#camp [hidden] {display:none}
+#camp .shop-header {margin-bottom:7px}
+#camp-title {font-size:clamp(1rem,4.5vw,1.32rem)}
+#camp-status:empty {display:none}
+#camp-back,#back-classes,.forge-link,#descend {width:100%}
+#camp-back {position:sticky;top:0;z-index:3;margin-bottom:9px;font-size:.85rem}
+#party {text-align:center;color:var(--ink);margin:8px 0;font-size:.92rem}
+.camp-map {
+  position:relative;width:min(100%,calc((100dvh - 188px) * .8276));min-width:min(100%,286px);
+  margin:auto;aspect-ratio:240/290;container-type:inline-size;
+  box-shadow:0 0 0 2px #131421,0 0 0 3px #5f5a54;overflow:hidden;
+}
+#clearing {position:absolute;inset:0}
+#camp-hub .camp-map .place {
+  position:absolute;display:flex;align-items:flex-end;justify-content:center;
+  width:41%;height:27%;padding:0;border:none;box-shadow:none;background:transparent;
+  font-size:clamp(.72rem,3.6cqi,1rem);opacity:1;
+}
+.place span {
+  background:#302533;border:2px solid #dba266;color:#ffdf99;line-height:1.15;
+  text-shadow:1px 2px #0c1018;padding:4px 6px;white-space:nowrap;
+  box-shadow:0 2px 0 2px #161525,inset 0 -3px #1c1828,inset 0 2px #624039;
+}
+.place:disabled span {background:#1d2430;border-color:#798287;color:#ccd3c5;box-shadow:0 2px 0 2px #101321}
+.place small {display:block;font-size:.8em;color:#acaec3;margin-top:2px}
+.place:is(:hover,:focus-visible):enabled span {border-color:#fff5bb;color:#fff7ca;transform:translateY(-2px)}
+.place:enabled:active span {transform:translateY(1px)}
+#visit-hero {top:3%;left:29.5%}
+#visit-smith,#visit-kennel {top:27%}
+#visit-smith,#visit-games {left:1%}
+#visit-kennel,#visit-garden {right:1%}
+#visit-games,#visit-garden {bottom:4%}
+.tent-hero {display:flex;align-items:center;gap:10px;background:#171822;border:2px solid #664950;padding:6px}
+.tent-hero canvas {width:22%;height:auto}
+.tent-hero strong {color:var(--gold)}
+.tent-hero :is(#camp-stats,#camp-skill) {text-align:left;font-size:.78rem}
+#back-classes,.forge-link {margin-top:6px;font-size:.8rem}
+#kennel-room #pets button {flex-direction:column;font-size:.8rem}
+#kennel-room #pets canvas {width:min(64px,90%);height:auto}
+#kennel-room #camp-view {max-height:none;height:auto}

@@ -2,7 +2,7 @@ import { drawItem } from './item-art.mjs';
 import { enhance, enhancementOffer, enhancementLevel, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, inventoryItems, tiers, salvage, salvageValue, finishRun, bank, bonuses, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear } from './game.mjs';
-import { drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
+import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
 const elements = new Map();
 const byId = id => {
@@ -527,7 +527,50 @@ function chooseClass() {
   byId('class-title').focus({preventScroll:true});
 }
 
-let selectedClass, selectedSlot, selectedItem, tab;
+let selectedClass, selectedSlot, selectedItem, tab, campRoom, recentDrop;
+function visitCamp(room,itemId=null) {
+  campRoom=room;
+  const hub=room==='hub', hero=room==='hero', smith=room==='smith';
+  const name=heroClass(selectedClass).name;
+  byId('camp-title').textContent=hub ? 'Camp' : hero ? 'Hero’s tent' : smith ? 'Rowan’s forge' : 'Kennel';
+  byId('wallet').textContent=profile.gold+' gold';
+  byId('camp-hub').hidden=!hub;
+  byId('camp-back').hidden=hub;
+  byId('kennel-room').hidden=room!=='kennel';
+  byId('equipment-room').hidden=!hero && !smith;
+  byId('hero-room').hidden=!hero;
+  byId('smith-room').hidden=!smith;
+  byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' : '';
+  if (hub) {
+    drawCampsite(byId('clearing'),selectedClass,profile.pet);
+    byId('party').textContent=name+' · '+companions[profile.pet].name;
+  } else if (room==='kennel') {
+    renderPet();
+    greet('pet-greeting','resume');
+  } else {
+    selectedSlot=null;
+    selectedItem=itemId ?? (hero ? recentDrop : null);
+    tab=hero ? 'inventory' : itemId ? 'upgrade' : 'shop';
+    if (hero) {
+      byId('tent-class').textContent=name;
+      drawClassPortrait(byId('tent-portrait'),selectedClass);
+      recentDrop=null;
+    }
+    renderArmory();
+  }
+  classPicker.scrollTop=0;
+  byId('camp-title').focus({preventScroll:true});
+}
+for (const room of ['hero','kennel','smith']) {
+  byId('visit-'+room).addEventListener('click',()=>visitCamp(room));
+}
+byId('camp-back').addEventListener('click',()=>visitCamp('hub'));
+classPicker.addEventListener('cancel',event=>{
+  if (!byId('camp').hidden && campRoom!=='hub') {
+    event.preventDefault();
+    visitCamp('hub');
+  }
+});
 
 function returnToCamp() {
   const drops = run.phase==='lost' ? run.drops : null;
@@ -566,6 +609,7 @@ for (const [id,pet] of Object.entries(companions)) {
     profile.pet = id;
     persist();
     renderPet();
+    greet('pet-greeting','resume');
     if (screen!=='play') greet('run-companion',screen);
     byId('camp-status').textContent = storageFailed ? 'Storage unavailable. Changes last only this session.' : pet.name+' joined you.';
     invalidateScene();
@@ -576,19 +620,13 @@ for (const [id,pet] of Object.entries(companions)) {
 function openCamp(id,drops=null) {
   profile.lastClass = id;
   selectedClass = id;
-  selectedSlot = null;
-  selectedItem = drops?.filter(id=>profile.owned.includes(id)).sort((a,b)=>catalog[b].tier-catalog[a].tier)[0] ?? null;
-  tab = 'inventory';
+  recentDrop = drops?.filter(id=>profile.owned.includes(id)).sort((a,b)=>catalog[b].tier-catalog[a].tier)[0] ?? null;
   byId('choose-hero').hidden = true;
   byId('camp').hidden = false;
   classPicker.setAttribute('aria-labelledby','camp-title');
-  byId('camp-title').textContent = heroClass(id).name+' camp';
   if (!classPicker.open) classPicker.showModal();
   persist();
-  renderPet();
-  renderArmory();
-  classPicker.scrollTop = 0;
-  byId('camp-title').focus({preventScroll:true});
+  visitCamp('hub');
 }
 
 function node(tag,text = '') {
@@ -616,9 +654,8 @@ function changeTab(next) {
 }
 byId('upgrade-gear').addEventListener('click',()=>{
   changeTab('upgrade');
-  byId('forge').scrollIntoView({block:'start'});
+  classPicker.scrollTop=0;
 });
-byId('inventory-tab').addEventListener('click',()=>changeTab('inventory'));
 byId('shop-tab').addEventListener('click',()=>changeTab('shop'));
 byId('all-slots').addEventListener('click',()=>changeTab(tab));
 
@@ -661,7 +698,6 @@ byId('confirm-salvage').addEventListener('click',()=>{
   salvageDialog.close();
   persist();
   renderArmory('Salvaged '+count+' · +'+gold+' gold · +'+(item ? scrapValue(item) : count)+' scrap');
-  byId('inventory-tab').focus({preventScroll:true});
 });
 
 function renderArmory(message = '') {
@@ -677,8 +713,6 @@ function renderArmory(message = '') {
   const upgrading = tab === 'upgrade';
   const stash = tab !== 'shop';
   byId('upgrade-gear').setAttribute('aria-pressed',String(upgrading));
-  byId('inventory-tab').textContent = 'Inventory · '+profile.owned.length;
-  byId('inventory-tab').setAttribute('aria-pressed',String(tab==='inventory'));
   byId('shop-tab').setAttribute('aria-pressed',String(!stash));
   byId('all-slots').hidden = !selectedSlot;
   const rank=forgeRank(profile);
@@ -730,7 +764,7 @@ function renderArmory(message = '') {
     button.setAttribute('aria-pressed',String(slot === selectedSlot));
     button.addEventListener('click',() => {
       selectedSlot = slot === selectedSlot ? null : slot;
-      if (selectedSlot && button.classList.contains('upgrade-ready')) tab='upgrade';
+      if (selectedSlot && button.classList.contains('upgrade-ready') && campRoom==='smith') tab='upgrade';
       selectedItem = selectedSlot && tab!=='shop' ? item?.id : null;
       renderArmory();
       byId('slots').children[slots.indexOf(slot)].focus({preventScroll:true});
@@ -839,6 +873,16 @@ function renderArmory(message = '') {
     controls.append(sell);
   }
   if (!upgrading) compare.append(controls);
+  if (!upgrading) {
+    if (usable && (tempers.has(item.id) || offers.has(item.id))) {
+      const shortcut=node('button',stash ? 'Visit Rowan’s forge' : 'Forge this item');
+      shortcut.className='forge-link';
+      shortcut.addEventListener('click',()=>visitCamp('smith',item.id));
+      compare.append(shortcut);
+    }
+    if (!owned && profile.gold<item.cost) compare.append(node('small','Need '+(item.cost-profile.gold)+' more gold'));
+    return;
+  }
   const temper=tempers.get(item.id);
   if (temper) {
     const panel=node('div');
@@ -862,7 +906,7 @@ function renderArmory(message = '') {
     });
     panel.append(make);
     if (profile.gold<temper.gold) panel.append(node('small','Need '+(temper.gold-profile.gold)+' more gold.'));
-    if (profile.scrap<temper.scrap) panel.append(node('small','Salvage gear in Inventory for scrap.'));
+    if (profile.scrap<temper.scrap) panel.append(node('small','Salvage gear in the hero’s tent for scrap.'));
     panel.append(node('small','Permanent across rarities. Keeps your loadout.'));
     compare.append(panel);
   } else if (owned && usable) compare.append(node('small','+10 · Fully enhanced'));
@@ -885,7 +929,7 @@ function renderArmory(message = '') {
         make.disabled=shortfall>0;
         make.addEventListener('click',()=>{
           if (!forge(profile,selectedClass,item.id,equipNow)) return;
-          tab='inventory';
+          tab='upgrade';
           selectedItem=next.id;
           persist();
           const result=equipNow ? ' equipped. Original kept.' : ' added to inventory. Gear unchanged.';
@@ -901,7 +945,7 @@ function renderArmory(message = '') {
       item.tier===3 ? 'Epic · Forge limit. Legendary gear only drops in the dungeon.' :
       'You already own the higher forge tiers.'));
   }
-  if (!owned && profile.gold < item.cost) compare.append(node('small','Need '+(item.cost-profile.gold)+' more gold'));
+
 }
 
 byId('back-classes').addEventListener('click',chooseClass);

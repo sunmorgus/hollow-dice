@@ -115,12 +115,12 @@
       <p>Gravecallers automatically roll for each revival and need 4–6 to succeed. On the first boss spell, Auto roll picks one of two tactics at random, skips Mend at full HP, rolls the die and continues combat. Turn it off to pause, choose a tactic and roll yourself. A 1 backfires and costs HP, a 2 has no effect, and 3–6 activate the tactic.</p>
       <p>The Amazon’s Storm Recurve can fire a second arrow at another enemy in range. Multishot rolls accuracy and damage separately for each arrow. Both arrows share one Burn charge.</p>
       <p>Each first kill in a room has a 25% chance to drop a corpse, up to one per room. Turn Auto roll off to pause and roll for your skill. A 4–6 activates it. Shout grants the Barbarian +3 attack for the next five swings, including misses. The Amazon’s Burn adds five fire arrows with +3 attack each. Each shot uses one, even on a miss. The Necromancer raises a 3 HP minion that stays until slain. Another successful Raise restores its health. With an Uncommon or better Pact Seal, entering a boss floor raises a minion or fully heals the one you have. Enemy rolls are always automatic.</p>
-      <p>Choose a class to visit camp before a run. Tap a pet under the campfire to choose your companion. Pets follow you without changing combat stats. Spend gold at Rowan’s armory. Purchases equip immediately and stay in your stash. Each class remembers its own gear. Shared pieces can be worn by all four classes at once. Gold and gear are saved in this browser.</p>
+      <p>Choose a class to visit camp before a run. Visit the kennel to choose a pet. Open the hero’s tent to change class, equip gear or salvage items. Visit Rowan’s forge to buy, upgrade or enhance gear. Pets follow you without changing combat stats. The greenhouse will offer potions in a future update. Purchases equip immediately and stay in your stash. Each class remembers its own gear. Shared pieces can be worn by all four classes at once. Gold and gear are saved in this browser.</p>
       <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. “Picked up” marks new loot. “Gear effect” shows when an item triggers. Check Gear for passive bonuses and this run’s finds. Gear goes to your shared inventory when the run ends.</p>
       <p>At camp, tap an item to compare it with your equipped gear. E marks equipped pieces. Tap a slot to filter. Sort by rarity or salvage Commons for 15 gold each. A slot filter limits bulk salvage to that slot. One copy of everything worn by any class is protected. Rowan offers two items per slot, from Common to Epic. Stock changes after each run. Legendary gear only drops in the dungeon.</p>
-      <p>After defeat you keep your gold and drops, and Rowan earns 1 forge XP per cleared floor. Choosing End run in the menu forfeits this run’s rewards. All classes share the forge. A gold chevron marks upgrades you can afford now. At 10, 30 and 65 XP, tap Upgrade gear at camp and select an item to forge an Uncommon, Rare or Epic version for gold. Upgrade only adds the new item to your inventory. Upgrade &amp; equip also puts it on your hero. Both options keep the original. At 30 XP every slot has a Rare or better offer. At 120 XP each slot has an Epic.</p>
-      <p>At camp, select Upgrade gear → Enhance to spend gold and scrap. All rarities go to +10. Extra bonuses unlock at +3, +6 and +10. Each upgrade applies to every rarity of that item across classes and keeps your current loadout. Scrap stays in camp between runs.</p>
-      <p>Salvage unwanted gear in Inventory for gold and scrap. Common gear yields 1 scrap, Uncommon 2, Rare 4, Epic 7 and Legendary 12. Rowan protects your last copy of equipped or enhanced gear.</p>
+      <p>After defeat you keep your gold and drops, and Rowan earns 1 forge XP per cleared floor. Choosing End run in the menu forfeits this run’s rewards. All classes share the forge. A gold chevron marks upgrades you can afford now. At 10, 30 and 65 XP, tap Forge gear at Rowan’s forge and select an item to forge an Uncommon, Rare or Epic version for gold. Upgrade only adds the new item to your inventory. Upgrade &amp; equip also puts it on your hero. Both options keep the original. At 30 XP every slot has a Rare or better offer. At 120 XP each slot has an Epic.</p>
+      <p>At Rowan’s forge, select Forge gear → Enhance to spend gold and scrap. All rarities go to +10. Extra bonuses unlock at +3, +6 and +10. Each upgrade applies to every rarity of that item across classes and keeps your current loadout. Scrap stays in camp between runs.</p>
+      <p>Salvage unwanted gear in the hero’s tent for gold and scrap. Common gear yields 1 scrap, Uncommon 2, Rare 4, Epic 7 and Legendary 12. Rowan protects your last copy of equipped or enhanced gear.</p>
       <p>Every chest contains 1 material. After floors 4, 8, 12, and every fourth floor after that, spend materials on gear upgrades or save them for later.</p>
       <button class="primary">Back to menu</button>
     </form>
@@ -196,36 +196,56 @@
         <h2 id="camp-title" tabindex="-1">Camp</h2>
         <span class="balance"><span class="coin" aria-hidden="true"></span><strong id="wallet"></strong></span>
       </header>
-      <canvas id="camp-view" width="200" height="64" aria-label="Your hero and Thteve by the campfire"></canvas>
-      <div id="pets" role="group" aria-label="Choose a pet"></div>
-      <div id="camp-stats"></div>
-      <div id="camp-skill"></div>
-      <div id="slots" aria-label="Equipped gear and slot filters"></div>
-      <div id="forge">
-        <div><strong id="forge-level"></strong><span id="forge-xp"></span></div>
-        <div class="forge-track"><div id="forge-fill"></div></div>
-        <span id="forge-next"></span>
-        <button type="button" id="upgrade-gear" aria-controls="stock compare">Upgrade gear</button>
-      </div>
-      <div id="forge-supplies"><span id="scrap"></span><span>Salvage gear for scrap</span></div>
-      <div class="pack-tabs">
-        <button id="inventory-tab">Inventory</button>
-        <button id="shop-tab"><img src="rowan.webp" alt="" width="30" height="30">Rowan’s shop</button>
-      </div>
-      <div class="pack-heading"><span id="filter-title"></span><button id="all-slots">Show all</button></div>
-      <div id="pack-tools" hidden>
-        <button id="sort-rarity" class="quiet">Sort · Rarest first</button>
-        <button id="sell-commons" class="quiet" aria-haspopup="dialog">Salvage Commons</button>
-      </div>
-      <div id="stock-info" hidden>New stock after each run</div>
-      <div id="stock" aria-label="Item grid"></div>
-      <p id="empty-stash" hidden></p>
-      <div id="compare" aria-live="polite" hidden></div>
-      <div id="camp-status" role="status">Buy once. Equip for free.</div>
-      <div class="camp-actions">
-        <button id="back-classes">Classes</button>
+      <button class="quiet" id="camp-back" hidden>Back to camp</button>
+      <div id="camp-hub">
+        <div class="camp-map">
+          <canvas id="clearing" width="240" height="290" aria-hidden="true"></canvas>
+          <button class="place" id="visit-hero"><span>Hero’s tent</span></button>
+          <button class="place" id="visit-smith"><span>Rowan’s forge</span></button>
+          <button class="place" id="visit-kennel"><span>Kennel</span></button>
+          <button class="place" id="visit-games" disabled><span>Gambling tent<small>Coming soon</small></span></button>
+          <button class="place" id="visit-garden" disabled><span>Greenhouse<small>Coming soon</small></span></button>
+        </div>
+        <div id="party"></div>
         <button id="descend" class="primary">Enter dungeon</button>
       </div>
+      <div id="kennel-room" hidden>
+        <canvas id="camp-view" width="200" height="64" aria-label="Your companions"></canvas>
+        <div id="pets" role="group" aria-label="Choose a pet"></div>
+        <div id="pet-greeting" class="companion"></div>
+      </div>
+      <div id="equipment-room" hidden>
+        <div id="hero-room">
+          <div class="tent-hero">
+            <canvas id="tent-portrait" width="112" height="112" aria-hidden="true"></canvas>
+            <div><strong id="tent-class"></strong><div id="camp-stats"></div><div id="camp-skill"></div></div>
+          </div>
+          <button id="back-classes" class="quiet">Change class</button>
+        </div>
+        <div id="smith-room">
+          <div class="pack-tabs">
+            <button id="shop-tab"><img src="rowan.webp" alt="" width="30" height="30">Buy gear</button>
+            <button id="upgrade-gear" aria-controls="stock compare">Forge gear</button>
+          </div>
+          <div id="forge">
+            <div><strong id="forge-level"></strong><span id="forge-xp"></span></div>
+            <div class="forge-track"><div id="forge-fill"></div></div>
+            <span id="forge-next"></span>
+          </div>
+          <div id="forge-supplies"><span id="scrap"></span><span>Salvage in Hero’s tent</span></div>
+        </div>
+        <div id="slots" aria-label="Equipped gear and slot filters"></div>
+        <div class="pack-heading"><span id="filter-title"></span><button id="all-slots">Show all</button></div>
+        <div id="pack-tools" hidden>
+          <button id="sort-rarity" class="quiet">Sort · Rarest first</button>
+          <button id="sell-commons" class="quiet" aria-haspopup="dialog">Salvage Commons</button>
+        </div>
+        <div id="stock-info" hidden>New stock after each run</div>
+        <div id="stock" aria-label="Item grid"></div>
+        <p id="empty-stash" hidden></p>
+        <div id="compare" aria-live="polite" hidden></div>
+      </div>
+      <div id="camp-status" role="status"></div>
     </section>
   </dialog>
   <dialog id="salvage-dialog" aria-labelledby="salvage-title" aria-describedby="salvage-summary salvage-warning">
