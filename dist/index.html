@@ -55,7 +55,20 @@
         <div><strong id="skill-name"></strong><div id="skill-detail"></div></div>
       </div>
       <div id="loot-toast" hidden role="status"></div>
-      <button type="button" class="quiet auto-roll" id="auto-roll" aria-pressed="true">Auto roll ON</button>
+      <div class="dungeon-controls">
+        <button type="button" class="quiet auto-roll" id="auto-roll" aria-pressed="true">Auto roll ON</button>
+        <div id="potion-belt" class="potion-belt" role="group" aria-label="Crafted potions" hidden>
+          <button type="button" class="potion-slot" id="potion-mend" data-potion="mend" aria-label="Use Mellow Haze">
+            <canvas id="potion-art-mend" width="16" height="16" aria-hidden="true"></canvas><span>Mellow Haze</span><b id="potion-count-mend">0</b>
+          </button>
+          <button type="button" class="potion-slot" id="potion-ward" data-potion="ward" aria-label="Use Amber Ward">
+            <canvas id="potion-art-ward" width="16" height="16" aria-hidden="true"></canvas><span>Amber Ward</span><b id="potion-count-ward">0</b>
+          </button>
+          <button type="button" class="potion-slot" id="potion-munchie" data-potion="munchie" aria-label="Use Munchie Mix">
+            <canvas id="potion-art-munchie" width="16" height="16" aria-hidden="true"></canvas><span>Munchie Mix</span><b id="potion-count-munchie">0</b>
+          </button>
+        </div>
+      </div>
       <div id="overlay" class="overlay">
         <div class="overlay-content">
           <canvas id="killer-portrait" width="112" height="112" aria-hidden="true" hidden></canvas>
@@ -69,17 +82,6 @@
       </div>
     </section>
     <div class="toolbar">
-      <div id="potion-belt" class="potion-belt" role="group" aria-label="Crafted potions" hidden>
-        <button type="button" class="potion-slot" id="potion-mend" data-potion="mend" aria-label="Use Mellow Haze">
-          <canvas id="potion-art-mend" width="16" height="16" aria-hidden="true"></canvas><span>Mellow Haze</span><b id="potion-count-mend">0</b>
-        </button>
-        <button type="button" class="potion-slot" id="potion-ward" data-potion="ward" aria-label="Use Amber Ward">
-          <canvas id="potion-art-ward" width="16" height="16" aria-hidden="true"></canvas><span>Amber Ward</span><b id="potion-count-ward">0</b>
-        </button>
-        <button type="button" class="potion-slot" id="potion-munchie" data-potion="munchie" aria-label="Use Munchie Mix">
-          <canvas id="potion-art-munchie" width="16" height="16" aria-hidden="true"></canvas><span>Munchie Mix</span><b id="potion-count-munchie">0</b>
-        </button>
-      </div>
       <div class="report">
         <div id="activity" aria-live="polite">Ready to descend</div>
         <div class="record">

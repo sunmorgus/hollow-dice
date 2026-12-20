@@ -471,7 +471,12 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 }
 @media(prefers-reduced-motion:reduce) {.is-rolling .rolled-die {animation:none}}
 
-#auto-roll {position:absolute;bottom:8px;left:8px;font-size:.8rem}
+.dungeon-controls {
+  position:absolute;bottom:8px;left:8px;right:8px;
+  display:flex;align-items:center;gap:5px;pointer-events:none;
+}
+.dungeon-controls button {pointer-events:auto}
+#auto-roll {position:static;flex:none;font-size:.8rem;white-space:nowrap}
 .auto-roll[aria-pressed="false"] {border-color:var(--gold);color:var(--gold)}
 #skill-banner:not([hidden]) {
   position:absolute;top:10px;left:50%;transform:translateX(-50%);
@@ -958,24 +963,29 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 }
 
 
-/* The potion belt lives below the dungeon, not over the map or dice controls. */
-.toolbar {flex-direction:column;align-items:stretch;gap:6px}
-.potion-belt:not([hidden]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+/* Compact graphic-only potion belt beside Auto Roll, over the dungeon. */
+.potion-belt:not([hidden]) {display:flex;gap:4px;align-items:center}
 .potion-slot {
-  position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;
-  min-height:48px;padding:4px 8px;text-transform:none;white-space:nowrap;
-  background:linear-gradient(#292b3b,#171b29);border-color:var(--potion-color);
+  position:relative;display:grid;place-items:center;flex:none;
+  width:48px;height:44px;min-height:44px;padding:2px 5px;text-transform:none;
+  background:linear-gradient(#292b3bf2,#171b29f2);border-color:var(--potion-color);
 }
 .potion-slot[data-potion="mend"] {--potion-color:#bc91ec}
 .potion-slot[data-potion="ward"] {--potion-color:#ecb35e}
 .potion-slot[data-potion="munchie"] {--potion-color:#89d684}
-.potion-slot canvas {width:40px;height:40px;flex:none;image-rendering:pixelated}
-.potion-slot span {font-size:clamp(.7rem,1.6vw,.95rem);overflow:hidden;text-overflow:ellipsis}
-.potion-slot b {font-size:.9rem;color:var(--potion-color);padding:2px 4px;background:#101420;border:1px solid currentColor;min-width:22px;text-align:center}
+.potion-slot canvas {width:32px;height:32px;image-rendering:pixelated}
+.potion-slot span {display:none}
+.potion-slot b {
+  position:absolute;top:1px;right:1px;font-size:.75rem;line-height:1.1;
+  color:var(--potion-color);padding:1px 3px;background:#101420;
+  border:1px solid currentColor;min-width:17px;text-align:center
+}
 .potion-slot:disabled {opacity:.65}
+#depth-label:not([hidden]) {max-width:calc(100% - 320px)}
 @media(max-width:600px) {
-  .potion-slot {flex-direction:column;gap:0;padding:3px 21px 3px 4px;min-height:60px}
-  .potion-slot canvas {width:32px;height:32px}
-  .potion-slot span {font-size:.68rem;max-width:100%}
-  .potion-slot b {position:absolute;top:5px;right:5px;font-size:.78rem;min-width:18px;padding:0 2px}
+  #depth-label:not([hidden]) {bottom:58px;max-width:calc(100% - 18px)}
+  #auto-roll {font-size:.72rem;padding-inline:6px}
+  .dungeon-controls {gap:4px}
+  .potion-belt:not([hidden]) {gap:3px}
+  .potion-slot {width:44px;min-width:44px;padding:2px}
 }
