@@ -40,6 +40,8 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
             floor: call.getInt("floor") ?? 1,
             phase: phase,
             walkFrame: call.getInt("walkFrame"),
+            petID: call.getString("petID"),
+            isBoss: call.getBool("isBoss"),
             paused: call.getBool("paused") ?? false,
             potionAvailable: call.getBool("potionAvailable") ?? false
         )

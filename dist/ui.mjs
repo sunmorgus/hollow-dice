@@ -183,6 +183,8 @@ function liveActivityState() {
   else if (enemy) phase='combat';
   return {
     heroClass:heroName,
+    petID:run.petSkill?.id ?? profile.pet,
+    isBoss:enemy?.kind==='boss',
     heroHp:Math.max(0,Math.round(run.hp ?? 0)),
     heroMaxHp:Math.max(1,Math.round(run.maxHp ?? 1)),
     enemyName,
@@ -241,7 +243,8 @@ function syncLiveActivity(force=false) {
 const liveActivityPlugin=liveActivity.plugin();
 if (liveActivityPlugin?.addListener) {
   liveActivityPlugin.addListener('activityAction',action=>{
-    if (action?.action==='pause') openMenu();
+    if (action?.action==='pause' && !menu.open) openMenu();
+    if (action?.action==='resume' && menu.open) menu.close();
     if (action?.action==='potion') {
       openMenu();
       const available=!!(run.potionInventory?.mend || run.potionInventory?.ward || run.potionInventory?.munchie);

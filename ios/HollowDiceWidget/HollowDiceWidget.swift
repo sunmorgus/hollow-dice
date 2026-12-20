@@ -1,435 +1,307 @@
-import WidgetKit
-import SwiftUI
 import ActivityKit
+import SwiftUI
+import UIKit
+import WidgetKit
 
-@available(iOS 16.1, *)
-private struct PixelArtSpriteView: View {
+private let gold = Color(red: 1, green: 0.81, blue: 0.39)
+private let ruby = Color(red: 1, green: 0.24, blue: 0.32)
+private let violet = Color(red: 0.72, green: 0.41, blue: 1)
+
+// Render at one physical pixel per cell. WidgetKit can snapshot a static
+// image, and nearest-neighbor scaling keeps the outline clean at either size.
+private struct Sprite: View {
     let rows: [String]
-    let palette: [Character: Color]
+    var accent: UInt32 = 0xe83a42
+    var shade: UInt32 = 0x891934
 
-    var body: some View {
-        Canvas { context, size in
-            let pixels = rows.map { Array($0) }
-            let columns = max(pixels.map(\.count).max() ?? 1, 1)
-            let rowCount = max(pixels.count, 1)
-            let cell = min(size.width / CGFloat(columns), size.height / CGFloat(rowCount))
-            let originX = (size.width - CGFloat(columns) * cell) / 2
-            let originY = (size.height - CGFloat(rowCount) * cell) / 2
-
-            for (rowIndex, row) in pixels.enumerated() {
-                for (columnIndex, pixel) in row.enumerated() {
-                    guard let color = palette[pixel] else { continue }
-                    let rect = CGRect(
-                        x: originX + CGFloat(columnIndex) * cell,
-                        y: originY + CGFloat(rowIndex) * cell,
-                        width: cell,
-                        height: cell
-                    )
-                    context.fill(Path(rect), with: .color(color))
+    private var bitmap: UIImage {
+        let palette: [Character: UInt32] = [
+            "k": 0x100e1e, "d": 0x363552, "s": 0x72799b, "l": 0xb3cce7,
+            "w": 0xfffaed, "g": 0xffc34d, "o": 0xef6925, "b": 0x88462c,
+            "a": accent, "h": shade, "m": 0x55ffac, "t": 0x128773,
+            "p": 0xc78aff, "v": 0x773cd1, "u": 0x39206b
+        ]
+        let size = CGSize(width: CGFloat(rows.map(\.count).max() ?? 1), height: CGFloat(rows.count))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            for (y, row) in rows.enumerated() {
+                for (x, key) in row.enumerated() {
+                    guard let rgb = palette[key] else { continue }
+                    UIColor(red: CGFloat(rgb >> 16) / 255,
+                            green: CGFloat((rgb >> 8) & 255) / 255,
+                            blue: CGFloat(rgb & 255) / 255, alpha: 1).setFill()
+                    renderer.fill(CGRect(x: x, y: y, width: 1, height: 1))
                 }
             }
         }
-        .accessibilityHidden(true)
+    }
+
+    var body: some View {
+        Image(uiImage: bitmap).renderingMode(.original)
+            .resizable().interpolation(.none).scaledToFit().accessibilityHidden(true)
+    }
+}
+
+private let helm = [
+    "..haaaa....",
+    ".haaooaa...",
+    ".ah..hag...",
+    "....sllwl..",
+    "...slwwlll.",
+    "...sllsssss",
+    "...dskkkkkk",
+    "...dsllwlwl",
+    "....dlslsls",
+    ".....dsssd."
+]
+
+private func hero(_ name: String, portrait: Bool = false) -> Sprite {
+    let body = [
+        "..aahgllgs....lw",
+        ".ahslwsslls..lw.",
+        ".hdslslgdssglw..",
+        ".h.ddgggd..gg...",
+        "ah.slsdls.s..g..",
+        "...ds..ds.......",
+        "..slls.slls....."
+    ]
+    let rows = portrait ? helm : helm + body
+    switch name.lowercased() {
+    case "amazon": return Sprite(rows: rows, accent: 0x52e79d, shade: 0x197758)
+    case "barbarian": return Sprite(rows: rows, accent: 0xff9a36, shade: 0xa64420)
+    case "necromancer": return Sprite(rows: rows, accent: 0xcc8cff, shade: 0x7239b5)
+    default: return Sprite(rows: rows)
+    }
+}
+
+private func companion(_ id: String?) -> Sprite {
+    if id == "demon" {
+        return Sprite(rows: [
+            "......g...g.", "....a.agaga.", "..a.a.aaaag.", "a.hahhaakag.",
+            "haaaaahggggg", ".hhaggggg...", "...ah..ah..."
+        ])
+    }
+    let beagle = id == "beagle"
+    return Sprite(rows: [
+        beagle ? ".......aaa.." : "......h..h..",
+        beagle ? "......haaaa." : "......ah.ah.",
+        "a.....haaaa.", "wa....hawaw.", ".haaaaawkwwk",
+        "..haaawwwww.", "..hwwwwww...", "..wa...wa...", "..ww...ww..."
+    ], accent: beagle ? 0xc5793d : 0x93a4c1, shade: beagle ? 0x743222 : 0x485371)
+}
+
+private let lich = [
+    "...........ppp.....",
+    "...m.....ppvvvvu...",
+    "..tm....pvvuuuvvu..",
+    ".tmwm..pvuukkkkuvu.",
+    ".mwwt.pvukwwwwlkuv.",
+    "..mt..vukwkkwkkwku.",
+    ".g.g..uukwmkwmklku.",
+    "..g...uvklwkwwlku..",
+    "..b....uvkwwlwkuv..",
+    "..b...vvvuggguvvvu.",
+    ".lwllpvugvpgpvguvvu",
+    "..b.uuuuvvgvvvuuwl.",
+    "..b....uvvguuvvu...",
+    "..b...uvpvguuvvvu..",
+    "..b...uvvuguvvupvu.",
+    "..b..uvvuuguvvuuvu.",
+    "..b.uvuu.uuu.uu..uu"
+]
+private let skeleton = [
+    "....lllll...", "...lwwwwwl..", "...wkkwkkw..", "...lgkwgkl..",
+    "....wwklw...", ".....lsl....", "w...aagaaa..", "lw.lslllsll.",
+    ".lg..sls..l.", ".gg..lll....", "....ls.sl...", "....s...s...",
+    "...ll..ll..."
+]
+private let torch = ["..o..", "..go.", ".ogg.", "ogwgo", ".gwg.", ".bbb.", "..g..", "..b.."]
+private let heart = [".aa.aa.", "aawaaaa", "aaaaaaa", ".aaaaa.", "..aha..", "...h..."]
+private let flask = ["..bbb..","..lwl..","..l.l..",".lw..l.","lwggggl","lggggol",".loool.","..lll.."]
+private let stairs = [".......gl",".......ss",".....llss",".....ssdd","...llssdd","...ssdddd",".llssdddd"]
+
+private struct Sconce: View {
+    var body: some View {
+        Sprite(rows: torch).frame(width: 10, height: 16)
+            .background(RadialGradient(colors: [.orange.opacity(0.55), .clear],
+                                       center: .center, startRadius: 1, endRadius: 26)
+                .frame(width: 54, height: 54))
     }
 }
 
 @available(iOS 16.1, *)
-private struct PixelHealthBar: View {
-    let value: Double
-    let color: Color
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Rectangle().fill(Color.black.opacity(0.72))
-                Rectangle()
-                    .fill(color)
-                    .frame(width: geometry.size.width * min(max(value, 0), 1))
-            }
-            .overlay(Rectangle().stroke(Color.black, lineWidth: 1))
-        }
-        .frame(height: 5)
-        .accessibilityHidden(true)
-    }
-}
-
-@available(iOS 16.1, *)
-private struct DungeonBackdrop: View {
-    let frame: Int
-
-    var body: some View {
-        Canvas { context, size in
-            context.fill(
-                Path(CGRect(origin: .zero, size: size)),
-                with: .color(Color(red: 0.055, green: 0.065, blue: 0.10))
-            )
-
-            let wallHeight = size.height * 0.3
-            let tileWidth = max(14, size.width / 8)
-            let tileHeight = max(10, size.height / 4)
-            let columns = Int(size.width / tileWidth) + 2
-            let wallRows = Int(wallHeight / tileHeight) + 1
-
-            for row in 0..<wallRows {
-                for column in 0..<columns {
-                    let offset = row.isMultiple(of: 2) ? 0 : tileWidth / 2
-                    let rect = CGRect(
-                        x: CGFloat(column) * tileWidth - offset,
-                        y: CGFloat(row) * tileHeight,
-                        width: tileWidth - 1,
-                        height: tileHeight - 1
-                    )
-                    let shade = (row + column).isMultiple(of: 2) ? 0.13 : 0.17
-                    context.fill(
-                        Path(rect),
-                        with: .color(Color(red: shade, green: shade, blue: shade + 0.055))
-                    )
-                }
-            }
-
-            let floorRows = Int((size.height - wallHeight) / tileHeight) + 2
-            for row in 0..<floorRows {
-                for column in 0..<columns {
-                    let offset = row.isMultiple(of: 2) ? 0 : tileWidth / 2
-                    let rect = CGRect(
-                        x: CGFloat(column) * tileWidth - offset,
-                        y: wallHeight + CGFloat(row) * tileHeight,
-                        width: tileWidth - 1,
-                        height: tileHeight - 1
-                    )
-                    let shade = (row + column).isMultiple(of: 2) ? 0.095 : 0.12
-                    context.fill(
-                        Path(rect),
-                        with: .color(Color(red: shade, green: shade, blue: shade + 0.055))
-                    )
-                }
-            }
-
-            context.fill(
-                Path(CGRect(x: 0, y: wallHeight - 2, width: size.width, height: 3)),
-                with: .color(Color(red: 0.48, green: 0.39, blue: 0.27))
-            )
-
-            for x in [size.width * 0.11, size.width * 0.89] {
-                let torchY = wallHeight * 0.42
-                context.fill(
-                    Path(CGRect(x: x - 2, y: torchY, width: 4, height: 12)),
-                    with: .color(Color(red: 0.48, green: 0.24, blue: 0.13))
-                )
-                let flame = frame.isMultiple(of: 2)
-                    ? CGRect(x: x - 4, y: torchY - 5, width: 8, height: 7)
-                    : CGRect(x: x - 3, y: torchY - 7, width: 6, height: 9)
-                context.fill(
-                    Path(flame),
-                    with: .color(Color(red: 1, green: 0.66, blue: 0.27))
-                )
-                context.fill(
-                    Path(CGRect(x: x - 1, y: torchY - 3, width: 2, height: 4)),
-                    with: .color(Color(red: 1, green: 0.91, blue: 0.57))
-                )
-            }
-
-            for step in 0..<4 {
-                let width = size.width * (0.13 - CGFloat(step) * 0.018)
-                let rect = CGRect(
-                    x: size.width * 0.85 + CGFloat(step) * 2,
-                    y: size.height * 0.56 + CGFloat(step) * 6,
-                    width: width,
-                    height: 4
-                )
-                context.fill(
-                    Path(rect),
-                    with: .color(Color(red: 0.42, green: 0.45, blue: 0.48))
-                )
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityHidden(true)
-    }
-}
-
-@available(iOS 16.1, *)
-private struct PixelDungeonSceneView: View {
+private struct Encounter: View {
     let state: HollowDiceActivityAttributes.ContentState
-    var compact = false
-
-    private var frame: Int {
-        ((state.walkFrame ?? 0) % 4 + 4) % 4
-    }
-
-    private var armorColor: Color {
-        let name = state.heroClass.lowercased()
-        if name.contains("amazon") {
-            return Color(red: 0.19, green: 0.48, blue: 0.34)
-        }
-        if name.contains("barbar") {
-            return Color(red: 0.62, green: 0.27, blue: 0.19)
-        }
-        if name.contains("necro") {
-            return Color(red: 0.42, green: 0.3, blue: 0.62)
-        }
-        return Color(red: 0.28, green: 0.43, blue: 0.58)
-    }
-
-    private var heroPalette: [Character: Color] {
-        [
-            "K": Color(red: 0.055, green: 0.055, blue: 0.09),
-            "H": armorColor,
-            "L": Color(red: 0.96, green: 0.77, blue: 0.38),
-            "S": Color(red: 0.84, green: 0.57, blue: 0.4)
-        ]
-    }
-
-    private var enemyPalette: [Character: Color] {
-        let boss = state.phase == "boss"
-        return [
-            "K": Color(red: 0.07, green: 0.045, blue: 0.08),
-            "H": boss ? Color(red: 0.53, green: 0.2, blue: 0.24) : Color(red: 0.25, green: 0.43, blue: 0.34),
-            "R": boss ? Color(red: 0.84, green: 0.31, blue: 0.31) : Color(red: 0.46, green: 0.67, blue: 0.42),
-            "G": Color(red: 0.98, green: 0.76, blue: 0.34)
-        ]
-    }
-
-    private var enemyRows: [String] {
-        state.phase == "boss" ? bossSpriteRows : enemySpriteRows
-    }
+    private var boss: Bool { state.isBoss ?? (state.phase == "boss") }
+    private var step: CGFloat { (state.walkFrame ?? 0).isMultiple(of: 2) ? 0 : 3 }
 
     var body: some View {
-        GeometryReader { geometry in
-            let size = geometry.size
-            let engaged = state.phase == "combat" || state.phase == "boss" || state.phase == "dice"
-            let runningPositions: [CGFloat] = [0.19, 0.31, 0.43, 0.55]
-            let heroX = size.width * (engaged ? (frame.isMultiple(of: 2) ? 0.34 : 0.4) : runningPositions[frame])
-            let heroY = size.height * (frame.isMultiple(of: 2) ? 0.68 : 0.64)
-            let enemyX = size.width * (engaged ? 0.74 : 0.83)
-            let enemyY = size.height * (frame.isMultiple(of: 2) ? 0.66 : 0.62)
-
-            ZStack(alignment: .topLeading) {
-                DungeonBackdrop(frame: frame)
-
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 1) {
+                ForEach(0..<5) { row in
+                    HStack(spacing: 1) {
+                        ForEach(0..<16) { col in
+                            Rectangle().fill(Color(red: 0.18, green: 0.15, blue: 0.25))
+                                .opacity((col + row).isMultiple(of: 3) ? 0.46 : 0.65)
+                        }
+                    }
+                    .offset(x: row.isMultiple(of: 2) ? 0 : -10)
+                }
+                Rectangle().fill(Color.gray.opacity(0.5)).frame(height: 2)
+            }
+            .mask(LinearGradient(colors: [.clear, .white, .white, .white, .clear],
+                                 startPoint: .leading, endPoint: .trailing))
+            HStack {
+                Sconce()
+                Spacer()
+                Sconce()
+            }
+            .padding(.horizontal, 26).padding(.bottom, 23)
+            HStack(alignment: .bottom, spacing: 4) {
+                companion(state.petID).frame(width: 32, height: 24)
+                hero(state.heroClass).frame(width: 48, height: 51).offset(x: step)
+                Spacer(minLength: 8)
                 if state.enemyHp > 0 {
-                    VStack(spacing: 2) {
-                        PixelHealthBar(
-                            value: Double(max(0, state.enemyHp)) / Double(max(1, state.enemyMaxHp)),
-                            color: state.phase == "boss"
-                                ? Color(red: 0.95, green: 0.53, blue: 0.39)
-                                : Color(red: 0.68, green: 0.8, blue: 0.49)
-                        )
-                        PixelArtSpriteView(rows: enemyRows, palette: enemyPalette)
-                            .frame(width: compact ? 19 : (state.phase == "boss" ? 33 : 27),
-                                   height: compact ? 24 : (state.phase == "boss" ? 43 : 36))
-                    }
-                    .frame(width: compact ? 22 : 38)
-                    .position(x: enemyX, y: enemyY)
-                    .transition(.opacity)
-                }
-
-                VStack(spacing: 2) {
-                    PixelHealthBar(
-                        value: Double(max(0, state.heroHp)) / Double(max(1, state.heroMaxHp)),
-                        color: Color(red: 0.56, green: 0.86, blue: 0.58)
-                    )
-                    PixelArtSpriteView(rows: heroSpriteRows(frame: frame), palette: heroPalette)
-                        .id(frame % 2)
-                        .transition(.opacity)
-                        .frame(width: compact ? 19 : 30, height: compact ? 25 : 41)
-                }
-                .frame(width: compact ? 22 : 36)
-                .position(x: heroX, y: heroY)
-
-                if !compact {
-                    VStack {
-                        HStack(spacing: 4) {
-                            Text("F\(state.floor)")
-                            Text("·")
-                            Text(phaseTitle(state.phase))
-                        }
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 3)
-                        .background(Color.black.opacity(0.62))
-
-                        Spacer()
-
-                        HStack {
-                            Text(state.heroClass.uppercased())
-                            Spacer(minLength: 4)
-                            Text(state.enemyHp > 0 ? state.enemyName.uppercased() : "STAIRS AHEAD")
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                        .font(.system(size: 8, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 3)
-                        .background(Color.black.opacity(0.62))
-                    }
-                    .padding(5)
+                    Sprite(rows: boss ? lich : skeleton)
+                        .frame(width: boss ? 57 : 39, height: boss ? 51 : 42)
+                        .offset(x: -step)
+                } else {
+                    Sprite(rows: stairs).frame(width: 36, height: 28)
                 }
             }
-            .frame(width: size.width, height: size.height)
-            .animation(.linear(duration: 1.15), value: state.walkFrame)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color(red: 0.43, green: 0.55, blue: 0.48), lineWidth: 1)
-            }
+            .padding(.horizontal, 48).padding(.bottom, 2)
+            .animation(.easeOut(duration: 0.24), value: state.walkFrame)
         }
-        .frame(height: compact ? 50 : 112)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Pixel dungeon scene, floor \(state.floor), \(phaseTitle(state.phase))")
+        .frame(height: 54).clipped().accessibilityHidden(true)
     }
 }
-
-@available(iOS 16.1, *)
-private struct LiveHealthView: View {
+private struct Meter: View {
     let name: String
     let hp: Int
     let maximum: Int
     let color: Color
 
-    private var progress: Double {
-        Double(max(0, hp)) / Double(max(1, maximum))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
+        let fraction = min(1, max(0, Double(hp) / Double(max(1, maximum))))
+        VStack(spacing: 3) {
+            HStack(spacing: 3) {
                 Text(name.uppercased())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 2)
-                Text("\(hp)/\(maximum)")
-                    .monospacedDigit()
+                Spacer(minLength: 0)
+                Text("\(hp)/\(maximum)").layoutPriority(1)
             }
-            .font(.system(size: 9, weight: .bold, design: .monospaced))
-            .foregroundStyle(Color.white)
-            PixelHealthBar(value: progress, color: color)
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+            HStack(spacing: 2) {
+                ForEach(0..<14) { index in
+                    Rectangle().fill(color.opacity(Double(index) < fraction * 14 ? 1 : 0.22))
+                }
+            }
+            .frame(height: 5)
         }
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct Heading: View {
+    let title: String
+    var body: some View {
+        Text(title).font(.system(size: 12, weight: .black, design: .monospaced))
+            .tracking(0.6).foregroundStyle(gold).lineLimit(1).minimumScaleFactor(0.75)
     }
 }
 
 @available(iOS 16.1, *)
-struct HollowDiceLiveActivityView: View {
+private struct BattlePanel: View {
     let state: HollowDiceActivityAttributes.ContentState
 
+    private var opponent: String {
+        if state.paused { return "Paused" }
+        if state.phase == "combat" { return state.enemyName }
+        if state.phase == "boss" { return "Boss" }
+        return phaseTitle(state.phase)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("HOLLOW DICE")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .tracking(1.2)
-                        .foregroundStyle(Color(red: 0.92, green: 0.73, blue: 0.4))
-                    Text(phaseTitle(state.phase))
-                        .font(.headline)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text("FLOOR")
-                        .font(.system(size: 8, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                    Text(String(format: "%02d", state.floor))
-                        .font(.title2.monospacedDigit())
-                        .foregroundStyle(Color(red: 0.96, green: 0.78, blue: 0.46))
+        VStack(spacing: 5) {
+            Encounter(state: state)
+            HStack(spacing: 16) {
+                Meter(name: state.heroClass, hp: state.heroHp, maximum: state.heroMaxHp, color: ruby)
+                if state.enemyHp > 0 {
+                    Meter(name: opponent, hp: state.enemyHp, maximum: state.enemyMaxHp, color: violet)
+                        .accessibilityHint(Text(state.enemyName))
+                } else {
+                    Heading(title: opponent.uppercased()).frame(maxWidth: .infinity)
                 }
             }
-
-            PixelDungeonSceneView(state: state)
-
-            HStack(spacing: 12) {
-                LiveHealthView(
-                    name: state.heroClass,
-                    hp: state.heroHp,
-                    maximum: state.heroMaxHp,
-                    color: Color(red: 0.56, green: 0.86, blue: 0.58)
-                )
-                LiveHealthView(
-                    name: state.enemyName,
-                    hp: state.enemyHp,
-                    maximum: state.enemyMaxHp,
-                    color: Color(red: 0.9, green: 0.43, blue: 0.38)
-                )
+            .padding(.horizontal, 8)
+            HStack(spacing: 10) {
+                Link(destination: URL(string: state.paused ? "HollowDice://resume" : "HollowDice://pause")!) {
+                    Label(state.paused ? "Resume" : "Pause",
+                          systemImage: state.paused ? "play.fill" : "pause.fill")
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background(Color.white.opacity(0.14), in: Capsule())
+                }
+                Link(destination: URL(string: "HollowDice://potion")!) {
+                    HStack(spacing: 6) {
+                        Sprite(rows: flask).frame(width: 14, height: 16)
+                        Text("Potions")
+                    }
+                    .foregroundStyle(state.potionAvailable ? gold : .white.opacity(0.72))
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .background(Color.white.opacity(0.14), in: Capsule())
+                }
+                .accessibilityLabel(state.potionAvailable ? "Potion status, available" : "Potion status, empty")
             }
+            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .foregroundStyle(.white).padding(.horizontal, 8)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
     }
 }
 
 @available(iOS 16.1, *)
 struct HollowDiceActivityWidget: Widget {
-    let kind = "HollowDiceActivity"
-
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: HollowDiceActivityAttributes.self) { context in
-            HollowDiceLiveActivityView(state: context.state)
-                .activityBackgroundTint(.black.opacity(0.96))
-                .activitySystemActionForegroundColor(.white)
+            VStack(spacing: 3) {
+                HStack {
+                    Heading(title: "HOLLOW DICE")
+                    Spacer()
+                    Heading(title: "FLOOR \(context.state.floor)")
+                }
+                .padding(.horizontal, 8)
+                BattlePanel(state: context.state)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .activityBackgroundTint(.black)
+            .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(spacing: 3) {
-                        PixelArtSpriteView(
-                            rows: heroSpriteRows(frame: context.state.walkFrame ?? 0),
-                            palette: heroPalette(for: context.state.heroClass)
-                        )
-                        .id((context.state.walkFrame ?? 0) % 2)
-                        .transition(.opacity)
-                        .frame(width: 23, height: 30)
-                        Text("\(context.state.heroHp) HP")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color(red: 0.67, green: 0.91, blue: 0.67))
-                    }
-                    .animation(.easeInOut(duration: 0.35), value: context.state.walkFrame)
+                    Heading(title: "HOLLOW DICE").padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Text("F\(context.state.floor)")
-                            .font(.headline.monospacedDigit())
-                            .foregroundStyle(Color(red: 0.96, green: 0.78, blue: 0.46))
-                        Text(phaseTitle(context.state.phase).uppercased())
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .multilineTextAlignment(.trailing)
-                    }
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    PixelDungeonSceneView(state: context.state, compact: true)
-                        .frame(maxWidth: .infinity)
+                    Heading(title: "FLOOR \(context.state.floor)").padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Text(context.state.enemyName)
-                            .font(.caption2)
-                            .lineLimit(1)
-                        Spacer()
-                        Link(destination: URL(string: "HollowDice://pause")!) {
-                            Label(
-                                context.state.paused ? "Resume" : "Pause",
-                                systemImage: context.state.paused ? "play.fill" : "pause.fill"
-                            )
-                        }
-                        .font(.caption)
-                    }
+                    BattlePanel(state: context.state)
                 }
             } compactLeading: {
-                PixelArtSpriteView(
-                    rows: heroSpriteRows(frame: context.state.walkFrame ?? 0),
-                    palette: heroPalette(for: context.state.heroClass)
-                )
-                .id((context.state.walkFrame ?? 0) % 2)
-                .transition(.opacity)
-                .frame(width: 17, height: 21)
-                .animation(.easeInOut(duration: 0.35), value: context.state.walkFrame)
+                hero(context.state.heroClass, portrait: true).frame(width: 24, height: 22)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(Text(context.state.heroClass))
             } compactTrailing: {
-                Text("F\(context.state.floor)")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                HStack(spacing: 3) {
+                    Sprite(rows: heart).frame(width: 12, height: 11)
+                    Text("F\(context.state.floor)")
+                        .font(.system(size: 12, weight: .black, design: .monospaced))
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Floor \(context.state.floor), \(context.state.heroHp) HP")
             } minimal: {
-                Text("\(context.state.heroHp)")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color(red: 0.67, green: 0.91, blue: 0.67))
+                hero(context.state.heroClass, portrait: true).frame(width: 22, height: 20)
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Floor \(context.state.floor)")
             }
         }
     }
@@ -448,76 +320,6 @@ private func phaseTitle(_ phase: String) -> String {
     default: return "Exploring"
     }
 }
-
-@available(iOS 16.1, *)
-private func heroPalette(for heroClass: String) -> [Character: Color] {
-    let name = heroClass.lowercased()
-    let armor: Color
-    if name.contains("amazon") {
-        armor = Color(red: 0.19, green: 0.48, blue: 0.34)
-    } else if name.contains("barbar") {
-        armor = Color(red: 0.62, green: 0.27, blue: 0.19)
-    } else if name.contains("necro") {
-        armor = Color(red: 0.42, green: 0.3, blue: 0.62)
-    } else {
-        armor = Color(red: 0.28, green: 0.43, blue: 0.58)
-    }
-    return [
-        "K": Color(red: 0.055, green: 0.055, blue: 0.09),
-        "H": armor,
-        "L": Color(red: 0.96, green: 0.77, blue: 0.38),
-        "S": Color(red: 0.84, green: 0.57, blue: 0.4)
-    ]
-}
-
-@available(iOS 16.1, *)
-private func heroSpriteRows(frame: Int) -> [String] {
-    var rows = [
-        "....KKKK....",
-        "...KHHHHK...",
-        "..KHHHHHHK..",
-        "..KSSLLSSK..",
-        "..KSSSSSSK..",
-        "...KHHHHK...",
-        "..KHHHHHHK..",
-        ".KHHHLLHHHK.",
-        ".KHKHHHHKHK.",
-        "...K....K...",
-        "..KK....KK..",
-        "...KK..KK..."
-    ]
-    if frame.isMultiple(of: 2) {
-        rows[10] = ".KK......KK."
-        rows[11] = "..KK....KK.."
-    }
-    return rows
-}
-
-@available(iOS 16.1, *)
-private let enemySpriteRows = [
-    "....KKKK....",
-    "...KRRRRK...",
-    "..KRRKKRRK..",
-    "..KRKRRKRK..",
-    "..KRRRRRRK..",
-    "...KRRRRK...",
-    "..KKRRRRKK..",
-    ".KK..KK..KK."
-]
-
-@available(iOS 16.1, *)
-private let bossSpriteRows = [
-    "..G.K..K.G..",
-    ".GKKKKKKKKG.",
-    "..KRRRRRRK..",
-    ".KRRRKKRRRK.",
-    ".KRKRKKRKRK.",
-    ".KRRRRRRRRK.",
-    "..KRRRRRRK..",
-    "...KKRRKK...",
-    "..KK....KK..",
-    ".KK......KK."
-]
 
 @main
 struct HollowDiceWidgetBundle: WidgetBundle {

@@ -12,6 +12,8 @@ struct HollowDiceActivityAttributes: ActivityAttributes {
         var floor: Int
         var phase: String
         var walkFrame: Int?
+        var petID: String?
+        var isBoss: Bool?
         var paused: Bool
         var potionAvailable: Bool
     }
