@@ -1,0 +1,80 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run web tests
+        run: npm test
+
+      - name: Build web application
+        run: npm run build
+
+      - name: Sync Capacitor iOS project
+        run: npx cap sync ios
+
+      - name: Build unsigned iOS application
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package and verify IPA
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/App.app"
+          executable="$app/App"
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          test "$bundle_id" = "com.sunmorgus.hollowdice"
+          test -f "$app/public/index.html"
+          test -f "$app/public/game.mjs"
+          test -f "$app/public/dungeon-hall.webp"
+          test -f "$app/Assets.car"
+          test ! -e "$app/embedded.mobileprovision"
+          test ! -e "$app/_CodeSignature"
+          file "$executable"
+          file "$executable" | grep -q 'arm64'
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$app" "$RUNNER_TEMP/ipa/Payload/App.app"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/HollowDice.ipa" Payload
+          unzip -tq "$GITHUB_WORKSPACE/HollowDice.ipa"
+          unzip -Z1 "$GITHUB_WORKSPACE/HollowDice.ipa" | grep -Fx 'Payload/App.app/App' >/dev/null
+          unzip -Z1 "$GITHUB_WORKSPACE/HollowDice.ipa" | grep -Fx 'Payload/App.app/public/index.html' >/dev/null
+          unzip -Z1 "$GITHUB_WORKSPACE/HollowDice.ipa" | grep -Fx 'Payload/App.app/public/dungeon-hall.webp' >/dev/null
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: HollowDice.ipa
+          path: HollowDice.ipa
+          if-no-files-found: error
+          retention-days: 14

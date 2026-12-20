@@ -23,6 +23,7 @@
 body {
   margin:0;
   min-height:100dvh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background:linear-gradient(#101620a6,#0a0d15e9),url("dungeon-hall.webp") center top/cover fixed,#101620;
   color:var(--ink);
   font:1rem/1.55 var(--pixel);

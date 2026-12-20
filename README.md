@@ -119,6 +119,14 @@ The game draws at up to 30 FPS with combat simulated at 60 steps per second. Spr
 
 The iOS target uses Capacitor to load the bundled `dist/` files directly; it does not require a game server or a network connection. Save data remains in `localStorage` on the device, and the existing offline catch-up restores up to four hours of Auto Roll progress.
 
+### Build and install an iOS app from Ubuntu
+
+Run **Build iOS IPA** from the repository’s **Actions** tab using **Run workflow**. Download the `HollowDice.ipa` artifact from the completed run and extract the IPA from GitHub’s artifact download. The workflow builds on a GitHub-hosted macOS runner and does not use Apple signing credentials.
+
+On Ubuntu, connect and trust your iPhone, select the IPA in **iloader**, and follow its signing and installation steps using your Apple Account. The IPA is intentionally unsigned; iloader signs it for your device. Free-account app signatures expire after seven days and must be refreshed or reinstalled. Enable Developer Mode on the iPhone if prompted.
+
+The workflow verifies the IPA layout, ARM64 executable, bundle identifier, and bundled web entry point. This is automated build verification only; it does not test installation or gameplay on a physical iPhone. The native app loads assets from its bundle, and its WebView `localStorage` save persists across launches and app updates with the same bundle identifier.
+
 ### Xcode setup
 
 1. Use macOS with Xcode 16 or newer and Node 22 or newer.

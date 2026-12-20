@@ -1,10 +1,10 @@
 {
-  "appId": "chat.sunmorgus.hollowdice",
+  "appId": "com.sunmorgus.hollowdice",
   "appName": "Hollow Dice",
   "webDir": "dist",
   "ios": {
     "scheme": "HollowDice",
-    "contentInset": "automatic",
+    "contentInset": "never",
     "preferredContentMode": "mobile"
   }
 }
