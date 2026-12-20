@@ -125,7 +125,7 @@ The iOS target uses Capacitor to load the bundled `dist/` files directly; it doe
 
 ### Build and install an iOS app from Ubuntu
 
-Run **Build iOS IPA** from the repository’s **Actions** tab using **Run workflow**. Download the `HollowDice.ipa` artifact from the completed run and extract the IPA from GitHub’s artifact download. The workflow builds on a GitHub-hosted macOS runner and does not use Apple signing credentials.
+The **Build iOS IPA** workflow runs on pushes that change `ios/` and can also be started from the repository’s **Actions** tab with **Run workflow**. Each build uses an automatic `1.0.<run number>` version. Builds on `main` publish a GitHub Release with the `.ipa` attached directly as a release asset, so download that file without an extra ZIP wrapper. The versioned Actions artifact is also available, but GitHub downloads artifacts as ZIP files. The workflow builds on a GitHub-hosted macOS runner and does not use Apple signing credentials.
 
 On Ubuntu, connect and trust your iPhone, select the IPA in **iloader**, and follow its signing and installation steps using your Apple Account. The IPA is intentionally unsigned; iloader signs it for your device. Free-account app signatures expire after seven days and must be refreshed or reinstalled. Enable Developer Mode on the iPhone if prompted.
 
