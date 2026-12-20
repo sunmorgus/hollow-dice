@@ -5,7 +5,7 @@ import {encodeBackup,decodeBackup} from '../dist/backups.mjs';
 import {elements} from '../dist/equipment.mjs';
 const base=Object.values(catalog).filter(i=>!i.tier);
 assert.equal(new Set(base.map(i=>i.name)).size,337);
-assert.deepEqual(slots.map(slot=>base.filter(i=>i.slot===slot).length),[125,60,60,60,32]);
+assert.deepEqual(slots.map(slot=>base.filter(i=>i.slot===slot).length),[133,60,60,60,24]);
 assert.equal(new Set(base.map(i=>JSON.stringify([i.slot,i.owner,Object.entries(i.bonus).sort()]))).size,337);
 for(const item of base.filter(i=>i.slot==='Secondary')) {
   const {id,owner}=item;
@@ -25,7 +25,7 @@ for(const item of base.filter(i=>i.slot==='Secondary')) {
   }
 }
 const old=readProfile({owned:['wind'],loadouts:{amazon:{Weapon:'wind'}}});
-old.stock=old.stock.filter(id=>catalog[id].slot!=='Secondary');
+old.stock=old.stock.filter((id,i)=>i>=16 || i%4<2);
 const migrated=readProfile(old);
 assert.deepEqual(migrated.stock.slice(0,20),old.stock);
 assert.deepEqual(migrated.loadouts,old.loadouts);
@@ -39,7 +39,7 @@ const reload=r=>restore(JSON.parse(JSON.stringify(snapshot(r))));
 const step=(r,frames=1)=>{for(let i=0;i<frames;i++) tick(r,1/60,()=>.5);};
 function duel(owner,id) {
   const p=readProfile({owned:id?[id]:[]});
-  if(id) assert(equip(p,owner,id));
+  if(id) assert(equip(p,owner,id,'Secondary'));
   const r=startRun(1,owner,p);
   const e={...r.enemies[0],x:r.hero.x+.8,y:r.hero.y,hp:100,maxHp:100,index:0,cooldown:500};
   r.enemies=[e];

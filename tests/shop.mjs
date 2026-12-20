@@ -35,7 +35,7 @@ for (let i=0;i<200;i++) {
       assert.equal(new Set(effects).size,2);
     }
     assert(offers.every(item=>item.tier<4 && (!item.owner || item.owner===owner)));
-    for (const slot of slots) assert.equal(offers.filter(item=>item.slot===slot).length,2);
+    for (const slot of slots) assert.equal(offers.filter(item=>item.slot===slot).length,owner==="barbarian" ? ({Weapon:4,Secondary:0}[slot]??2) : 2);
   }
   assert.deepEqual(readProfile(copy(profile),noRoll),profile);
   const run = startRun(i+1,'knight',profile);
@@ -53,7 +53,8 @@ function checkStock(p,low,high) {
   for(const owner of ['knight','amazon','barbarian','necromancer']) {
     for(const slot of slots) {
       const items=shopOffers(p,owner).filter(item=>item.slot===slot);
-      assert.equal(items.length,2);
+      if (owner==='barbarian' && slot==='Secondary') continue;
+      assert.equal(items.length,owner==='barbarian' && slot==='Weapon'?4:2);
       assert(items.every(item=>item.tier>=low && item.tier<=3));
       assert(items.some(item=>item.tier>=high));
     }
@@ -103,25 +104,6 @@ assert.equal(startRun(2,'knight',p).maxHp,startRun(2,'knight').maxHp+catalog['ir
 assert.equal(catalog['knight-iron-3'].bonus.attack,catalog['knight-iron-2'].bonus.attack+1);
 assert.deepEqual(readProfile(copy(p),noRoll),p);
 console.log('Forge ranks, migration, class stock, purchases and reloads passed');
-
-const superLegendary=readProfile({
-  forgeXp:120,gold:10000,owned:['karl-4'],
-  loadouts:{knight:{Weapon:'karl-4'}}});
-const superOffer=forgeOffer(superLegendary,'karl-4');
-assert.equal(superOffer.next.id,'karl-5');
-assert.equal(superOffer.chance,.05);
-assert(forge(superLegendary,'knight','karl-4',()=>.049));
-assert(superLegendary.owned.includes('karl-5'));
-assert.equal(superLegendary.loadouts.knight.Weapon,'karl-5');
-assert.equal(catalog['karl-5'].tier,5);
-
-const failedSuper=readProfile({
-  forgeXp:120,gold:10000,owned:['karl-4']});
-const failedGold=failedSuper.gold-catalog['karl-5'].cost;
-assert(forge(failedSuper,'knight','karl-4',()=>.05));
-assert.equal(failedSuper.gold,failedGold);
-assert(failedSuper.owned.includes('karl-4'));
-assert(!failedSuper.owned.includes('karl-5'));
 
 const stash=readProfile({forgeXp:65,gold:2000,owned:['iron','bastion','wind'],
   loadouts:{knight:{Armor:'iron'},amazon:{Armor:'bastion'},barbarian:{Armor:'iron'}}},rng);

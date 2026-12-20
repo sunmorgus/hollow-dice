@@ -246,37 +246,57 @@ assert(!findButton(ui.compare,'Upgrade ·'));
 assert(findButton(ui.compare,'Check enhancement'));
 console.log('Forge tabs, protected project, salvage confirmation and return passed');
 
+saved={camp:true,profile:readProfile({lastClass:'barbarian',owned:['blood'],copies:{blood:2},
+  loadouts:{barbarian:{Weapon:'blood'}}})};
+ui=await reload();
+ui['visit-hero'].click();
+ui['filter-secondary'].click();
+findButton(ui.compare,'Equip off-hand').click();
+assert.equal(saved.profile.loadouts.barbarian.Secondary,'blood');
+assert(!findButton(ui.compare,'Salvage extra'));
+findButton(ui.compare,'Unequip off-hand').click();
+assert.deepEqual(saved.profile.loadouts.barbarian,{Weapon:'blood'});
+
+saved={camp:true,profile:readProfile({lastClass:'knight',owned:['dawn-4'],enhancements:{dawn:10},
+  forgeXp:120,gold:100000,scrap:2500,loadouts:{knight:{Weapon:'dawn-4'}}})};
+ui=await reload();
+ui['visit-smith'].click();
+ui['upgrade-gear'].click();
+findButton(ui.compare,'Upgrade · 100000g + 2500 scrap').click();
+assert.equal(saved.profile.loadouts.knight.Weapon,'dawn-5');
+assert.equal(saved.profile.gold+saved.profile.scrap,0);
+
 // A legacy claim flag alone is insufficient evidence to delete a Legendary.
 saved={camp:true,profile:{lastClass:'knight',karlLegendaryGiftClaimed:true,
   owned:['karl-4'],copies:{'karl-4':2},gold:77,scrap:3,loadouts:{knight:{Weapon:'karl-4'}}}};
 ui=await reload();
 ui['visit-hero'].click();
-const giveBack=findButton(ui.compare,'Return free K.A.R.L.');
+const giveBack=findButton(ui.compare,'Return free Wayfarer’s Edge');
 giveBack.click();
 assert(ui['return-karl-dialog'].open);
-assert.equal(saved.profile.copies['karl-4'],2);
+assert.equal(saved.profile.copies['wayfarer-4'],2);
 ui['return-karl-dialog'].close();
 ui['confirm-return-karl'].click();
-assert.equal(saved.profile.copies['karl-4'],2);
+assert.equal(saved.profile.copies['wayfarer-4'],2);
 giveBack.click();
 ui['confirm-return-karl'].click();
 assert(!ui['return-karl-dialog'].open);
 ui['confirm-return-karl'].click();
-assert.equal(saved.profile.copies['karl-4'],1);
+assert.equal(saved.profile.copies['wayfarer-4'],1);
 assert.equal(saved.profile.gold,77);
 assert.equal(saved.profile.scrap,3);
-assert.equal(saved.profile.loadouts.knight.Weapon,'karl-4');
+assert.equal(saved.profile.loadouts.knight.Weapon,'wayfarer-4');
 ui=await reload();
 ui['visit-hero'].click();
 findButton(ui.compare,'Unequip').click();
-assert(!findButton(ui.compare,'Return free K.A.R.L.'));
+assert(!findButton(ui.compare,'Return free Wayfarer’s Edge'));
 saved={camp:true,profile:{lastClass:'knight',karlLegendaryGiftClaimed:true,owned:['karl-4']}};
 ui=await reload();
 ui['visit-hero'].click();
-findButton(ui.compare,'Return free K.A.R.L.').click();
+findButton(ui.compare,'Return free Wayfarer’s Edge').click();
 assert(ui['return-karl-dialog'].open);
 ui['confirm-return-karl'].click();
-assert.equal(ui['camp-status'].textContent,'Returned one Legendary K.A.R.L.');
+assert.equal(ui['camp-status'].textContent,'Returned one Legendary Wayfarer’s Edge');
 ui=await reload();
 assert.deepEqual(saved.profile.owned,[]);
 

@@ -7,7 +7,7 @@ const n=Number(process.argv[2]??8);
 for(const [owner,items] of Object.entries(cases)){
   for(const id of [null,...items]){
     const p=readProfile({owned:id?[id]:[]},()=>.5);
-    if(id && !equip(p,owner,id)) throw Error(id);
+    if(id && !equip(p,owner,id,'Secondary')) throw Error(id);
     let boss=0,floors=0;
     for(let seed=1;seed<=n;seed++){
       let r=startRun(seed,owner,p);

@@ -1,4 +1,4 @@
-import {catalog,readProfile,petProgress,petSkills} from './armory.mjs';
+import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills} from './armory.mjs';
 import {enemyType,HERO_CLASSES,BOSS_INTERVAL,floorRecord,restore,snapshot} from './game.mjs';
 
 export const sizeLimit=2*1024*1024;
@@ -32,7 +32,7 @@ function validateRecord(o) {
 function validate(data) {
   inspect(data);
   validateRecord(data);
-  const p=data.profile;
+  const p=data.profile=migrateGear(data.profile);
   // Backups exported before kennel training have no pet XP.
   if (p.training===undefined) p.training=petProgress();
   const normalized=readProfile(p);
@@ -40,7 +40,7 @@ function validate(data) {
   check(p.version===3 && same(p,normalized));
   check([data.camp,data.autoRoll,data.autoShop,data.autoReplay,data.autoSalvage].every(v=>typeof v==='boolean'));
   check([1,1.5,2].includes(data.speed) && count(data.autoRuns) && [0,1,2,3].includes(data.autoSalvageTier));
-  const r=data.run;
+  const r=data.run=migrateGear(data.run);
   if (r===null) return;
   if (r.petSkill) {
     const {id,rank,used,cooldown}=r.petSkill;
@@ -57,7 +57,7 @@ function validate(data) {
   check(r.chests.every(position) && [r.arrows,r.shots,r.corpses].every(Array.isArray));
   const drops=r.drops??[];
   check(drops.every(item) && Object.entries(r.loadout).every(([slot,id])=>
-    item(id) && catalog[id].slot===slot && (!catalog[id].owner || catalog[id].owner===r.classId)));
+    item(id) && fitsSlot(r.classId,catalog[id],slot)));
   const lost=r.phase==='lost';
   check(!r.forfeitSettled && !!r.shopRefreshed===lost && (r.claimed??0)===(lost?drops.length:0));
   if (!lost) validateRecord(data.recordBeforeRun);

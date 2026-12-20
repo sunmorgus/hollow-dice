@@ -17,17 +17,15 @@ for (const flags of [{},{karlGiftClaimed:true},{karlLegendaryGiftClaimed:true}])
   assert.deepEqual(profile.copies,{iron:1});
   assert.deepEqual(readProfile(JSON.parse(JSON.stringify(profile))).owned,['iron']);
 }
-for (const id of ['karl','karl-4','karl-5']) {
-  const original=readProfile({karlGiftClaimed:true,owned:[id],copies:{[id]:2},loadouts:{knight:{Weapon:id}}});
-  assert.deepEqual(original.copies,{[id]:2});
-  assert.equal(original.loadouts.knight.Weapon,id);
-  assert.deepEqual(readProfile(original).copies,original.copies);
+for (const id of ['karl','karl-1','karl-2','karl-3','karl-4','karl-5']) {
+  const original=readProfile({owned:[id],copies:{[id]:2},loadouts:{knight:{Weapon:id}},enhancements:{karl:7}});
+  const next=id==='karl-5'?id:id.replace('karl','wayfarer');
+  assert.deepEqual(original.copies,{[next]:2});
+  assert.equal(original.loadouts.knight.Weapon,next);
+  assert.equal(original.enhancements[catalog[next].base],7);
+  assert.deepEqual(readProfile(original),original);
 }
-assert.equal(catalog.karl.owner,null);
-assert.equal(catalog.karl.slot,'Weapon');
-assert.equal(catalog.karl.name,'K.A.R.L.');
-assert.equal(catalog['karl-4'].tier,4);
-assert.equal(catalog['karl-4'].bonus.attack,catalog.karl.bonus.attack+2);
+assert.deepEqual(Object.keys(catalog).filter(id=>id.startsWith('karl')),['karl-5']);
 
 const rolls = {drops:[]};
 for (const source of ['enemy','chest']) {

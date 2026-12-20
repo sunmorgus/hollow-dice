@@ -61,6 +61,7 @@ export function train(profile,owner,branch) {
 }
 export function classBonuses(owner,loadout,levels,ranks) {
   const perks=bonuses(loadout,levels);
+  if (owner==='barbarian' && catalog[loadout?.Secondary]?.slot==='Weapon') perks.dual=1;
   masteryRanks(owner,ranks).forEach((rank,i)=>{
     const [,key,amount]=masteryPaths[owner][i];
     if (rank) perks[key]=(perks[key]??0)+rank*amount;
@@ -114,7 +115,7 @@ design('hunger','Weapon','Wolfbite',210,{speed:10,critChance:4},'barbarian','bar
 design('roar','Weapon','Thunderhead',225,{shout:2,swings:1},'barbarian','blood','violet','bolt');
 design('cleaver','Weapon','Siege Cleaver',180,{piercing:2,health:4},'barbarian','barbarian-iron','jade','guard');
 
-design('karl','Weapon','K.A.R.L.',500,{attack:7,speed:20,health:10,defense:6,accuracy:10,critChance:10,crit:5,piercing:3},null,'karl','night','bolt');
+design('wayfarer','Weapon','Wayfarer’s Edge',215,{attack:1,speed:6},null,'knight-iron','jade','bolt');
 
 design('marrow','Weapon','Marrow Wand',195,{minionHp:3,minionDamage:1},'necromancer','fang','bone','fangs');
 design('hex','Weapon','Hexfire Staff',200,{speed:10,piercing:1},'necromancer','necromancer-iron','ruby','flame');
@@ -153,7 +154,7 @@ design('pact','Ring','Pact Seal',180,{minionSpeed:20,minionHp:2},'necromancer','
 expandGear((...args)=>{
   design(...args);
   const item=catalog[args[0]];
-  if (item.slot!=='Secondary') item.art.pattern=Number(item.id.split('-').at(-1));
+  if (item.slot!=='Secondary' && item.art.shape!=='hatchet') item.art.pattern=Number(item.id.split('-').at(-1));
 });
 
 export const tiers = [
@@ -174,7 +175,7 @@ const traits = {
 const originals = Object.values(catalog);
 const increment = {tonic:2.5,health:3,defense:4,accuracy:2,minionHp:2,speed:3,minionSpeed:5,critChance:2,chestGold:3};
 function describe(key,value) {
-  const unique={dual:'Off-hand strike for 35% damage on melee hits',venom:'Poison · 2 damage per second for 3 ticks',
+  const unique={venom:'Poison · 2 damage per second for 3 ticks',
     freeze:'Freeze · stop non-boss enemies for 0.6s, once every 3s per target',
     ignite:'Fire · 3 extra damage on hit',blast:'Explosion · 3 damage to nearby enemies'};
   if (unique[key]) return unique[key];
@@ -290,22 +291,37 @@ for (const base of originals) {
   }
 }
 
-const karlSuperBonus = {...catalog['karl-4'].bonus};
-for (const [stat,value] of Object.entries({
-  attack:2,speed:10,health:8,defense:5,accuracy:5,critChance:5,crit:3,piercing:2,
-})) karlSuperBonus[stat] = (karlSuperBonus[stat] ?? 0)+value;
-catalog['karl-5'] = {
-  ...catalog['karl-4'],
-  id:'karl-5',
-  tier:5,
-  cost:5000,
-  bonus:karlSuperBonus,
-  description:[
-    ...Object.entries(karlSuperBonus).filter(([stat])=>stat!=='siphon').map(([stat,value])=>describe(stat,value)),
-    traits.Weapon[1],
-    'Super Legendary',
-  ].join(' · '),
-};
+// Each ascension inherits the Legendary trait and its design's enhancement.
+const supers=[];
+function ascend(base,name,extra) {
+  const source=catalog[base+'-4'];
+  const id=base+'-5', bonus={...source.bonus};
+  for (const [key,n] of Object.entries(extra)) bonus[key]=(bonus[key]??0)+n;
+  const effects={...Object.fromEntries(Object.values(traits)),bossPact:'Raise or fully heal your minion on entering a boss floor'};
+  const description=Object.entries(bonus).map(([key,n])=>effects[key]??describe(key,n)).join(' · ');
+  catalog[id]={...source,id,name,bonus,description,tier:5,cost:100000,art:{...source.art,palette:'night'}};
+  supers.push(id);
+}
+ascend('dawn','Sunfall',{attack:5,defense:16,prayerShield:6});
+ascend('gale','Eye of the Storm',{multishot:30,speed:18,attack:3});
+ascend('hunger','Fenrir’s Maw',{attack:4,crit:8,swings:3});
+ascend('hex','Soulfire',{minionDamage:4,minionHp:18,attack:3});
+ascend('shield-rime','Winterhold',{defense:25,health:18});
+ascend('quiver-venom','Hydra’s Fang',{attack:3,critChance:12,multishot:15});
+ascend('tome-freeze','Book of Endless Winter',{speed:20,minionSpeed:40,minionDamage:2});
+ascend('roar','Worldbreaker',{shout:5,attack:4,piercing:3});
+ascend('bastion','Last Citadel',{health:30,defense:20});
+ascend('hawk','Starwatch',{accuracy:12,critChance:10,crit:6});
+ascend('haste','Hourglass of Eternity',{speed:25,attack:3});
+ascend('vigor','Heart of the Hollow',{health:28,tonic:10});
+
+// No lower-tier design or forge path exists for K.A.R.L.
+design('karl-5','Weapon','K.A.R.L.',0,{attack:11,speed:30,health:22,defense:11,accuracy:15,critChance:15,crit:10,piercing:5},null,'karl','night','bolt');
+const karl=catalog['karl-5'];
+Object.assign(karl,{base:'karl',tier:5});
+karl.bonus.siphon=1;
+karl.description+=' · '+traits.Weapon[1];
+supers.push(karl.id);
 
 const dropPools=slots.map(slot=>originals.filter(i=>i.slot===slot));
 export function rollDrop(run,source,random) {
@@ -315,10 +331,12 @@ export function rollDrop(run,source,random) {
   const tier = boss ? (roll < .05 ? 4 : roll < .30 ? 3 : 2)
     : (roll < .005 ? 4 : roll < .04 ? 3 : roll < .18 ? 2 : roll < .5 ? 1 : 0);
   // Equal slot odds keep the larger weapon pool from drowning out off-hands.
-  const pick=random()*slots.length;
+  const selection=random();
+  const pick=selection*slots.length;
   const pool=dropPools[Math.floor(pick)];
   const base=pool[Math.floor((pick%1)*pool.length)];
-  const id = tier ? base.id+'-'+tier : base.id;
+  const id = boss && roll<.001 ? supers[Math.floor(selection*supers.length)]
+    : tier ? base.id+'-'+tier : base.id;
   (run.drops ??= []).push(id);
   run.dropNotice = {id,time:4};
 }
@@ -336,14 +354,16 @@ export function collectDrops(profile,run) {
 
 export const salvageValue = item => [15,30,55,95,160,250][item.tier];
 export const scrapValue = item => [1,2,4,7,12,20][item.tier];
+// Shared gear can serve multiple classes. Two occupied hands need two copies.
+function protectedCopies(profile,id) {
+  return Math.max(Number(!!enhancementLevel(catalog[id],profile.enhancements)),
+    ...Object.values(profile.loadouts).map(set=>Object.values(set).filter(value=>value===id).length));
+}
 export function canSalvage(profile,id) {
-  if (!profile.copies[id] || !Object.hasOwn(catalog,id)) return false;
-  if (profile.copies[id]>1) return true;
-  return !enhancementLevel(catalog[id],profile.enhancements) &&
-    !Object.values(profile.loadouts).some(set=>Object.values(set).includes(id));
+  return Object.hasOwn(catalog,id) && profile.copies[id]>protectedCopies(profile,id);
 }
 export function returnKarl(profile) {
-  const id='karl-4';
+  const id='wayfarer-4';
   if (!profile.canReturnKarl || !canSalvage(profile,id)) return false;
   removeCopy(profile,id);
   delete profile.canReturnKarl;
@@ -353,7 +373,7 @@ function removeCopy(profile,id) {
   if (--profile.copies[id]===0) {
     delete profile.copies[id];
     profile.owned=profile.owned.filter(key=>key!==id);
-    if (id==='karl-4') delete profile.canReturnKarl;
+    if (id==='wayfarer-4') delete profile.canReturnKarl;
   }
 }
 export function salvage(profile,id,allowLast=false) {
@@ -364,20 +384,19 @@ export function salvage(profile,id,allowLast=false) {
   return true;
 }
 
-// Shared items can be in several loadouts, but only one copy is needed.
+
 function matchesSlot(item,slot) {
   if (slot==='Arm') return item.slot==='Armor' || item.slot==='Helm';
   return !slot || item.slot===slot;
 }
 
 export function commonSalvage(profile,slot=null) {
-  const worn = new Set(Object.values(profile.loadouts).flatMap(loadout=>Object.values(loadout)));
   const items = [];
   let count=0, gold=0;
   for (const id of profile.owned) {
     const item=catalog[id];
     if (item.tier!==0 || !matchesSlot(item,slot)) continue;
-    const quantity=profile.copies[id]-(worn.has(id) || enhancementLevel(item,profile.enhancements) ? 1 : 0);
+    const quantity=profile.copies[id]-protectedCopies(profile,id);
     if (quantity<1) continue;
     items.push({id,quantity});
     count+=quantity;
@@ -402,12 +421,11 @@ export function salvageCommons(profile,slot=null) {
 // Legendary and Super Legendary items are never eligible for automation.
 export function salvageThroughTier(profile,maxTier=0) {
   if (!Number.isInteger(maxTier) || maxTier<0 || maxTier>3) return {count:0,gold:0,scrap:0};
-  const worn = new Set(Object.values(profile.loadouts).flatMap(loadout=>Object.values(loadout)));
   let count=0, gold=0, scrap=0;
   for (const id of profile.owned) {
     const item=catalog[id];
     if (item.tier>maxTier) continue;
-    const quantity=profile.copies[id]-(worn.has(id) || enhancementLevel(item,profile.enhancements) ? 1 : 0);
+    const quantity=profile.copies[id]-protectedCopies(profile,id);
     if (quantity<1) continue;
     profile.copies[id]-=quantity;
     if (!profile.copies[id]) delete profile.copies[id];
@@ -428,7 +446,7 @@ export function inventoryItems(profile,slot=null) {
 }
 
 export function choices(owner,slot) {
-  return originals.filter(i => i.slot === slot && (!i.owner || i.owner === owner));
+  return originals.filter(i=>fitsSlot(owner,i,slot));
 }
 
 // XP is shared across classes. Only cleared floors count, so restarting
@@ -449,8 +467,9 @@ export function forgeRank(profile) {
 export function forgeOffer(profile,id) {
   const item=catalog[id];
   if (!item || !profile.owned.includes(id)) return null;
-  if (id==='karl-4' && !profile.owned.includes('karl-5')) {
-    return {next:catalog['karl-5'],level:5,chance:.05};
+  if (item.tier===4) {
+    const next=catalog[item.base+'-5'];
+    if (next && !profile.copies[next.id]) return {next,level:5,scrap:2500,requiredEnhancement:maxEnhancement};
   }
   for (let tier=item.tier+1;tier<=3;tier++) {
     const next=catalog[item.base+'-'+tier];
@@ -459,20 +478,25 @@ export function forgeOffer(profile,id) {
   return null;
 }
 
-export function forge(profile,owner,id,random = Math.random) {
+export function canForge(profile,offer) {
+  return !!offer && forgeRank(profile).level>=offer.level && profile.gold>=offer.next.cost &&
+    profile.scrap>=(offer.scrap??0) && enhancementLevel(offer.next,profile.enhancements)>=(offer.requiredEnhancement??0);
+}
+export function forge(profile,owner,id) {
   const offer=forgeOffer(profile,id);
-  if (!offer || forgeRank(profile).level<offer.level || !classes.includes(owner)) return false;
+  if (!canForge(profile,offer) || !classes.includes(owner)) return false;
   const {next}=offer;
   if ((next.owner && next.owner!==owner) || profile.gold<next.cost) return false;
   if (!profile.copies[id]) return false;
   profile.gold-=next.cost;
-  if (offer.chance && random()>=offer.chance) return true;
+  profile.scrap-=offer.scrap??0;
   removeCopy(profile,id);
   profile.owned.push(next.id);
   profile.copies[next.id]=1;
   // Shared loadouts follow the upgraded item. Leave unrelated slots alone.
   for (const set of Object.values(profile.loadouts)) {
-    if (set[next.slot]===id) set[next.slot]=next.id;
+    const slot=slots.find(key=>set[key]===id);
+    if (slot) set[slot]=next.id;
   }
   return true;
 }
@@ -504,8 +528,9 @@ function restock(profile,random) {
   for (const owner of classes) {
     offer('Weapon',owner,true);
     offer('Weapon',owner);
-    offer('Secondary',owner,true);
-    offer('Secondary',owner);
+    const offhand=owner==='barbarian'?'Weapon':'Secondary';
+    offer(offhand,owner,true);
+    offer(offhand,owner);
   }
   for (const slot of ['Armor','Helm','Ring']) {
     offer(slot,null,true);
@@ -566,7 +591,44 @@ export function shopOffers(profile,owner) {
     .filter(item=>item.slot===slot && (!item.owner || item.owner===owner)));
 }
 
+export function fitsSlot(owner,item,slot) {
+  return !!item && (!item.owner || item.owner===owner) &&
+    (item.slot===slot || (owner==='barbarian' && slot==='Secondary' && item.slot==='Weapon'));
+}
+
+// A universal replacement preserves every class loadout, including shared weapons.
+const replaceLegacy=id=>typeof id==='string' ? id.replace(/^karl(?=$|-[1-4]$)/,'wayfarer') : id;
+export function migrateGear(data) {
+  if (!data) return data;
+  const owned=Array.isArray(data.owned)?data.owned:[];
+  const sets=data.loadouts ? Object.values(data.loadouts) : [data.loadout];
+  const ids=[...owned,...sets.flatMap(set=>Object.values(set??{})),...(Array.isArray(data.drops)?data.drops:[]),data.dropNotice?.id];
+  if (!ids.some(id=>replaceLegacy(id)!==id)) return data;
+  const result=structuredClone(data);
+  if (owned.length) {
+    result.owned=[...new Set(owned.map(replaceLegacy))];
+    result.copies??={};
+    for (const id of new Set(owned)) {
+      const next=replaceLegacy(id);
+      if (next===id) continue;
+      result.copies[next]=(result.copies[next]??0)+(result.copies[id]??1);
+      delete result.copies[id];
+    }
+  }
+  for (const set of result.loadouts ? Object.values(result.loadouts) : [result.loadout]) {
+    for (const [key,id] of Object.entries(set??{})) set[key]=replaceLegacy(id);
+  }
+  if (result.drops) result.drops=result.drops.map(replaceLegacy);
+  if (result.dropNotice) result.dropNotice.id=replaceLegacy(result.dropNotice.id);
+  if (result.enhancements?.karl && [...owned,...Object.values(data.loadout??{})].some(id=>replaceLegacy(id)!==id)) {
+    result.enhancements.wayfarer=Math.max(result.enhancements.wayfarer??0,result.enhancements.karl);
+    if (!ids.includes('karl-5')) delete result.enhancements.karl;
+  }
+  return result;
+}
+
 export function readProfile(saved,random = Math.random,best = 0) {
+  saved=migrateGear(saved);
   const owned = [...new Set((Array.isArray(saved?.owned) ? saved.owned : [])
     .filter(id => typeof id === 'string' && Object.hasOwn(catalog,id)))];
   const loadouts = {};
@@ -574,7 +636,8 @@ export function readProfile(saved,random = Math.random,best = 0) {
     loadouts[owner] = {};
     for (const slot of slots) {
       const id = saved?.loadouts?.[owner]?.[slot];
-      if (owned.includes(id) && catalog[id].slot === slot && (!catalog[id].owner || catalog[id].owner === owner)) loadouts[owner][slot] = id;
+      if (owned.includes(id) && fitsSlot(owner,catalog[id],slot) &&
+        (slot!=='Secondary' || id!==loadouts[owner].Weapon || (Number.isSafeInteger(saved.copies?.[id]) && saved.copies[id]>=2))) loadouts[owner][slot] = id;
     }
   }
   const copies = {};
@@ -601,7 +664,7 @@ export function readProfile(saved,random = Math.random,best = 0) {
   }
   const profile = {version:3,training:petProgress(saved?.training),mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   // The old claim flag was also set for legitimate owners. Never delete on load.
-  if (copies['karl-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {
+  if (copies['wayfarer-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {
     profile.canReturnKarl=true;
   }
   const stock = saved?.stock;
@@ -611,7 +674,7 @@ export function readProfile(saved,random = Math.random,best = 0) {
     && classes.every(owner=>slots.every(slot=>stock.filter(id=> {
       const item = catalog[id];
       return item.slot===slot && (!item.owner || item.owner===owner);
-    }).length===(oldStock && slot==='Secondary' ? 0 : 2)))) {
+    }).length===(slot==='Secondary' && (oldStock || owner==='barbarian') ? 0 : !oldStock && owner==='barbarian' && slot==='Weapon' ? 4 : 2)))) {
     profile.stock = [...stock];
     if (legacy && forgeXp) {
       // Preserve the designs of the current rotation while raising its tiers.
@@ -628,7 +691,7 @@ export function readProfile(saved,random = Math.random,best = 0) {
     if (oldStock) {
       const rank=forgeRank(profile);
       for (const owner of classes) {
-        const pool=choices(owner,'Secondary');
+        const pool=choices(owner,'Secondary').filter(i=>i.owner===owner && !profile.stock.some(id=>catalog[id].base===i.id));
         for (const [i,tier] of [rank.low,rank.high].entries()) {
           profile.stock.push(variant(profile,pool[(rotation*2+i*3)%pool.length].id,tier,tier));
         }
@@ -647,19 +710,20 @@ export function bank(profile,run) {
   }
 }
 
-export function equip(profile,owner,id) {
+export function equip(profile,owner,id,slot=catalog[id]?.slot) {
   if (!classes.includes(owner) || !Object.hasOwn(catalog,id)) return false;
   const gear = catalog[id];
-  if (gear.owner && gear.owner !== owner) return false;
+  if (!fitsSlot(owner,gear,slot)) return false;
   const loadout = profile.loadouts[owner];
+  if (loadout[slot]!==id && Object.values(loadout).includes(id) && !(profile.copies[id]>=2)) return false;
   if (!profile.owned.includes(id)) {
     if (!profile.stock.includes(id) || gear.tier>=4 || profile.gold < gear.cost) return false;
     profile.gold -= gear.cost;
     profile.owned.push(id);
     profile.copies[id] = 1;
   }
-  if (loadout[gear.slot] === id) delete loadout[gear.slot];
-  else loadout[gear.slot] = id;
+  if (loadout[slot] === id) delete loadout[slot];
+  else loadout[slot] = id;
   return true;
 }
 

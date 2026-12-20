@@ -1,5 +1,5 @@
 import {elements,elementColors} from './equipment.mjs';
-import { petSkills, catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
+import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
 const GRID = 3;
 const CELL = 12;
 const LARGE_CELL = 21;
@@ -561,6 +561,7 @@ export function restore(data,random) {
   if (!data || !Number.isInteger(data.seed) || !Number.isInteger(data.floor) || data.floor < 1) return null;
   // Keep the saved encounters and reconstruct their original floor geometry.
   if (!Array.isArray(data.enemies) || !Array.isArray(data.chests) || !data.hero) return null;
+  data=migrateGear(data);
   const legacyArena = data.enemies.some(enemy => enemy.kind === 'boss') ? 'expanded' : 'classic';
   const world = loadFloor(data,data.arenaLayout ?? legacyArena,data.roomLayout ?? 'classic');
   const gear = {attack:0,health:0,accuracy:0,defense:0,...data.gear};

@@ -74,7 +74,7 @@ export function expandGear(design) {
   for(const [i,[key,,palette]] of materials.entries()){
     const mark=['bolt','moon','thorn','cross','guard','wings','spike','fangs'][i];
     design('shield-'+key,'Secondary',shields[i][0],145+i*10,shields[i][1],'knight','shield',palette,mark);
-    design('hatchet-'+key,'Secondary',axes[i][0],155+i*10,{...axes[i][1],dual:1},'barbarian','hatchet',palette,mark);
+    design('hatchet-'+key,'Weapon',axes[i][0],155+i*10,axes[i][1],'barbarian','hatchet',palette,mark);
   }
   const magic=[
     ['venom','Viper','jade',{accuracy:4,speed:4},{minionHp:3,accuracy:3}],

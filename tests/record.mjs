@@ -16,8 +16,8 @@ assert.deepEqual(old,{best:5,bestClass:null,classBests:{}});
 assert.deepEqual(floorRecord(old,{floor:5,classId:'knight'}),knight);
 assert.deepEqual(floorRecord({...record,...empty}),empty);
 
-const axes=Object.values(catalog).filter(i=>i.owner==='barbarian' && i.slot==='Weapon');
-assert.equal(axes.length,155);
+const axes=Object.values(catalog).filter(i=>i.owner==='barbarian' && i.slot==='Weapon' && i.art?.shape!=='hatchet');
+assert.equal(axes.length,157);
 for(const axe of axes) {
   const pixels=new Map();
   const ctx={clearRect(){},fillRect(x,y,w,h){
