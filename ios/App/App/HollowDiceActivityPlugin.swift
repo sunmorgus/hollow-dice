@@ -39,6 +39,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
             enemyMaxHp: max(1, call.getInt("enemyMaxHp") ?? 1),
             floor: call.getInt("floor") ?? 1,
             phase: phase,
+            walkFrame: call.getInt("walkFrame"),
             paused: call.getBool("paused") ?? false,
             potionAvailable: call.getBool("potionAvailable") ?? false
         )

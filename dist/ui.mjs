@@ -184,6 +184,7 @@ function liveActivityState() {
     enemyMaxHp:Math.max(1,Math.round(enemy?.maxHp ?? 1)),
     floor:Math.max(1,Math.round(run.floor ?? 1)),
     phase,
+    walkFrame:Math.floor(Date.now()/5000)%4,
     paused:phase==='paused',
     potionAvailable:false,
   };
