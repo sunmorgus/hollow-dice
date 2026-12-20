@@ -2026,7 +2026,11 @@ function advanceRun(run,dt,random) {
   enemyStrikes(run,run.ally ? attackers : nearby,dt,random);
   if (run.phase !== 'running') return run;
   const tookDamage = run.hp + run.defense < protectionBeforeCombat;
-  if (ranged && tookDamage) hero.approach = null;
+  // Stop the last tenth of a second of the entry walk for a ready shot.
+  // Keep both feet inside, after pursuit starts. Never acquire a new hallway target.
+  const entryShot = hero.approach && room && ranged?.target && run.cooldown<=0 &&
+    inRoom(ranged.target,room) && wallDistance(hero,room)>=1.5 && gap(hero,hero.approach)<=.48;
+  if (ranged && (tookDamage || entryShot)) hero.approach = null;
   const rangedActed = !hero.approach && ranged && actRanged(run,ranged,priority,room,dt,random,tookDamage);
   if (run.phase === 'skill') return run;
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
