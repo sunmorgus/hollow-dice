@@ -975,8 +975,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 }
 
 
-/* Compact graphic-only potion belt beside Auto Roll, over the dungeon. */
-.potion-belt:not([hidden]) {display:flex;gap:4px;align-items:center}
+/* Centered potion belt over the dungeon, independent of Auto Roll. */
+.potion-belt:not([hidden]) {position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;gap:4px;align-items:center}
 .potion-slot {
   position:relative;display:grid;place-items:center;flex:none;
   width:48px;height:44px;min-height:44px;padding:2px 5px;text-transform:none;
@@ -993,11 +993,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   border:1px solid currentColor;min-width:17px;text-align:center
 }
 .potion-slot:disabled {opacity:.65}
-#depth-label:not([hidden]) {max-width:calc(100% - 320px)}
+#depth-label:not([hidden]) {max-width:calc(50% - 90px)}
 @media(max-width:600px) {
   #depth-label:not([hidden]) {bottom:58px;max-width:calc(100% - 18px)}
   #auto-roll {font-size:.72rem;padding-inline:6px}
   .dungeon-controls {gap:4px}
   .potion-belt:not([hidden]) {gap:3px}
   .potion-slot {width:44px;min-width:44px;padding:2px}
+}
+
+@media(max-width:420px) {
+  #auto-roll {transform:translateY(-50px)}
+  #depth-label:not([hidden]) {max-width:calc(100% - 130px)}
 }

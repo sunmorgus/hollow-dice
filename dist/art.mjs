@@ -2,7 +2,7 @@ import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
 import {drawClearing} from './camp.mjs';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from './game.mjs';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats } from './game.mjs';
 
 // Sprite palettes and pixel-art character data.
 const shades = {
@@ -1531,14 +1531,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         for (let i=0;i<count;i++) box(pos.x-Math.floor(count*2.5)+i*5,pos.y-13,4,3,i < run.shoutAttacks ? '#ff9276' : '#422b36');
       }
       if (pos && run.classId === 'amazon' && run.fireArrows > 0) {
-        const count = run.fireArrows;
-        for (let i=0;i<count;i++) {
-          const x = pos.x-Math.floor(count*3)+i*6;
-          box(x,pos.y-14,3,2,'#ffc16c');
-          box(x+2,pos.y-15,2,1,'#ffc16c');
-          box(x+2,pos.y-12,2,1,'#ffc16c');
-          box(x+4,pos.y-14,2,2,'#ffc16c');
-        }
+        const count = Math.max(run.fireArrows,skillStats('amazon',run.perks).arrows);
+        for (let i=0;i<count;i++) box(pos.x-Math.floor(count*2.5)+i*5,pos.y-13,4,3,i < run.fireArrows ? '#ffc16c' : '#493329');
       }
     } else {
       const type = enemyType(item.index,item.kind);
