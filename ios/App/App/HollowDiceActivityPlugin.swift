@@ -58,6 +58,11 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         let attributes = HollowDiceActivityAttributes(runName: "Hollow Dice")
         Task {
             do {
+                if let activity = Activity<HollowDiceActivityAttributes>.activities.first {
+                    await activity.update(ActivityContent(state: state, staleDate: nil))
+                    call.resolve(["started": true, "supported": true, "id": activity.id])
+                    return
+                }
                 let activity = try await Activity.request(
                     attributes: attributes,
                     content: .init(state: state, staleDate: nil),
@@ -65,7 +70,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
                 )
                 call.resolve(["started": true, "supported": true, "id": activity.id])
             } catch {
-                call.resolve(["started": false, "supported": true])
+                call.reject(error.localizedDescription)
             }
         }
     }
@@ -103,7 +108,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func status(_ call: CAPPluginCall) {
-        guard #available(iOS 16.1, *) else {
+        guard #available(iOS 16.2, *) else {
             call.resolve(["supported": false, "enabled": false])
             return
         }
@@ -124,5 +129,6 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
 class HollowDiceBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(HollowDiceActivityPlugin())
+        bridge?.registerPluginInstance(HollowDiceHapticsPlugin())
     }
 }

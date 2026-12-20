@@ -135,14 +135,12 @@ The workflow verifies the IPA layout, ARM64 executable, bundle identifier, and b
 
 1. Use macOS with Xcode 16 or newer and Node 22 or newer.
 2. Run `npm install`, then `npm run sync` to copy the web bundle and regenerate the iOS project.
-3. Open `ios/App/App.xcworkspace` in Xcode.
-4. Select the `App` target, set your development team, and enable **ActivityKit** through the target’s signing capabilities.
-5. Add the `HollowDiceWidget` target as a Widget Extension target if Xcode did not add it automatically. Keep both targets on the same bundle-ID prefix and include the `HollowDiceActivityAttributes.swift` model in both targets.
-6. Select an iPhone 16 or another supported iOS simulator/device and run the `App` scheme.
+3. Open `ios/App/App.xcodeproj` in Xcode. The app and Live Activity widget-extension targets are already configured.
+4. To run directly from Xcode, select the `App` scheme, set your development team, and use an iOS 16.2 or newer device or simulator.
 
-The widget extension provides a compact Live Activity state, an expanded Dungeon battle presentation, and pause/potion controls where ActivityKit supports them. A live activity is created when a run starts and updated only at meaningful transitions, within iOS update limits. Boss, legendary-item, pause, resume, and defeat states are distinguished. Suspended runs do not receive continuous battle updates. When Live Activities or Dynamic Island are unavailable, the app keeps playing normally and shows the native Live Activity status in the menu.
+Native haptics give a light, rate-limited tap during hero attacks, a medium tap on manual dice rolls, and a success notification for Legendary drops. On iOS 16.2 or newer, the Lock Screen Live Activity and Dynamic Island show hero health, floor, enemy health, and the current combat state. Updates are throttled during combat and sent immediately for floor or status changes. iOS suspends gameplay in the background, so the activity shows the latest state until the game resumes; it does not simulate combat while suspended. Live Activities and Dynamic Island are optional and do not affect gameplay when unavailable.
 
-Native pause and potion actions use the `HollowDice://pause` and `HollowDice://potion` URLs. Pause invokes the normal game pause menu. The potion action opens the app; potion use is available only in game states that expose a tonic, and remains disabled otherwise. Activity state never replaces or duplicates the WebView save; the WebView remains authoritative.
+Native pause and potion actions use the `HollowDice://pause` and `HollowDice://potion` URLs. Activity state never replaces or duplicates the WebView save; the WebView remains authoritative.
 
 ## Tests
 

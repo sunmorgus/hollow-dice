@@ -54,6 +54,13 @@ jobs:
           executable="$app/App"
           bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           test "$bundle_id" = "com.sunmorgus.hollowdice"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")" = "true"
+          widget="$app/PlugIns/HollowDiceWidgetExtension.appex"
+          widget_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")
+          test "$widget_id" = "com.sunmorgus.hollowdice.widget"
+          test -f "$widget/HollowDiceWidgetExtension"
+          test ! -e "$widget/embedded.mobileprovision"
+          test ! -e "$widget/_CodeSignature"
           test -f "$app/public/index.html"
           test -f "$app/public/game.mjs"
           test -f "$app/public/dungeon-hall.webp"
@@ -68,6 +75,7 @@ jobs:
           /usr/bin/zip -qry "$GITHUB_WORKSPACE/HollowDice.ipa" Payload
           unzip -tq "$GITHUB_WORKSPACE/HollowDice.ipa"
           unzip -Z1 "$GITHUB_WORKSPACE/HollowDice.ipa" | grep -Fx 'Payload/App.app/App' >/dev/null
+          unzip -Z1 "$GITHUB_WORKSPACE/HollowDice.ipa" | grep -Fx 'Payload/App.app/PlugIns/HollowDiceWidgetExtension.appex/HollowDiceWidgetExtension' >/dev/null
           unzip -Z1 "$GITHUB_WORKSPACE/HollowDice.ipa" | grep -Fx 'Payload/App.app/public/index.html' >/dev/null
           unzip -Z1 "$GITHUB_WORKSPACE/HollowDice.ipa" | grep -Fx 'Payload/App.app/public/dungeon-hall.webp' >/dev/null
 

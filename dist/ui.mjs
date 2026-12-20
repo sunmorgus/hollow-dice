@@ -151,21 +151,27 @@ setupBackups(byId,key,()=>{
 const liveActivity = {
   plugin:()=>globalThis.Capacitor?.Plugins?.HollowDiceActivity ?? null,
   started:false,
+  starting:false,
   signature:'',
+  lastUpdate:0,
+  lastPhase:'',
+  lastFloor:0,
 };
 function liveActivityState() {
   const heroName=heroClass(run.classId).name;
   const enemy=run.enemies?.find(candidate=>candidate.hp>0 && (candidate.kind==='boss')) ??
     run.enemies?.find(candidate=>candidate.hp>0);
   const enemyName=enemy ? enemyType(enemy.index,enemy.kind).name : 'Dungeon';
-  const legendary=run.dropNotice?.tier==='Legendary' ||
-    run.drops?.some(drop=>catalog[drop.id]?.tier==='Legendary');
+  const legendary=catalog[run.dropNotice?.id]?.tier>=4;
   let phase='running';
   if (screen==='lost' || run.phase==='lost') phase='defeat';
-  else if (legendary) phase='legendary';
-  else if (enemy?.kind==='boss') phase='boss';
   else if (screen==='ready') phase='ready';
   else if (menu.open) phase='paused';
+  else if (run.phase==='shop') phase='shop';
+  else if (run.phase==='skill' || run.phase==='encounter') phase='dice';
+  else if (legendary) phase='legendary';
+  else if (enemy?.kind==='boss') phase='boss';
+  else if (enemy) phase='combat';
   return {
     heroClass:heroName,
     heroHp:Math.max(0,Math.round(run.hp ?? 0)),
@@ -187,20 +193,40 @@ function syncLiveActivity(force=false) {
   const signature=JSON.stringify(state);
   if (!force && signature===liveActivity.signature) return;
   liveActivity.signature=signature;
-  if (liveActivityTimer) clearTimeout(liveActivityTimer);
+  if (liveActivityTimer) return;
+  const terminal=screen==='lost' || run.phase==='lost' || screen==='ready';
+  const urgent=force || terminal || !liveActivity.started ||
+    state.phase!==liveActivity.lastPhase || state.floor!==liveActivity.lastFloor;
+  const delay=urgent ? 0 : Math.max(0,5000-(Date.now()-liveActivity.lastUpdate));
   liveActivityTimer=setTimeout(()=>{
     liveActivityTimer=null;
+    const state=liveActivityState();
+    liveActivity.signature=JSON.stringify(state);
     if (screen==='lost' || run.phase==='lost' || screen==='ready') {
-      if (liveActivity.started) plugin.end({text:'Run ended'});
+      if (liveActivity.started) {
+        plugin.end({text:'Run ended'}).catch(error=>console.error('Live Activity could not end:',error));
+      }
       liveActivity.started=false;
-    } else if (!liveActivity.started) {
+    } else if (!liveActivity.started && !liveActivity.starting) {
+      liveActivity.starting=true;
       plugin.start(state).then(result=>{
+        liveActivity.starting=false;
         liveActivity.started=result?.started===true;
-      }).catch(()=>{liveActivity.started=false;});
-    } else {
-      plugin.update(state).catch(()=>{});
+        liveActivity.lastUpdate=Date.now();
+        liveActivity.lastPhase=state.phase;
+        liveActivity.lastFloor=state.floor;
+        if (liveActivity.started) syncLiveActivity(true);
+      }).catch(error=>{
+        liveActivity.starting=false;
+        console.error('Live Activity could not start:',error);
+      });
+    } else if (liveActivity.started) {
+      liveActivity.lastUpdate=Date.now();
+      liveActivity.lastPhase=state.phase;
+      liveActivity.lastFloor=state.floor;
+      plugin.update(state).catch(error=>console.error('Live Activity could not update:',error));
     }
-  }, force ? 0 : 750);
+  },delay);
 }
 const liveActivityPlugin=liveActivity.plugin();
 if (liveActivityPlugin?.addListener) {
@@ -216,9 +242,27 @@ if (liveActivityPlugin?.addListener) {
   liveActivityPlugin.status().then(result=>{
     if (result?.supported===false) {
       byId('menu-status')?.replaceChildren(document.createTextNode('Live Activities unavailable.'));
+    } else if (result?.enabled===false) {
+      byId('menu-status')?.replaceChildren(document.createTextNode('Enable Live Activities in iPhone Settings.'));
     }
-  }).catch(()=>{});
+  }).catch(error=>console.error('Live Activity status unavailable:',error));
 }
+
+const nativeHaptics=globalThis.Capacitor?.Plugins?.HollowDiceHaptics ?? null;
+let lastAttackHaptic=-Infinity;
+function playHaptic(kind) {
+  if (!nativeHaptics) return;
+  if (kind==='attack') {
+    const now=performance.now();
+    if (now-lastAttackHaptic<350) return;
+    lastAttackHaptic=now;
+  }
+  const request=kind==='legendary'
+    ? nativeHaptics.notification({type:'success'})
+    : nativeHaptics.impact({style:kind==='dice' ? 'medium' : 'light'});
+  request?.catch(error=>console.error('Native haptic feedback failed:',error));
+}
+window.addEventListener('hollowdice:haptic',event=>playHaptic(event.detail));
 
 const companionLines = {
   ready: ["I'm Thteve. Like Steve with a lisp. I also answer to cheese."],
@@ -1630,6 +1674,7 @@ function frame(time) {
       lastSave = time;
       persist();
     }
+    syncLiveActivity();
     updatePetTimer();
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
@@ -1738,6 +1783,7 @@ rollAction.addEventListener('click',() => {
     return;
   }
   if (!(skill ? rollSkill(run) : rollEncounterDie(run))) return;
+  playHaptic('dice');
   persist();
   if (reducedMotion.matches) {
     renderEncounter();

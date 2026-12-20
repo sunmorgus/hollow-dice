@@ -22,6 +22,11 @@ const WIDER_ROOMS_LAYOUT = 'wide-halls';
 const hallOffsets = [[0,0],[3,0],[-3,0],[0,-3],[0,3],[-3,3],[3,-3]];
 const attacks = new WeakMap();
 
+function emitHapticFeedback(kind) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('hollowdice:haptic',{detail:kind}));
+}
+
 export function attackAnimation(actor) {
   return attacks.get(actor);
 }
@@ -1104,6 +1109,7 @@ function strike(run,enemy,random,room) {
   const hero = run.hero;
   if (Math.abs(enemy.x - hero.x) > .01) hero.facing = Math.sign(enemy.x - hero.x);
   if (run.cooldown > 0 || enemy.rising) return;
+  emitHapticFeedback('attack');
   const stats = heroStats(run);
   const tactics = run.tactics;
   const weapon = heroClass(run.classId);
@@ -1172,6 +1178,14 @@ export const ACTIONS = {
 
 function d6(random) {
   return Math.floor(random()*6)+1;
+}
+
+function rollDropWithHaptics(run,source,random) {
+  const previousCount=run.drops?.length ?? 0;
+  rollDrop(run,source,random);
+  if (run.drops?.length>previousCount && catalog[run.drops.at(-1)]?.tier>=4) {
+    emitHapticFeedback('legendary');
+  }
 }
 
 // Spent drops stay recorded until descent, independent of enemy revivals.
@@ -1304,7 +1318,7 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit},
         gearCue(run,'siphon','+'+heal+' HP on kill',4);
         flash(run,run.hero,`+${heal} HP`,'#a2e4b3');
       }
-      rollDrop(run,enemy.kind === 'boss' ? 'boss' : 'enemy',random);
+      rollDropWithHaptics(run,enemy.kind === 'boss' ? 'boss' : 'enemy',random);
       run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
       if (enemy.kind === 'boss') markBossCheckpoint(run);
     }
@@ -2061,7 +2075,7 @@ function advanceRun(run,dt,random) {
     run.gold += ((target.reward === 'Gold cache' ? 18 : 5)+(run.perks?.chestGold ?? 0))*(run.perks?.fortune ? 2 : 1);
     if (run.perks?.fortune) gearCue(run,'fortune','Double chest gold',4);
     else if (run.perks?.chestGold) gearCue(run,'chestGold','+'+run.perks.chestGold+' gold',4);
-    rollDrop(run,'chest',random);
+    rollDropWithHaptics(run,'chest',random);
     let reward = target.reward;
     const hasTonic = reward === 'Tonic' || target.extraTonic;
     if (hasTonic) {

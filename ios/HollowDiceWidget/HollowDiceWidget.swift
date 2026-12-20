@@ -20,7 +20,10 @@ struct HollowDiceLiveActivityView: View {
         case "legendary": return "Legendary gear"
         case "defeat": return "Run defeated"
         case "paused": return "Run paused"
-        default: return "Floor \(state.floor)"
+        case "shop": return "Workshop"
+        case "dice": return "Roll"
+        case "combat": return "Combat"
+        default: return "Exploring"
         }
     }
 
@@ -140,7 +143,10 @@ struct HollowDiceActivityWidget: Widget {
         case "legendary": return "Legendary"
         case "defeat": return "Defeat"
         case "paused": return "Paused"
-        default: return "Floor \(state.floor)"
+        case "shop": return "Workshop"
+        case "dice": return "Roll"
+        case "combat": return "Combat"
+        default: return "Exploring"
         }
     }
 }
