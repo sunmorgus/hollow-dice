@@ -21,7 +21,12 @@ function element() {
   };
 }
 let saved, version=0;
-globalThis.localStorage={getItem:()=>JSON.stringify(saved),setItem:(_,data)=>{saved=JSON.parse(data)}};
+let introSeen=null;
+const introKey='hollow-dice-boss-intro-v1';
+globalThis.localStorage={
+  getItem:k=>k===introKey?introSeen:JSON.stringify(saved),
+  setItem:(k,data)=>{if(k===introKey)introSeen=data;else saved=JSON.parse(data)}
+};
 globalThis.ResizeObserver=class {observe(){}};
 globalThis.requestAnimationFrame=()=>1;
 globalThis.matchMedia=()=>({matches:true,addEventListener:noop});
@@ -39,6 +44,15 @@ bank(profile,run);
 const before={best:3,bestClass:'knight'};
 saved={profile,run:snapshot(run),best:5,bestClass:'amazon',recordBeforeRun:before};
 let ui=await reload();
+assert(ui['boss-intro'].open && ui['game-menu'].open);
+assert.equal(introSeen,null);
+ui['boss-intro'].close();
+ui['boss-intro'].closeHandler();
+assert.equal(introSeen,'1');
+assert(ui['game-menu'].open);
+ui=await reload();
+assert(!ui['boss-intro'].open);
+assert.equal(saved.run.floor,5);
 ui.restart.click();
 assert.match(ui.forfeit.textContent,/48 gold/);
 ui.reset.close();

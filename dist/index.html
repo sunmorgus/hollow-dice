@@ -124,6 +124,21 @@
       <button class="primary" autofocus>Back to menu</button>
     </form>
   </dialog>
+  <dialog id="boss-intro" aria-labelledby="boss-intro-title" aria-describedby="boss-intro-copy">
+    <form method="dialog">
+      <div class="boss-lineup" aria-hidden="true">
+        <canvas id="intro-brood" width="80" height="80"></canvas>
+        <canvas id="intro-king" width="96" height="96"></canvas>
+        <canvas id="intro-queen" width="80" height="80"></canvas>
+      </div>
+      <h2 id="boss-intro-title">Ten bosses await</h2>
+      <div id="boss-intro-copy">
+        <p>Every sixth floor brings a new boss through floor 60. The Hollow King calls in guards. The Broodmother lays eggs that hatch into a swarm.</p>
+        <p>Watch for a <strong>phase change</strong>. Roll a 5 to dodge or a 6 to counter. Auto Roll handles it for you.</p>
+      </div>
+      <button class="primary" autofocus>Got it</button>
+    </form>
+  </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog">
       <h2 id="guide-title">How to play</h2>

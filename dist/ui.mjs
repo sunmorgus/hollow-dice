@@ -1,4 +1,4 @@
-import {regionName,bossType,creatures} from './depths.mjs';
+import {bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
@@ -17,6 +17,8 @@ const canvas = byId('scene');
 const menu = byId('game-menu');
 const speedButtons = [...menu.querySelectorAll('[data-speed]')];
 const guide = byId('guide');
+const bossIntro = byId('boss-intro');
+const introKey = 'hollow-dice-boss-intro-v1';
 const reset = byId('reset');
 const classPicker = byId('class-picker');
 const campMenu = byId('camp-menu');
@@ -601,7 +603,7 @@ byId('auto-shop').addEventListener('click',()=>setAutomation('shop',false));
 byId('auto-retry').addEventListener('click',()=>setAutomation('replay',false));
 
 function autoPhase() {
-  if (menu.open || equipment.open || guide.open ||
+  if (bossIntro.open || menu.open || equipment.open || guide.open ||
       classPicker.open || reset.open || resetBest.open || encounter.open) return null;
   if (automation.replay && screen==='lost' && run.phase==='lost') return 'lost';
   if (automation.shop && screen==='play' && run.phase==='shop' && shop.open) return 'shop';
@@ -1617,12 +1619,12 @@ function openMenu() {
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function playingDungeon() {
-  return screen==='play' && run.phase==='running' && !menu.open && !guide.open &&
+  return screen==='play' && run.phase==='running' && !bossIntro.open && !menu.open && !guide.open &&
     !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
 }
 const MAX_OFFLINE_SECONDS = 4*60*60;
 function offlineEligible() {
-  const blocked = menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
+  const blocked = bossIntro.open || menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
   if (screen!=='play' || blocked) return false;
   return (run.phase==='running' && automation.roll) ||
     (run.phase==='shop' && automation.shop) ||
@@ -1908,3 +1910,19 @@ render();
 // Restored runs wait for Resume. Other phases have their own dialogs.
 if (screen === 'play' && run.phase === 'running') openMenu();
 else if (screen==='ready' && stored?.camp && profile.lastClass) openCamp(profile.lastClass);
+
+// Keep this device's dismissal separate from progress and imported backups.
+let seenIntro=false;
+try { seenIntro=localStorage.getItem(introKey)==='1'; } catch {}
+if (!seenIntro) {
+  bossIntro.addEventListener('close',()=>{
+    try { localStorage.setItem(introKey,'1'); } catch {}
+    invalidateScene();
+    syncAuto();
+  });
+  drawEnemyPortrait(byId('intro-brood'),bosses[1],true);
+  drawEnemyPortrait(byId('intro-king'),bosses[0],true);
+  drawEnemyPortrait(byId('intro-queen'),bosses[6],true);
+  bossIntro.showModal();
+  syncAuto();
+}
