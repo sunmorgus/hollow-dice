@@ -935,36 +935,71 @@ function advancePet(run,room,dt,random) {
   const gary=skill.id==='demon';
   if (skill.used) {
     if (!gary) return;
-    const target=run.enemies[skill.target];
-    if (!target?.hp || !target.poisonTicks) return;
-    target.poisonTimer-=dt;
-    if (target.poisonTimer<=0) {
-      target.poisonTimer+=1;
-      target.poisonTicks--;
-      hitEnemy(run,target,{damage:skill.rank+1,poison:true},random);
+    // A solo encounter leaves one dose for the next distinct enemy this floor.
+    // Legacy casts have no secondTarget field and remain spent.
+    if (skill.secondTarget===-1 && room) {
+      let best=5;
+      for (let i=0;i<run.enemies.length;i++) {
+        const e=run.enemies[i];
+        if (i===skill.target || !e.hp || e.seated || e.rising || !inRoom(e,room)) continue;
+        const d=gap(e,run.hero);
+        if (d<=best) { best=d; skill.secondTarget=i; }
+      }
+      if (skill.secondTarget>=0) {
+        const e=run.enemies[skill.secondTarget];
+        e.poisonTicks=3;
+        e.poisonTimer=.4;
+        run.petPulse=.8;
+        flash(run,huskyFor(run).pose,'Royal Poop!','#bcec78');
+      }
+    }
+    // Older saves contain only the first target. Do not recast on reload.
+    for (let i=0;i<2;i++) {
+      const target=run.enemies[i===0 ? skill.target : skill.secondTarget];
+      if (!target?.hp || !target.poisonTicks) continue;
+      target.poisonTimer-=dt;
+      if (target.poisonTimer<=0) {
+        target.poisonTimer+=1;
+        target.poisonTicks--;
+        hitEnemy(run,target,{damage:skill.rank+1,poison:true},random);
+        if (run.phase!=='running') return;
+      }
     }
     return;
   }
   if (!room) return;
-  let nearest=null, distance=gary ? 5 : 2.4;
+  let nearest=null, second=null, distance=Infinity, secondDistance=Infinity;
   for (const e of run.enemies) {
     if (!e.hp || e.seated || e.rising || !inRoom(e,room) || (!gary && e.kind==='boss')) continue;
     const d=gap(e,run.hero);
-    if (d>distance) continue;
-    if (gary) { nearest=e; distance=d; }
-    else {
+    if (!gary && d>2.4) continue;
+    if (gary) {
+      if (d<=distance) {
+        second=nearest;
+        secondDistance=distance;
+        nearest=e;
+        distance=d;
+      } else if (d<secondDistance) {
+        second=e;
+        secondDistance=d;
+      }
+    } else {
       nearest=e;
       e.scared=.55;
       e.reposition=null;
     }
   }
-  if (!nearest) return;
+  if (!nearest || (gary && distance>5)) return;
   skill.used=true;
   const pose=huskyFor(run).pose;
   if (gary) {
     skill.target=run.enemies.indexOf(nearest);
-    nearest.poisonTicks=3;
-    nearest.poisonTimer=.4;
+    skill.secondTarget=run.enemies.indexOf(second);
+    for (const target of [nearest,second]) {
+      if (!target) continue;
+      target.poisonTicks=3;
+      target.poisonTimer=.4;
+    }
     flash(run,pose,'Royal Poop!','#bcec78');
   } else if (skill.id==='husky') {
     grantShield(run,skill.rank);

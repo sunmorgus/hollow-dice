@@ -9,7 +9,7 @@ export const petGoals=[0,12,36];
 export const petSkills={
   husky:{name:'Guard Bark',effect:n=>'Scatter nearby enemies and gain '+n+' shield.'},
   beagle:{name:'Treasure Howl',effect:n=>'Scatter nearby enemies and shake loose '+(2*n)+' gold.'},
-  demon:{name:'Royal Poop',effect:n=>'Poison one enemy for '+(n+1)+' damage per second for 3 seconds.'}
+  demon:{name:'Royal Poop',effect:n=>'Poison up to 2 enemies per floor. Each takes '+(n+1)+' damage per tick for 3 ticks.'}
 };
 export function petProgress(saved) {
   const result={};

@@ -10,3 +10,7 @@ Run `node tests/pet-balance.mjs 16` for seeds 1–16 across Knight, Amazon, Barb
 | Lord Gary | 46/64 | 6.64 | 332.08 | 425 |
 
 Thteve led in survival. Hummer led in total gold, which includes the effects of surviving longer. Gary improved first-boss clears by three runs in this sample. Damage over time can be cut short when a hero kills the poisoned enemy. Recheck that interaction alongside secondary weapons and ranged combat. These figures describe early runs only.
+
+## Two-target Royal Poop follow-up
+
+Repeating the Lord Gary group with two doses per floor yielded 51/64 first-boss clears, 6.77 mean floor, 341.89 mean gold and 433 activations. A second enemy was poisoned on 432 of those floors. Gary can spend the second dose in a later encounter on the same floor when the first enemy is alone.
