@@ -26,6 +26,10 @@ python3 -m http.server 8000 --directory dist
 
 Open [http://localhost:8000](http://localhost:8000) and select **Enter dungeon**.
 
+## Agent skill
+
+The opt-in [`i-have-adhd` skill](.agents/skills/i-have-adhd/SKILL.md) is available to Copilot CLI and Codex from this repository. Invoke it with `/i-have-adhd` in Copilot or `$i-have-adhd` in Codex; it is not applied unless invoked.
+
 ## How to play
 
 1. **Descend.** Only floor 1 and boss floors start in a small antechamber free of enemies and chests. The hero navigates procedurally generated rooms, fights nearby enemies, and collects chests. Chests sit deep in the rooms. Some defenders rush the hero while others hold their posts until approached or hit. Reinforcements appear from floor 3 onward. Once they spot the hero, regular melee enemies can chase through corridors into other rooms. Archers can fire from farther away in these halls. Sword swings, enemy lunges, fireball releases, and summoning or revival spells each have their own combat animation. Starting on floor 5, Soot Archers post up away from room entrances, fire blazing shots, and retreat when approached. The HUD and pause menu show how many enemies are left. Clear every enemy and open every chest to take the stairs.
