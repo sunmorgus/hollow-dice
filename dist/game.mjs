@@ -19,6 +19,8 @@ const KING_INDEX = -2;
 const GRAVECALLER_INDEX = -3;
 const SWARM_ANGLES = Array.from({length:8},(_,i) => [Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const CHASE_DISTANCE = .78;
+const CORPSE_BLAST_DAMAGE = 6;
+const CORPSE_BLAST_RADIUS = 2.8;
 const GRAND_ARENA = 'grand';
 const WIDER_ROOMS_LAYOUT = 'wide-halls';
 const hallOffsets = [[0,0],[3,0],[-3,0],[0,-3],[0,3],[-3,3],[3,-3]];
@@ -1383,13 +1385,28 @@ function advanceAlly(run,room,dt,random) {
   }
 }
 
-function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit},random) {
+// A corpse explosion primes survivors too, allowing a group of low-HP foes
+// to chain. Persist the queued damage on each target across skill rolls/saves.
+function explodeCorpse(run,corpse) {
+  gearCue(run,'blast','Corpse Explosion',4);
+  const room=run.rooms.find(r=>inRoom(corpse,r));
+  for (const e of run.enemies) {
+    if (e!==corpse && e.hp && !e.seated && !e.rising && gap(corpse,e)<=CORPSE_BLAST_RADIUS &&
+      (room ? inRoom(e,room) : clearShot(run.map,corpse,e))) {
+      e.splash=(e.splash??0)+CORPSE_BLAST_DAMAGE;
+    }
+  }
+  run.effects.push({x:corpse.x,y:corpse.y,burst:true,time:.32});
+}
+
+function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,blast},random) {
   if (bonusCrit) gearCue(run,'critChance','Bonus critical hit',3);
   else if (critical && run.perks?.crit) gearCue(run,'crit','+'+run.perks.crit+' crit damage',3);
   else if (assisted) gearCue(run,'accuracy','Miss turned into a hit',3);
   else if (pierced) gearCue(run,'piercing',pierced+' armor bypassed',2);
   damage=incoming(run,enemy,damage);
   if(!damage)return;
+  if (blast) enemy.blastMarked=true;
   enemy.hp = Math.max(0,enemy.hp - damage);
   enemy.hit = .18;
   flash(run,enemy,poison ? '-'+damage : critical ? `CRIT ${damage}!` : pierced ? `PIERCE ${damage}` : String(damage),poison ? '#bcec78' : critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
@@ -1399,6 +1416,10 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit},
     delete enemy.frozen;
     delete enemy.thaw;
     delete enemy.splash;
+    if (enemy.blastMarked) {
+      delete enemy.blastMarked;
+      explodeCorpse(run,enemy);
+    }
     if (run.hero.followUp && run.enemies[run.hero.followUp.target]===enemy) delete run.hero.followUp;
     // Promote the surviving twin in place so projectiles retain their target IDs.
     if(enemy.kind==='twin' || bossType(enemy)?.id===5){
@@ -1596,11 +1617,12 @@ function advanceSecondary(run,dt,random) {
       e.venom.time+=1;
       if (--e.venom.ticks===0) delete e.venom;
       hitEnemy(run,e,{damage:2,poison:true},random);
+      if (run.phase!=='running') return;
     }
     if (e.splash && e.hp) {
       const damage=e.splash;
       delete e.splash;
-      hitEnemy(run,e,{damage},random);
+      hitEnemy(run,e,{damage,blast:true},random);
     }
     if (run.phase!=='running') return;
   }
@@ -1608,14 +1630,7 @@ function advanceSecondary(run,dt,random) {
 
 function projectileHit(run,target,shot,random) {
   const element=shot.element;
-  if (element==='blast') {
-    const room=run.rooms.find(r=>inRoom(target,r));
-    for (const e of run.enemies) {
-      if (e!==target && e.hp && !e.seated && !e.rising && gap(target,e)<=2.8 &&
-        (room ? inRoom(e,room) : clearShot(run.map,target,e))) e.splash=(e.splash??0)+3;
-    }
-    run.effects.push({x:target.x,y:target.y,burst:true,time:.32});
-  } else if (element==='freeze' && target.kind!=='boss' && !(target.thaw>0)) {
+  if (element==='freeze' && target.kind!=='boss' && !(target.thaw>0)) {
     target.frozen=.6;
     target.thaw=3;
     flash(run,target,'Freeze',elementColors.freeze);
@@ -1624,7 +1639,7 @@ function projectileHit(run,target,shot,random) {
     target.venom={ticks:3,time:target.venom?.time??1};
   }
   if (element==='ignite') flash(run,target,'Fire +3',elementColors.ignite);
-  hitEnemy(run,target,element==='ignite'?{...shot.hit,damage:shot.hit.damage+3}:shot.hit,random);
+  hitEnemy(run,target,element==='ignite'?{...shot.hit,damage:shot.hit.damage+3}:element==='blast'?{...shot.hit,blast:true}:shot.hit,random);
 }
 
 function advanceHeroShots(run,room,dt,random) {
@@ -1772,6 +1787,8 @@ function actRanged(run,ranged,priority,room,dt,random) {
 }
 
 function revive(run,corpse,source) {
+  delete corpse.blastMarked;
+  delete corpse.splash;
   corpse.hp = Math.ceil(corpse.maxHp * .35);
   corpse.cooldown = .7;
   corpse.rising = .95;

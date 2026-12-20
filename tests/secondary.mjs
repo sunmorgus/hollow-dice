@@ -66,7 +66,9 @@ for(const [owner,type] of [['amazon','quiver'],['necromancer','tome']]) {
     const e=r.enemies[0];
     assert.equal(e.hp,100-damage-(element==='ignite'?3:0));
     if(element==='blast') {
-      assert.equal(r.enemies[1].hp,97);
+      assert(e.blastMarked);
+      assert(!r.effects.some(e=>e.burst));
+      assert.equal(r.enemies[1].hp,100);
       assert.equal(r.enemies[2].hp,100);
     }
     if(element==='freeze') {

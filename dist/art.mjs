@@ -1571,6 +1571,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
             box(pos.x-8+n%3*6,pos.y-40+Math.floor(n/3)*6,4,4,'#391e42');
         }
         if (item.venom) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
+        if (item.blastMarked) box(pos.x+9,pos.y-12,4,5,elementColors.blast);
         if (item.frozen>0) {
           for (let i=-2;i<=2;i++) {
             const h=7+Math.abs(i)*3;

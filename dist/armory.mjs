@@ -188,7 +188,7 @@ const increment = {tonic:2.5,health:3,defense:4,accuracy:2,minionHp:2,speed:3,mi
 function describe(key,value) {
   const unique={venom:'Poison · 2 damage per second for 3 ticks',
     freeze:'Freeze · stop non-boss enemies for 0.6s, once every 3s per target',
-    ignite:'Fire · 3 extra damage on hit',blast:'Explosion · 3 damage to nearby enemies'};
+    ignite:'Fire · 3 extra damage on hit',blast:'Corpse Explosion · marked enemies explode on death for 6 nearby damage; chains'};
   if (unique[key]) return unique[key];
   const effects = {speed:'% attack speed',minionSpeed:'% minion attack speed',
     critChance:'% crit chance',multishot:'% Multishot chance',tonic:'% max HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
