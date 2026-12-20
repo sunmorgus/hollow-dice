@@ -1,6 +1,9 @@
 name: Build iOS IPA
 
 on:
+  push:
+    paths:
+      - 'ios/**'
   workflow_dispatch:
 
 permissions:
