@@ -28,7 +28,7 @@
       </div>
     </header>
     <div class="hud">
-      <div class="stat floor"><span>FLOOR</span><strong id="floor">01</strong></div>
+      <div class="stat floor"><span>FLOOR</span><strong id="floor">01</strong><span class="auto-count">Auto runs <b id="auto-runs">0</b></span></div>
       <div class="stat life"><span>HEALTH</span><strong id="health">40 / 40</strong><div class="meter"><i id="health-bar"></i></div></div>
       <div class="stat defense">
         <span>DEFENSE</span>
@@ -108,7 +108,7 @@
       <button id="help" class="quiet" aria-haspopup="dialog">How to play</button>
       <button id="install-game" class="quiet" hidden>Install Hollow Dice</button>
       <button id="restart" class="quiet" aria-haspopup="dialog">End run</button>
-      <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset deepest floor</button>
+      <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
     </div>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -358,9 +358,9 @@
   </dialog>
   <dialog id="reset-best" aria-labelledby="reset-best-title">
     <form method="dialog">
-      <h2 id="reset-best-title">Reset deepest floor?</h2>
-      <p>Clear the floor and class from your record. Your next floor will count toward a new record.</p>
-      <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary" id="confirm-reset-best">Reset record</button></div>
+      <h2 id="reset-best-title">Reset all class records?</h2>
+      <p>Clear the deepest floor for every class. Your next floor will count toward a new record.</p>
+      <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary" id="confirm-reset-best">Reset all records</button></div>
     </form>
   </dialog>
   <script type="module" src="ui.mjs"></script>

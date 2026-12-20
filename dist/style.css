@@ -139,6 +139,8 @@ button:disabled {opacity:.48;cursor:default}
   }
   .hud .meter {grid-column:1 / -1}
 }
+.floor .auto-count {grid-column:1 / -1;font-size:.75rem;line-height:1.1;overflow-wrap:anywhere}
+.auto-count b {color:var(--gold)}
 .life strong {color:var(--ink)}
 .defense strong {color:#a3cde4}
 .defense .meter {border-color:#668aa0}

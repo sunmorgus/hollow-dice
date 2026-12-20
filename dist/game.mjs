@@ -63,13 +63,24 @@ export const HERO_CLASSES = {
 };
 
 // A tie can fill in a missing class from an older save, but never replaces a known holder.
-export function floorRecord({best=0,bestClass=null}={},run) {
-  if (!Number.isSafeInteger(best) || best<1) best=0;
+export function floorRecord({best=0,bestClass=null,classBests={}}={},run) {
+  const valid = n => Number.isSafeInteger(n) && n>0;
+  if (!valid(best)) best=0;
   if (!best || !Object.hasOwn(HERO_CLASSES,bestClass)) bestClass=null;
-  if (run && (run.floor>best || (run.floor===best && !bestClass))) {
-    return {best:run.floor,bestClass:run.classId};
+  const floors = {};
+  function include(id,floor) {
+    if (!Object.hasOwn(HERO_CLASSES,id) || !valid(floor)) return;
+    floors[id]=Math.max(floors[id] ?? 0,floor);
+    if (floor>best || (floor===best && !bestClass)) {
+      best=floor;
+      bestClass=id;
+    }
   }
-  return {best,bestClass};
+  // Keep the overall best for progression and migrate saves with one known record.
+  include(bestClass,best);
+  for (const id of Object.keys(HERO_CLASSES)) include(id,classBests?.[id]);
+  if (run) include(run.classId,run.floor);
+  return {best,bestClass,classBests:floors};
 }
 
 export function heroClass(id) {

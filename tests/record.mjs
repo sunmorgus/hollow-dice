@@ -4,15 +4,15 @@ import {catalog} from '../dist/armory.mjs';
 import {drawItem} from '../dist/item-art.mjs';
 
 const empty = floorRecord();
-assert.deepEqual(empty,{best:0,bestClass:null});
+assert.deepEqual(empty,{best:0,bestClass:null,classBests:{}});
 const knight = floorRecord(empty,{floor:5,classId:'knight'});
-assert.deepEqual(knight,{best:5,bestClass:'knight'});
-assert.deepEqual(floorRecord(knight,{floor:5,classId:'amazon'}),knight);
-assert.deepEqual(floorRecord(knight,{floor:1,classId:'barbarian'}),knight);
+assert.deepEqual(knight,{best:5,bestClass:'knight',classBests:{knight:5}});
+assert.deepEqual(floorRecord(knight,{floor:5,classId:'amazon'}),{...knight,classBests:{knight:5,amazon:5}});
+assert.deepEqual(floorRecord(knight,{floor:1,classId:'barbarian'}).classBests,{knight:5,barbarian:1});
 const record = floorRecord(knight,{floor:6,classId:'necromancer'});
-assert.deepEqual(floorRecord(JSON.parse(JSON.stringify(record))),{best:6,bestClass:'necromancer'});
+assert.deepEqual(floorRecord(JSON.parse(JSON.stringify(record))),{best:6,bestClass:'necromancer',classBests:{knight:5,necromancer:6}});
 const old = floorRecord({best:5,profile:{lastClass:'amazon'}});
-assert.deepEqual(old,{best:5,bestClass:null});
+assert.deepEqual(old,{best:5,bestClass:null,classBests:{}});
 assert.deepEqual(floorRecord(old,{floor:5,classId:'knight'}),knight);
 assert.deepEqual(floorRecord({...record,...empty}),empty);
 

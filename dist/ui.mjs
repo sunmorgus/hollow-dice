@@ -62,8 +62,10 @@ const automation = {
 run.autoRoll = automation.roll;
 const backgroundPlay = () => automation.roll || automation.shop || automation.replay;
 let screen = run.phase === 'lost' ? 'lost' : stored?.run ? 'play' : 'ready';
+let autoRuns = automation.replay && stored?.run && Number.isSafeInteger(stored.autoRuns)
+  ? Math.max(0,stored.autoRuns) : 0;
 let record = floorRecord(stored ?? {});
-if (record.best && stored?.run?.floor===record.best && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
+if (!stored?.classBests && stored?.run && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
   record = floorRecord(record,stored.run);
 }
 // Older active saves have no earlier record to restore.
@@ -115,7 +117,7 @@ function persist() {
     const camp = screen==='ready' && classPicker.open && !byId('camp').hidden;
     localStorage.setItem(key,JSON.stringify({
       run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
-      autoShop:automation.shop,autoReplay:automation.replay,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
+      autoShop:automation.shop,autoReplay:automation.replay,autoRuns,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
     storageFailed = false;
@@ -430,6 +432,10 @@ function cancelAuto() {
 }
 function setAutomation(mode,enabled) {
   automation[mode]=enabled;
+  if (mode==='replay' && !enabled) {
+    autoRuns=0;
+    byId('auto-runs').textContent='0';
+  }
   run.autoRoll=automation.roll;
   showAutomation();
   persist();
@@ -499,7 +505,7 @@ function syncAuto() {
     } else {
       // Restored defeats may not have been settled yet. finishRun is idempotent.
       persist();
-      start(run.classId);
+      start(run.classId,true);
       invalidateScene();
     }
   }
@@ -577,9 +583,10 @@ function render(remaining = enemiesLeft(run)) {
   byId('mats').textContent = run.mats;
   byId('chests').textContent = `${run.chests.filter(chest => chest.opened).length} / ${run.chests.length}`;
   byId('enemies-left').textContent = remaining;
-  const {best,bestClass} = record;
-  byId('best').textContent = bestClass ? best+' · '+HERO_CLASSES[bestClass].name : best || '—';
-  byId('reset-best-button').disabled = best === 0;
+  const activeClass = screen==='ready' ? profile.lastClass ?? run.classId : run.classId;
+  byId('best').textContent = (record.classBests[activeClass] ?? '—')+' · '+HERO_CLASSES[activeClass].name;
+  byId('auto-runs').textContent = String(autoRuns);
+  byId('reset-best-button').disabled = record.best === 0;
   byId('activity').textContent = screen === 'play' ? run.revival?.text ?? run.message
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
   const overlay = byId('overlay');
@@ -615,7 +622,8 @@ function render(remaining = enemiesLeft(run)) {
   syncAuto();
 }
 
-function start(classId) {
+function start(classId,automatic=false) {
+  autoRuns = automatic ? autoRuns+1 : 0;
   simulationTime=last=0;
   recordBeforeRun = record;
   run = startRun(undefined,classId,profile);
@@ -643,8 +651,9 @@ for (const [id,info] of Object.entries(HERO_CLASSES)) {
   weapon.textContent = info.weapon+' · '+(info.range ? 'Ranged' : 'Melee');
   const stats = document.createElement('span');
   const action = document.createElement('span');
-  classCards[id] = {stats,action};
-  button.append(portrait,label,weapon,stats,action);
+  const depth = node("span","");
+  classCards[id] = {stats,action,depth};
+  button.append(portrait,label,weapon,stats,action,depth);
   button.addEventListener('click',() => openCamp(id));
   byId('class-options').append(button);
 }
@@ -656,7 +665,8 @@ function chooseClass() {
   byId('camp').hidden = true;
   byId('choose-hero').hidden = false;
   classPicker.setAttribute('aria-labelledby','class-title');
-  for (const [id,{stats,action}] of Object.entries(classCards)) {
+  for (const [id,{stats,action,depth}] of Object.entries(classCards)) {
+    depth.textContent = 'Deepest floor '+(record.classBests[id] ?? '—');
     const perks = classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks);
     const base = startingStats(id,perks);
     const skill = skillStats(id,perks);
@@ -803,6 +813,7 @@ classPicker.addEventListener('cancel',event=>{
 });
 
 function returnToCamp(securedDrops=null) {
+  autoRuns=0;
   const drops = run.phase==='lost' ? run.drops : Array.isArray(securedDrops) ? securedDrops : null;
   if (screen==='lost') persist();
   if (screen!=='ready') {
@@ -1556,7 +1567,7 @@ byId('restart').addEventListener('click',() => {
   if (screen!=='play') return;
   const loss=forfeitSummary(run);
   const checkpoint=loss.checkpoint;
-  const recordLoss=record.best>recordAfterForfeit().best ? ' Your floor record since the checkpoint will also be lost.' : '';
+  const recordLoss=record.classBests[run.classId]>(recordAfterForfeit().classBests[run.classId] ?? 0) ? ' Your floor record since the checkpoint will also be lost.' : '';
   const secured=checkpoint.floor
     ? `Boss checkpoint: floor ${checkpoint.floor}. Keep ${checkpoint.gold} gold, ${checkpoint.drops} gear drops and ${checkpoint.floor} forge XP${masteryGain(checkpoint.floor+1) ? ' plus '+masteryGain(checkpoint.floor+1)+' mastery XP' : ''}. `
     : 'No boss defeated yet. ';
