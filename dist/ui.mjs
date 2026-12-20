@@ -1,3 +1,4 @@
+import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
 import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
@@ -103,7 +104,15 @@ function invalidateScene() {
   requestFrame();
 }
 
+let importing=false;
+window.addEventListener('storage',event=>{
+  if (event.key===key && event.newValue && JSON.parse(event.newValue).importId!==stored?.importId) {
+    importing=true;
+    location.reload();
+  }
+});
 function persist() {
+  if (importing) return;
   bank(profile,run);
   if (run.phase === 'lost') {
     const fresh = !run.shopRefreshed;
@@ -116,7 +125,7 @@ function persist() {
   try {
     const camp = screen==='ready' && classPicker.open && !byId('camp').hidden;
     localStorage.setItem(key,JSON.stringify({
-      run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
+      importId:stored?.importId,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
       autoShop:automation.shop,autoReplay:automation.replay,autoRuns,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
@@ -125,6 +134,12 @@ function persist() {
     storageFailed = true;
   }
 }
+
+setupBackups(byId,key,()=>{
+  persist();
+  if (storageFailed) throw Error('Local save unavailable.');
+  return localStorage.getItem(key);
+},()=>{ importing=true; });
 
 const companionLines = {
   ready: ["I'm Thteve. Like Steve with a lisp. I also answer to cheese."],

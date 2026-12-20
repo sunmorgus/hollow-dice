@@ -844,3 +844,17 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #camp-menu-button {font-size:.78rem;padding:6px 9px;white-space:nowrap}
 #camp-menu {width:min(calc(100% - 22px),380px);text-align:center}
 #camp-menu-close {width:100%}
+
+#camp-backup {width:100%;margin-bottom:9px}
+#backups {width:min(calc(100% - 22px),410px);text-align:center;line-height:1.4}
+#backups button {width:100%;margin-top:8px}
+#backup-current,#backup-source {color:var(--gold)}
+#backup-options p,#backup-preview p {color:var(--muted);font-size:.875rem}
+#backup-summary {white-space:pre-line}
+#backup-preview {border-top:2px solid var(--rim);padding-top:12px}
+#backup-preview details {text-align:left;margin-top:10px;padding:10px;background:#141824}
+#backup-preview summary {cursor:pointer;color:var(--gold)}
+#backup-items {list-style:none;padding:0;margin:8px 0 0;max-height:24dvh;overflow:auto;font-size:.875rem}
+#backup-items li {padding:4px 0}
+#backup-status {color:#ffd69a}
+#backup-status:empty {display:none}

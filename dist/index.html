@@ -105,6 +105,7 @@
         </label>
         <small>Protects equipped and enhanced last copies. Never Legendary.</small>
       </section>
+      <button type="button" class="quiet" id="run-backup" aria-haspopup="dialog">Save backups</button>
       <button id="help" class="quiet" aria-haspopup="dialog">How to play</button>
       <button id="install-game" class="quiet" hidden>Install Hollow Dice</button>
       <button id="restart" class="quiet" aria-haspopup="dialog">End run</button>
@@ -324,7 +325,8 @@
       </label>
       <small>Protects equipped and enhanced last copies. Never Legendary.</small>
     </section>
-    <button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button>
+    <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
+      <button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
     <form method="dialog">
@@ -355,6 +357,26 @@
       <p>Previous camp progress and rewards secured by defeated bosses stay safe.</p>
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary" id="confirm">End run</button></div>
     </form>
+  </dialog>
+  <dialog id="backups" aria-labelledby="backup-title">
+    <h2 id="backup-title">Save backups</h2>
+    <p id="backup-current"></p>
+    <div id="backup-options">
+      <button class="primary" id="backup-export">Export save</button>
+      <button class="quiet" id="backup-import">Import save</button>
+      <input type="file" accept=".json,application/json" hidden id="backup-file">
+      <button class="quiet" id="backup-recover" hidden>Restore previous save</button>
+      <p>Save a file to your device or transfer it to another browser. Importing keeps one recovery copy in this browser.</p>
+    </div>
+    <section id="backup-preview" hidden>
+      <h3 id="backup-source"></h3>
+      <div id="backup-summary"></div>
+      <details><summary id="backup-count"></summary><ul id="backup-items"></ul></details>
+      <p>This replaces your current progress and reloads the game. Your current save becomes the recovery copy.</p>
+      <button class="primary" id="backup-confirm">Replace current save</button>
+    </section>
+    <p id="backup-status" role="status"></p>
+    <button class="quiet" id="backup-close" autofocus>Back</button>
   </dialog>
   <dialog id="reset-best" aria-labelledby="reset-best-title">
     <form method="dialog">
