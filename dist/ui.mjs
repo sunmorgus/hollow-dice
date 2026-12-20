@@ -460,7 +460,6 @@ function renderEncounter() {
 }
 
 function activeSkill() {
-  if (run.fireArrows > 0) return `${run.fireArrows} fire arrow${run.fireArrows === 1 ? '' : 's'} · +${skillStats(run.classId,run.perks).fire} ATK`;
   if (run.ally) return `Minion · ${run.ally.hp}/${run.ally.maxHp} HP`;
   return run.shoutAttacks > 0 ? `+${skillStats(run.classId,run.perks).shout} ATK · ${run.shoutAttacks} swing${run.shoutAttacks === 1 ? '' : 's'}` : '';
 }

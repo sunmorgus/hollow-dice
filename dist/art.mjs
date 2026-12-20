@@ -1486,6 +1486,16 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         const count = 5+(run.perks?.swings ?? 0);
         for (let i=0;i<count;i++) box(pos.x-Math.floor(count*2.5)+i*5,pos.y-13,4,3,i < run.shoutAttacks ? '#ff9276' : '#422b36');
       }
+      if (pos && run.classId === 'amazon' && run.fireArrows > 0) {
+        const count = run.fireArrows;
+        for (let i=0;i<count;i++) {
+          const x = pos.x-Math.floor(count*3)+i*6;
+          box(x,pos.y-14,3,2,'#ffc16c');
+          box(x+2,pos.y-15,2,1,'#ffc16c');
+          box(x+2,pos.y-12,2,1,'#ffc16c');
+          box(x+4,pos.y-14,2,2,'#ffc16c');
+        }
+      }
     } else {
       const type = enemyType(item.index,item.kind);
       const bob = item.seated ? -12 : type.sprite === 'bat' ? -4-Math.round(3*Math.sin(time*7+item.x))
