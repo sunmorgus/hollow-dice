@@ -58,6 +58,9 @@ jobs:
           widget="$app/PlugIns/HollowDiceWidgetExtension.appex"
           widget_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")
           test "$widget_id" = "com.sunmorgus.hollowdice.widget"
+          widget_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$widget/Info.plist")
+          app_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
+          test "$widget_version" = "$app_version"
           test -f "$widget/HollowDiceWidgetExtension"
           test ! -e "$widget/embedded.mobileprovision"
           test ! -e "$widget/_CodeSignature"
