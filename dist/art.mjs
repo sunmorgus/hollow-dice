@@ -1581,7 +1581,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         if (item.poisonTicks) {
           for(let i=0;i<item.poisonTicks;i++) box(pos.x-8+i*6,pos.y-(boss?21:14),4,4,'#bcec78');
         }
-        if (item.fleeing && !(item.frozen>0)) {
+        if (item.fleeing && !item.bossStep && !(item.frozen>0)) {
           const x = pos.x + (boss ? 19 : 0);
           box(x-1,pos.y-18,3,5,'#f5d88c');
           box(x-1,pos.y-11,3,2,'#f5d88c');

@@ -1071,6 +1071,50 @@ function advancePet(run,room,dt,random) {
   run.petPulse=.8;
 }
 
+// Bosses alternate short lateral bursts with committed attack windows.
+// Keep the destination and cooldown on the actor so saves and offline ticks
+// continue the same maneuver without consuming combat randomness.
+function bossFootwork(enemy,hero,room,dt) {
+  if (enemy.bossStep) {
+    const destination = enemy.bossStep;
+    const step = dt*4.1*ENEMY_SPEED;
+    const distance = gap(enemy,destination);
+    moveToward(enemy,destination,step,distance);
+    if (distance <= step) delete enemy.bossStep;
+    if (Math.abs(hero.x-enemy.x)>.02) enemy.facing=Math.sign(hero.x-enemy.x);
+    return true;
+  }
+  enemy.bossStepWait=Math.max(0,(enemy.bossStepWait??.75)-dt);
+  const id=bossType(enemy)?.id;
+  const heavy=id===3 || id===4;
+  const swift=id===2 || id===5 || id===6 || id===8;
+  const evasive=enemy.index===ARCHER_INDEX || isGravecaller(enemy);
+  const radius=heavy ? 1.65 : swift || evasive ? 2.15 : 1.95;
+  const distance=gap(enemy,hero);
+  // Never interrupt an aimed strike or chase a hero across the arena sideways.
+  if (enemy.bossStepWait>0 || enemy.aim || distance>radius+.35) return false;
+  const angle=distance>.01 ? Math.atan2(enemy.y-hero.y,enemy.x-hero.x) : (enemy.facing===-1 ? 0 : Math.PI);
+  const side=enemy.bossStepSide || 1;
+  let destination, chosenSide, best=-Infinity;
+  for (const direction of [side,-side]) {
+    for (const offset of [1.25,.8]) {
+      const turn=angle+direction*offset;
+      const point={x:hero.x+Math.cos(turn)*radius,y:hero.y+Math.sin(turn)*radius};
+      if (wallDistance(point,room)<.55 || gap(enemy,point)<.9) continue;
+      const score=Math.min(2,wallDistance(point,room))*.5+offset+(direction===side?.45:0);
+      if (score>best) { best=score; destination=point; chosenSide=direction; }
+    }
+  }
+  if(!destination) {
+    enemy.bossStepWait=.35;
+    return false;
+  }
+  enemy.bossStep=destination;
+  enemy.bossStepSide=-chosenSide;
+  enemy.bossStepWait=heavy ? 2.9 : swift || evasive ? 1.65 : 2.15;
+  return bossFootwork(enemy,hero,room,dt);
+}
+
 function pursue(run,room,dt) {
   const hero = run.hero;
   const pack = [];
@@ -1114,8 +1158,11 @@ function pursue(run,room,dt) {
       chaseWaypoints.delete(enemy);
     }
     const distance = gap(enemy,hero);
-    if (evasive) {
-      if (distance < 2.5) beginReposition(enemy,hero,room);
+    // Preserve legacy throne dismounts before starting repeatable boss footwork.
+    if (enemy.kind==='boss' && !enemy.reposition && bossFootwork(enemy,hero,room,dt)) {
+      enemy.fleeing=true;
+    } else if (evasive) {
+      if (enemy.kind!=='boss' && distance < 2.5) beginReposition(enemy,hero,room);
       enemy.fleeing = advanceReposition(enemy,dt);
       if (Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
     } else pack.push(enemy);
