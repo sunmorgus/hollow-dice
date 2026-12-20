@@ -118,13 +118,15 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func status(_ call: CAPPluginCall) {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         guard #available(iOS 16.2, *) else {
-            call.resolve(["supported": false, "enabled": false])
+            call.resolve(["supported": false, "enabled": false, "version": version])
             return
         }
         let authorization = ActivityAuthorizationInfo()
         call.resolve([
             "supported": true,
+            "version": version,
             "enabled": authorization.areActivitiesEnabled,
             "active": self.currentActivity != nil
         ])

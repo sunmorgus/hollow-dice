@@ -191,7 +191,15 @@ function liveActivityState() {
     potionAvailable:!!(run.potionInventory?.mend || run.potionInventory?.ward || run.potionInventory?.munchie),
   };
 }
-const liveActivityPlugin=globalThis.Capacitor?.Plugins?.HollowDiceActivity ?? null;
+const capacitor=globalThis.Capacitor;
+const nativeIOS=capacitor?.getPlatform?.()==='ios' && capacitor.isNativePlatform?.()===true;
+const liveActivityPlugin=nativeIOS ? capacitor.Plugins?.HollowDiceActivity : null;
+function showAppVersion(version) {
+  for (const label of document.querySelectorAll('.build-version')) {
+    label.textContent=version ? 'v'+version : 'iOS';
+  }
+}
+if (nativeIOS) showAppVersion();
 const syncLiveActivity=activitySync(liveActivityPlugin,
   ()=>screen==='play' && run.phase!=='lost' ? liveActivityState() : null,
   ()=>!document.hidden,
@@ -201,7 +209,10 @@ restartActivity.type='button';
 restartActivity.className='quiet';
 restartActivity.textContent='Restart Live Activity';
 restartActivity.addEventListener('click',()=>syncLiveActivity(true,true));
-if (liveActivityPlugin) byId('menu-status').after(restartActivity);
+if (liveActivityPlugin) {
+  restartActivity.hidden=true;
+  byId('menu-status').after(restartActivity);
+}
 if (liveActivityPlugin?.addListener) {
   liveActivityPlugin.addListener('activityAction',action=>{
     if (action?.action==='pause' && !menu.open) openMenu();
@@ -215,6 +226,7 @@ if (liveActivityPlugin?.addListener) {
     }
   });
   liveActivityPlugin.status().then(result=>{
+    showAppVersion(result?.version);
     if (result?.supported===false) {
       byId('menu-status')?.replaceChildren(document.createTextNode('Live Activities unavailable.'));
     } else if (result?.enabled===false) {

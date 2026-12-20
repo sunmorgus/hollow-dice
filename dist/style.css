@@ -1006,3 +1006,5 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   #auto-roll {transform:translateY(-50px)}
   #depth-label:not([hidden]) {max-width:calc(100% - 130px)}
 }
+
+.build-version {display:block;margin-top:8px;text-align:center;color:#c7ac77;font:0.75rem/1.25 var(--pixel)}
