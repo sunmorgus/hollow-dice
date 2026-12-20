@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readProfile,bank} from '../dist/armory.mjs';
-import {startRun,snapshot,workshopPlan} from '../dist/game.mjs';
+import {startRun,snapshot,workshopPlan,generate} from '../dist/game.mjs';
 
 // Load the real UI with a small in-memory DOM. No gameplay clock runs here.
 const noop=()=>{};
@@ -693,6 +693,7 @@ saved={profile:readProfile({lastClass:'amazon'}),camp:true,autoRoll:true,
   best:27,bestClass:'amazon',classBests:{amazon:27,knight:6}};
 ui=await reload();
 ui.descend.click();
+assert.equal(ui['route-record'].textContent,'Amazon · Deepest floor: 27');
 assert(!ui.routes.children[0].disabled && !ui.routes.children[1].disabled && !ui.routes.children[2].disabled);
 assert(ui.routes.children[3].disabled && ui.routes.children[4].disabled);
 ui.routes.children[2].click();
@@ -703,6 +704,7 @@ ui['visit-hero'].click();
 ui['back-classes'].click();
 ui['class-options'].children[0].click();
 ui.descend.click();
+assert.equal(ui['route-record'].textContent,'Knight · Deepest floor: 6');
 assert(ui.routes.children[1].disabled);
 assert.equal(ui['route-start'].textContent,'Start floor 1');
 ui['route-back'].click();
@@ -771,3 +773,59 @@ ui['camp-auto-potion'].click();
 assert.equal(saved.autoPotion,false);
 assert(saved.autoRoll);
 console.log('Manual potion belt, count feedback, independent auto preference and refunds passed');
+
+// Safe stop is cancellable, persists across reload, and waits for every
+// boss-floor chest plus the exit. Offline catch-up must not start a new run.
+pending.clear();
+const retreatProfile=readProfile({lastClass:'amazon',gold:100,forgeXp:3,pet:'beagle'});
+const retreat=startRun(123,'amazon',retreatProfile,13,{mend:2,ward:1,munchie:0});
+Object.assign(retreat,generate(123,18),{floor:18,gold:40,kills:3,drops:['wind'],autoRoll:true,autoPotion:false});
+retreat.enemies.forEach(e=>{e.hp=0;e.seated=false;});
+retreat.chests.forEach(c=>c.opened=true);
+const chest=retreat.chests[0];
+Object.assign(chest,retreat.exit,{opened:false,reward:'Gold cache'});
+Object.assign(retreat.hero,retreat.exit,{approach:null});
+retreat.checkpoint={floor:18,gold:40,drops:1,ingredients:{moonmint:0,emberroot:0}};
+saved={profile:retreatProfile,run:snapshot(retreat),camp:false,best:18,bestClass:'amazon',
+  classBests:{amazon:18},recordBeforeRun:{best:13,bestClass:'amazon',classBests:{amazon:13}},
+  autoRoll:true,autoShop:true,autoReplay:true,autoPotion:false,autoRuns:4,speed:1};
+ui=await reload();
+assert.equal(ui['safe-stop'].textContent,'End Auto Run Safely');
+ui['safe-stop'].click();
+assert.equal(saved.run.stopAfterBoss,18);
+assert.match(ui.activity.textContent,/Safe stop: floor 18/);
+ui['menu-button'].click();ui['safe-stop'].click();
+assert.equal(saved.run.stopAfterBoss,undefined);
+ui['safe-stop'].click();
+assert.equal(saved.run.stopAfterBoss,18);
+saved.offlineAt=Date.now()-20000;
+ui=await reload();
+assert(saved.camp && saved.run===null);
+assert.equal(saved.autoReplay,false);
+assert.equal(saved.autoRuns,0);
+assert.equal(saved.profile.gold,158); // 40 earned + 18 from final chest
+assert.equal(saved.profile.forgeXp,9); // initial 3 + six played floors
+assert.equal(saved.profile.mastery.amazon.xp,6);
+assert.equal(saved.profile.ingredients.moonmint,1);
+assert.equal(saved.profile.ingredients.emberroot,1);
+assert.equal(saved.profile.copies.wind,1);
+assert.deepEqual(saved.profile.potions,{mend:2,ward:1,munchie:0});
+assert.equal(saved.classBests.amazon,19);
+assert.match(ui['camp-status'].textContent,/Returned safely after floor 18/);
+seconds(15);
+assert(saved.camp && saved.run===null);
+const banked=structuredClone(saved.profile);
+ui=await reload();
+assert.deepEqual(saved.profile,banked);
+
+// If the hero falls en route, use normal defeat rewards and no replay.
+const fallen=startRun(42,'amazon',readProfile({lastClass:'amazon'}));
+Object.assign(fallen,{phase:'lost',hp:0,floor:5,stopAfterBoss:6,gold:25,drops:['iron']});
+saved={profile:readProfile({lastClass:'amazon'}),run:snapshot(fallen),camp:false,autoRoll:true,autoShop:true,autoReplay:true};
+ui=await reload();
+assert(saved.camp && saved.run===null && saved.autoReplay===false);
+assert.equal(saved.profile.gold,25);
+assert.equal(saved.profile.copies.iron,1);
+assert.equal(saved.profile.forgeXp,4);
+assert.match(ui['camp-status'].textContent,/ended on defeat/);
+console.log('Safe stop, cancellation, boss-floor loot, offline camp return, exactly-once rewards and defeat passed');

@@ -957,7 +957,9 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #boss-intro button {width:100%;margin-top:6px}
 
 #route {width:min(440px,calc(100% - 18px));text-align:center;overscroll-behavior:contain}
-#route h2 {margin:0 0 12px}
+#route h2 {margin:0 0 5px}
+#route-record {color:var(--gold);font-weight:700;margin:0 0 12px}
+#safe-stop[aria-pressed="true"] {border-color:#9bdfb4;color:#9bdfb4}
 #route .modes {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #route .modes:last-child {grid-template-columns:1fr 1.65fr}
 #route p {font-size:.86rem;line-height:1.35}

@@ -582,7 +582,7 @@ export function runXp(run,through=Math.max(run.floor-1,run.checkpoint?.floor ?? 
     mastery:Math.max(0,masteryGain(through+1)-masteryGain(start))};
 }
 
-export function finishRun(profile,run,random = Math.random) {
+export function finishRun(profile,run,random = Math.random,safeExit=false) {
   if (run.shopRefreshed || run.forfeitSettled) return;
   bankIngredients(profile,run);
   returnUnusedPotions(profile,run);
@@ -590,7 +590,7 @@ export function finishRun(profile,run,random = Math.random) {
   const {cleared,mastery}=runXp(run);
   profile.forgeXp += cleared;
   earnPetXp(profile,run,cleared);
-  if (run.phase==='lost' && classes.includes(run.classId)) {
+  if ((run.phase==='lost' || safeExit) && classes.includes(run.classId)) {
     run.masteryEarned=mastery;
     profile.mastery[run.classId].xp+=run.masteryEarned;
   }

@@ -125,11 +125,12 @@
       <button type="button" class="quiet" id="run-backup" aria-haspopup="dialog">Save backups</button>
       <button id="help" class="quiet" aria-haspopup="dialog">How to play</button>
       <button id="install-game" class="quiet" hidden>Install Hollow Dice</button>
+      <button id="safe-stop" class="quiet" type="button">End Auto Run Safely</button>
       <button id="restart" class="quiet" aria-haspopup="dialog">End run</button>
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 148</small>
+    <small class="build-version">Web · 149</small>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
     <form method="dialog">
@@ -246,6 +247,7 @@
   </dialog>
   <dialog id="route" aria-labelledby="route-title">
     <h2 id="route-title">Choose your region</h2>
+    <p id="route-record" aria-live="polite"></p>
     <div class="modes" role="group" aria-label="Difficulty">
       <button id="normal">Normal</button><button id="nightmare" aria-describedby="mode-hint">Nightmare</button>
     </div>
@@ -399,7 +401,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
       <button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button>
-    <small class="build-version">Web · 148</small>
+    <small class="build-version">Web · 149</small>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
     <form method="dialog">

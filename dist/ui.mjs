@@ -5,7 +5,7 @@ import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion } from './game.mjs';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
@@ -593,7 +593,7 @@ byId('auto-retry').addEventListener('click',()=>setAutomation('replay',false));
 function autoPhase() {
   if (bossIntro.open || menu.open || equipment.open || guide.open ||
       classPicker.open || reset.open || resetBest.open || encounter.open) return null;
-  if (automation.replay && screen==='lost' && run.phase==='lost') return 'lost';
+  if (automation.replay && !run.stopAfterBoss && screen==='lost' && run.phase==='lost') return 'lost';
   if (automation.shop && screen==='play' && run.phase==='shop' && shop.open) return 'shop';
   return null;
 }
@@ -775,13 +775,18 @@ function render(remaining = enemiesLeft(run)) {
   byId('best').textContent = (record.classBests[activeClass] ?? '—')+' · '+HERO_CLASSES[activeClass].name;
   byId('auto-runs').textContent = String(autoRuns);
   byId('reset-best-button').disabled = record.best === 0;
-  byId('activity').textContent = screen === 'play' ? run.revival?.text ?? run.message
+  byId('activity').textContent = screen === 'play' ? (run.stopAfterBoss?'Safe stop: floor '+run.stopAfterBoss+' · ':'')+(run.revival?.text ?? run.message)
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
   const overlay = byId('overlay');
   overlay.hidden = screen === 'play';
   if (!overlay.hidden && screen !== lastScreen) greet('run-companion',screen);
   lastScreen = screen;
   byId('restart').disabled = screen !== 'play';
+  const safeStop=byId('safe-stop');
+  safeStop.hidden=screen!=='play';
+  safeStop.setAttribute('aria-pressed',String(!!run.stopAfterBoss));
+  safeStop.textContent=run.stopAfterBoss?'Cancel safe stop · Floor '+run.stopAfterBoss:'End Auto Run Safely';
+  safeStop.title='Finish the next boss floor and return to camp with all earned rewards';
   for (const button of speedButtons) button.setAttribute('aria-pressed',String(Number(button.dataset.speed)===speed));
   if (run.phase === 'shop') renderShop();
   if (run.phase === 'encounter' || run.phase === 'skill') renderEncounter();
@@ -1063,6 +1068,32 @@ function returnToCamp(securedDrops=null) {
   }
   if (profile.lastClass) openCamp(profile.lastClass,drops);
   else chooseClass();
+}
+
+function settleSafeStop() {
+  if (!safeStopReached(run)) return false;
+  const defeated=run.phase==='lost';
+  const checkpoint=run.stopAfterBoss;
+  automation.replay=false;
+  showAutomation();
+  cancelAuto();
+  record=floorRecord(record,run);
+  if (defeated) {
+    screen='lost'; // Normal defeat settlement, including unused potions.
+    returnToCamp();
+  } else {
+    // The entire boss floor has been looted and the stairs reached. No
+    // forfeiture, no lost rewards: use normal end-of-run settlement.
+    bank(profile,run);
+    const fresh=!run.shopRefreshed;
+    finishRun(profile,run,Math.random,true);
+    if (fresh && automation.salvage) salvageThroughTier(profile,automation.salvageTier);
+    returnToCamp(run.drops??[]);
+  }
+  byId('camp-status').textContent=defeated
+    ? 'Auto run ended on defeat. All earned rewards kept.'
+    : 'Returned safely after floor '+checkpoint+'. All earned rewards kept.';
+  return true;
 }
 
 const coleReplies={
@@ -1670,6 +1701,7 @@ function showRoute(){
   const locked=!nightmareUnlocked(selectedClass);
   if(locked) nightMode=false;
   const best=record.classBests[selectedClass]??0;
+  byId('route-record').textContent=heroClass(selectedClass).name+' · Deepest floor: '+(best||'—');
   const allowed=unlockedRegion(chosenFloor(),best);
   selectedRegion=((allowed-1)%60)/12;
   nightMode=allowed>60;
@@ -1762,19 +1794,20 @@ function catchUpOffline(now=Date.now()) {
       run=result.run;
       if (run.floor>startingFloor) record=floorRecord(record,{floor:run.floor,classId});
       remaining-=result.elapsed;
-      if (run.phase==='running' || result.elapsed===0) break;
+      if (safeStopReached(run) || run.phase==='running' || result.elapsed===0) break;
     } else if (run.phase==='shop' && automation.shop && remaining>=2) {
       remaining-=2;
       for (const stat of workshopPlan(run)) upgradeGear(run,stat);
       run=leaveShop(run);
     } else if (run.phase==='lost') {
       screen='lost';
-      if (!automation.replay || remaining<5) break;
+      if (run.stopAfterBoss || !automation.replay || remaining<5) break;
       remaining-=5;
       persist();
       start(run.classId,true);
     } else break;
   }
+  if (settleSafeStop()) return;
   if (run.phase==='lost') screen='lost';
   if (previousFloor!==run.floor) record=floorRecord(record,run);
   floor=run.floor;
@@ -1795,13 +1828,14 @@ function frame(time) {
   if (active) {
     const previousBossNotice = run.bossNotice;
     simulationTime += dt * speed;
-    while (simulationTime >= step && run.phase === 'running') {
+    while (simulationTime >= step && run.phase === 'running' && !safeStopReached(run)) {
       run = tick(run,step);
       const gary = profile.pet==='demon' ? advanceGaryPose(run,step) : undefined;
       if (run.ally) advanceAllyPose(run,step,gary);
       simulationTime -= step;
     }
     if (floor !== run.floor) record = floorRecord(record,run);
+    if (settleSafeStop()) return;
     if (run.phase === 'lost') {
       screen = 'lost';
       persist();
@@ -1914,6 +1948,7 @@ rollAction.addEventListener('click',() => {
     if (run.phase === 'lost') screen = 'lost';
     simulationTime = 0;
     encounter.close();
+    if (settleSafeStop()) return;
     persist();
     render();
     byId(screen === 'lost' ? 'enter' : 'menu-button').focus({preventScroll:true});
@@ -1963,6 +1998,17 @@ function recordAfterForfeit() {
     ? floorRecord(recordBeforeRun,{floor:Math.min(run.floor,checkpoint.floor+1),classId:run.classId})
     : recordBeforeRun;
 }
+byId('safe-stop').addEventListener('click',()=>{
+  if (screen!=='play') return;
+  if (run.stopAfterBoss) {
+    delete run.stopAfterBoss;
+  } else {
+    run.stopAfterBoss=Math.ceil(run.floor/BOSS_INTERVAL)*BOSS_INTERVAL;
+    menu.close();
+  }
+  persist();
+  render();
+});
 byId('restart').addEventListener('click',() => {
   if (screen!=='play') return;
   const loss=forfeitSummary(run);
@@ -2053,11 +2099,12 @@ if (autoResolveBoss(run)) {
   persist();
 }
 catchUpOffline();
+settleSafeStop();
 syncLiveActivity(true);
 if (run.phase==='lost') persist();
 render();
 // Restored runs wait for Resume. Other phases have their own dialogs.
-if (screen === 'play' && run.phase === 'running') openMenu();
+if (screen === 'play' && run.phase === 'running' && !run.stopAfterBoss) openMenu();
 else if (screen==='ready' && stored?.camp && profile.lastClass) openCamp(profile.lastClass);
 
 // Keep this device's dismissal separate from progress and imported backups.

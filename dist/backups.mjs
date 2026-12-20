@@ -66,6 +66,7 @@ function validate(data) {
   if (!lost) validateRecord(data.recordBeforeRun);
   const c=r.checkpoint;
   check(r.autoPotion===undefined || typeof r.autoPotion==='boolean');
+  check(r.stopAfterBoss===undefined || (count(r.stopAfterBoss) && r.stopAfterBoss>0 && r.stopAfterBoss%BOSS_INTERVAL===0 && r.stopAfterBoss>=r.floor-1 && r.stopAfterBoss<r.floor+BOSS_INTERVAL));
   if (c?.ingredients) check(['moonmint','emberroot'].every(id=>count(c.ingredients[id]) && c.ingredients[id]<=(r.ingredients?.earned?.[id]??0)));
   if (c) check(count(c.floor) && c.floor<=r.floor && c.floor%BOSS_INTERVAL===0 &&
     count(c.gold) && c.gold<=r.gold && count(c.drops) && c.drops<=drops.length);

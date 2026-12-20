@@ -88,3 +88,9 @@ const deep=startRun(70,'amazon',profile,85);
 const recovered=(await decodeBackup(await encodeBackup(save(deep)))).data.run;
 assert.equal(restore(recovered).startFloor,85);
 await assert.rejects(encodeBackup(save({...deep,startFloor:84})));
+
+const pendingStop=startRun(90,'amazon',profile,13);
+pendingStop.stopAfterBoss=18;
+const savedStop=(await decodeBackup(await encodeBackup(save(pendingStop)))).data.run;
+assert.equal(restore(savedStop).stopAfterBoss,18);
+await assert.rejects(encodeBackup(save({...pendingStop,stopAfterBoss:19})));

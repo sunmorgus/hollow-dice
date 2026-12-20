@@ -642,8 +642,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -2215,7 +2215,13 @@ function trailPoint(trail,offset) {
 }
 
 // Keep both followers on the same trail even before a minion is raised.
+export function safeStopReached(run) {
+  return Number.isSafeInteger(run?.stopAfterBoss) && run.stopAfterBoss>0 &&
+    (run.phase==='lost' || (run.floor>run.stopAfterBoss && run.checkpoint?.floor>=run.stopAfterBoss));
+}
+
 export function tick(run,dt,random = runRandom(run)) {
+  if (safeStopReached(run)) return run;
   const next = advanceRun(run,dt,random);
   if (next.phase === 'running') followHusky(next);
   return next;
@@ -2229,7 +2235,7 @@ export function simulateOffline(run,seconds,speed=1) {
   const steps=Math.floor(seconds*speed*60);
   if (!Number.isSafeInteger(steps)) return {run,elapsed:0};
   let elapsed=0;
-  while (elapsed<steps && run.phase==='running') {
+  while (elapsed<steps && run.phase==='running' && !safeStopReached(run)) {
     run=tick(run,1/60);
     elapsed++;
   }
