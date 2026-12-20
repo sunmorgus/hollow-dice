@@ -1,3 +1,4 @@
+import {elements} from '../dist/equipment.mjs';
 import assert from 'node:assert/strict';
 import {catalog,equip,finishRun,readProfile,shopOffers,slots,forge,forgeOffer,forgeRank} from '../dist/armory.mjs';
 import {startRun,restore,snapshot} from '../dist/game.mjs';
@@ -12,7 +13,7 @@ const purchase = shopOffers(profile,'knight')[0];
 const missing = Object.keys(catalog).find(id=>!catalog[id].owner && !catalog[id].tier && !profile.stock.includes(id));
 assert(!equip(profile,'knight',missing));
 assert(equip(profile,'knight',purchase.id));
-assert.equal(new Set(readProfile({stock:Array(20).fill('bone')},rng).stock).size,20);
+assert.equal(new Set(readProfile({stock:Array(20).fill('bone')},rng).stock).size,28);
 let previous = new Set();
 for (let i=0;i<200;i++) {
   assert.equal(profile.rotation,i);
@@ -20,7 +21,7 @@ for (let i=0;i<200;i++) {
   assert.equal(profile.loadouts.necromancer.Helm,'bone');
   assert.equal(profile.loadouts.knight.Weapon,purchase.id);
   const bases = new Set(profile.stock.map(id=>catalog[id].base));
-  assert.equal(bases.size,20);
+  assert.equal(bases.size,28);
   for (const base of bases) {
     assert(!previous.has(base));
     seen.add(base);
@@ -28,7 +29,11 @@ for (let i=0;i<200;i++) {
   previous = bases;
   for (const owner of ['knight','amazon','barbarian','necromancer']) {
     const offers = shopOffers(profile,owner);
-    assert.equal(offers.length,8);
+    assert.equal(offers.length,10);
+    if (owner==='amazon'||owner==='necromancer') {
+      const effects=offers.filter(i=>i.slot==='Secondary').map(i=>elements.find(key=>i.bonus[key]));
+      assert.equal(new Set(effects).size,2);
+    }
     assert(offers.every(item=>item.tier<4 && (!item.owner || item.owner===owner)));
     for (const slot of slots) assert.equal(offers.filter(item=>item.slot===slot).length,2);
   }
@@ -41,7 +46,7 @@ for (let i=0;i<200;i++) {
   finishRun(profile,restore(copy(snapshot(run))),noRoll);
   assert.equal(profile.copies.iron,i+1);
 }
-assert.equal(seen.size,60);
+assert.equal(seen.size,336);
 console.log('200 shop rotations passed');
 
 function checkStock(p,low,high) {

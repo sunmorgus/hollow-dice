@@ -1,3 +1,4 @@
+import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
 import { petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
@@ -277,7 +278,8 @@ const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
 });
 
 // Keep the original Armor key in saved loadouts.
-const slotLabel = slot => slot === 'Armor' ? 'Chest' : slot;
+const slotLabel = (slot,owner=selectedClass) => slot==='Secondary' ? secondaryTypes[owner] : slot==='Armor' ? 'Chest' : slot;
+const secondaryGhost={knight:'shield-rime',amazon:'quiver-venom',barbarian:'hatchet-rime',necromancer:'tome-venom'};
 
 function renderLoadout(id) {
   byId(id).replaceChildren(...slots.flatMap(slot => {
@@ -289,7 +291,7 @@ function renderLoadout(id) {
       value.prepend(icon(item));
       value.append(node('small',tiers[item.tier].name),node('span',item.description));
     }
-    return [node('dt',slotLabel(slot)),value];
+    return [node('dt',slotLabel(slot,run.classId)),value];
   }));
 }
 
@@ -541,7 +543,10 @@ function listGear(panel,ids,heading,inventory = false) {
     const label = node('div');
     label.append(node('strong',item.name+(count>1?' ×'+count:'')),
       node('small',tiers[item.tier].name+' · '+(item.owner ? heroClass(item.owner).name : 'All classes')));
-    if (inventory) label.append(node('span',item.description));
+    if (inventory) {
+      label.append(node('span',item.description));
+      if (item.owner && item.owner!==run.classId) row.dataset.restricted='true';
+    }
     row.append(icon(item),label);
     return row;
   });
@@ -836,7 +841,7 @@ function campBack() {
   visitCamp('hub');
 }
 byId('camp-back').addEventListener('click',campBack);
-const bagFilters={all:null,weapon:'Weapon',arm:'Arm',ring:'Ring'};
+const bagFilters={all:null,weapon:'Weapon',secondary:'Secondary',arm:'Arm',ring:'Ring'};
 for (const [key,slot] of Object.entries(bagFilters)) {
   byId('filter-'+key).addEventListener('click',()=>{
     selectedSlot=slot;
@@ -1159,7 +1164,7 @@ function renderArmory(message = '') {
       button.append(node('small',tiers[item.tier].name));
       markUpgrade(button,item,slotLabel(slot)+' · '+tiers[item.tier].name+' '+item.name);
     } else {
-      const ghost = icon(catalog[slot === 'Weapon' ? selectedClass+'-iron' : {Armor:'iron',Helm:'steel',Ring:'precision'}[slot]]);
+      const ghost = icon(catalog[slot === 'Weapon' ? selectedClass+'-iron' : {Armor:'iron',Helm:'steel',Ring:'precision',Secondary:secondaryGhost[selectedClass]}[slot]]);
       ghost.className = 'ghost';
       button.append(ghost);
     }
@@ -1211,6 +1216,8 @@ function renderArmory(message = '') {
     const item=gearDetails(base,profile.enhancements);
     const button = node('button');
     button.className = 'item-tile';
+    const restricted=item.owner && item.owner!==selectedClass;
+    if (restricted) button.dataset.restricted='true';
     paintTier(button,item);
     button.append(icon(item));
     const count = profile.copies[item.id] ?? 1;
@@ -1221,7 +1228,7 @@ function renderArmory(message = '') {
     if (plus) button.append(node('em','+'+plus));
     if (stash && count>1) button.append(node('small','×'+count));
     if (!stash && !profile.owned.includes(item.id)) button.append(node('small',item.cost+'g'));
-    button.title = tiers[item.tier].name+' '+item.name+(worn?' · Equipped':'');
+    button.title = tiers[item.tier].name+' '+item.name+(worn?' · Equipped':'')+(restricted?' · '+heroClass(item.owner).name+' only':'');
     button.setAttribute('aria-label',button.title);
     markUpgrade(button,item,button.title);
     button.setAttribute('aria-pressed',String(item.id===selectedItem));
@@ -1247,7 +1254,7 @@ function renderArmory(message = '') {
   paintTier(title,item);
   const copy = node('div');
   const who = item.owner ? heroClass(item.owner).name : 'All classes';
-  copy.append(node('strong',item.name),node('small',tiers[item.tier].name+' · '+slotLabel(item.slot)+' · '+who+(worn?' · Equipped':'')));
+  copy.append(node('strong',item.name),node('small',tiers[item.tier].name+' · '+slotLabel(item.slot,item.owner??selectedClass)+' · '+who+(worn?' · Equipped':'')));
   title.append(icon(item),copy);
   paintTier(compare,item);
   const info=inventory ? node('div') : compare;

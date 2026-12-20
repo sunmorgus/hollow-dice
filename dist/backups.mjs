@@ -35,7 +35,9 @@ function validate(data) {
   const p=data.profile;
   // Backups exported before kennel training have no pet XP.
   if (p.training===undefined) p.training=petProgress();
-  check(p.version===3 && same(p,readProfile(p)));
+  const normalized=readProfile(p);
+  if (p.stock?.length===20 && same(p.stock,normalized.stock.slice(0,20))) p.stock=normalized.stock;
+  check(p.version===3 && same(p,normalized));
   check([data.camp,data.autoRoll,data.autoShop,data.autoReplay,data.autoSalvage].every(v=>typeof v==='boolean'));
   check([1,1.5,2].includes(data.speed) && count(data.autoRuns) && [0,1,2,3].includes(data.autoSalvageTier));
   const r=data.run;
@@ -54,7 +56,8 @@ function validate(data) {
   check(r.enemies.every(e=>position(e) && Number.isFinite(e.hp) && Number.isInteger(e.index) && enemyType(e.index,e.kind)));
   check(r.chests.every(position) && [r.arrows,r.shots,r.corpses].every(Array.isArray));
   const drops=r.drops??[];
-  check(drops.every(item) && Object.values(r.loadout).every(item));
+  check(drops.every(item) && Object.entries(r.loadout).every(([slot,id])=>
+    item(id) && catalog[id].slot===slot && (!catalog[id].owner || catalog[id].owner===r.classId)));
   const lost=r.phase==='lost';
   check(!r.forfeitSettled && !!r.shopRefreshed===lost && (r.claimed??0)===(lost?drops.length:0));
   if (!lost) validateRecord(data.recordBeforeRun);

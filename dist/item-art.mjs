@@ -24,7 +24,36 @@ export function drawItem(canvas,id,art) {
   const mirror=(x,y,w,h,c)=>{rect(x,y,w,h,c);rect(24-x-w,y,w,h,c)};
   const jewel=(x,y,c)=>{bar(x-1,y-1,3,3,c);dot(x-1,y-1,'#fffbdc')};
   ctx.clearRect(0,0,24,24);
-  if (id==='iron'||id==='scale') {
+  if (id==='shield') {
+    for(let y=3;y<=21;y++){
+      const w=9-Math.max(0,Math.floor((y-12)*.9));
+      rect(11-w,y,2*w+2,1,ink);
+      rect(12-w,y,2*w,1,gold);
+      if(y>4 && w>2) rect(14-w,y,2*w-4,1,dark);
+      if(y>4 && w>3) rect(14-w,y,w-2,1,mid);
+    }
+    mirror(5,5,2,2,light);jewel(12,11,light);
+  } else if(id==='tome'||id==='quiver') {
+    if(id==='tome') {
+      bar(4,3,16,17,dark);bar(5,17,15,4,'#f5d5a0');
+      bar(4,3,16,14,mid);rect(5,3,3,14,dark);
+      for(const y of [5,14])rect(4,y,4,2,gold);
+      rect(10,18,8,1,'#ab7651');rect(14,19,2,4,mid);
+    } else {
+      for(const x of [7,12,17]){
+        bar(x,3,1,10,wood);rect(x-1,x===12?1:3,3,4,mid);rect(x,x===12?1:3,1,4,light);
+      }
+      bar(6,9,13,12,dark);rect(8,10,5,11,mid);bar(5,8,15,2,gold);
+      rect(7,20,11,2,gold);
+    }
+    jewel(13,id==='tome'?10:15,light);
+    if(art.detail==='twin') mirror(2,11,3,3,light);
+    return;
+  } else if(id==='hatchet'){
+    for(let j=0;j<16;j++) bar(4+Math.floor(j*.65),20-j,2,2,wood);
+    bar(8,5,12,5,mid);bar(6,3,6,8,dark);rect(5,3,3,9,light);
+    rect(4,5,2,5,mid);jewel(14,7,gold);
+  } else if (id==='iron'||id==='scale') {
     bar(6,6,12,13,dark);bar(7,18,10,2,gold);
     mirror(3,5,6,5,mid);mirror(4,4,4,2,light);mirror(3,9,5,2,dark);
     rect(9,5,6,3,ink);rect(10,8,4,1,gold);
@@ -80,6 +109,10 @@ export function drawItem(canvas,id,art) {
     }
     if(art?.detail==='guard') rect(x-9,7,3,3,gold);
     if(art?.detail==='bolt') for(let j=0;j<4;j++) rect(8-j,4+2*j,2,3,gold);
+    if (art?.pattern!==undefined) {
+      for(let n=0;n<=art.pattern;n++) rect(x-5-n,6+n,2,2,light);
+      if (art.pattern===3) mirror(2,2,3,5,mid);
+    }
     bar(x-2,5,5,7,dark);jewel(x,8,gold);
     return;
   } else if(id==='fang'||id==='necromancer-iron') {
@@ -115,6 +148,11 @@ export function drawItem(canvas,id,art) {
   }
 
   if (!art) return;
+  if (art.pattern!==undefined) {
+    const trim=[light,gold,mid,'#fd987a','#70f7ba','#eab9ff'][art.pattern];
+    mirror(6,8,2,2,trim);
+    if(art.pattern%2) mirror(5,9,2,2,trim);
+  }
   const accent = art.palette==='sun' ? '#e75734' : gold;
   switch (art.detail) {
     case 'guard': mirror(3,9,3,3,accent);rect(7,16,4,2,light);break;

@@ -1,5 +1,6 @@
+import {expandGear,elements} from './equipment.mjs';
 // IDs are permanent save keys. Each class can use the same owned item independently.
-export const slots = ['Weapon','Armor','Helm','Ring'];
+export const slots = ['Weapon','Armor','Helm','Ring','Secondary'];
 export const companions = {
   husky:{name:'Thteve',portrait:'thteve'},
   beagle:{name:'Hummer',portrait:'beagleFace'},
@@ -149,6 +150,12 @@ design('spark','Ring','Sparkcoil',175,{fire:2,accuracy:2},'amazon','precision','
 design('fury','Ring','Fury Knot',175,{shout:2,crit:2},'barbarian','might','copper','fangs');
 design('pact','Ring','Pact Seal',180,{minionSpeed:20,minionHp:2},'necromancer','might','night','bone');
 
+expandGear((...args)=>{
+  design(...args);
+  const item=catalog[args[0]];
+  if (item.slot!=='Secondary') item.art.pattern=Number(item.id.split('-').at(-1));
+});
+
 export const tiers = [
   {name:'Common',color:'#e3e1d9'},
   {name:'Uncommon',color:'#83e0a2'},
@@ -158,6 +165,7 @@ export const tiers = [
   {name:'Super Legendary',color:'#fff17a'},
 ];
 const traits = {
+  Secondary:['reserve','Start with 6 extra shield'],
   Weapon:['siphon','Heal 2 HP every 5 kills'],
   Armor:['ward','Gain 3 shield on descent'],
   Helm:['aegis','Successful skills grant 2 shield'],
@@ -166,6 +174,10 @@ const traits = {
 const originals = Object.values(catalog);
 const increment = {tonic:2.5,health:3,defense:4,accuracy:2,minionHp:2,speed:3,minionSpeed:5,critChance:2,chestGold:3};
 function describe(key,value) {
+  const unique={dual:'Off-hand strike for 35% damage on melee hits',venom:'Poison · 2 damage per second for 3 ticks',
+    freeze:'Freeze · stop non-boss enemies for 0.6s, once every 3s per target',
+    ignite:'Fire · 3 extra damage on hit',blast:'Explosion · 3 damage to nearby enemies'};
+  if (unique[key]) return unique[key];
   const effects = {speed:'% attack speed',minionSpeed:'% minion attack speed',
     critChance:'% crit chance',multishot:'% Multishot chance',tonic:'% max HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
     heal:'HP per Prayer',arrows:'arrows per Burn',swings:'swings per Shout',minionDamage:'minion damage',
@@ -183,6 +195,7 @@ function enhancementStats(item,level) {
   if (!level) return {};
   const milestones=Number(level>=3)+Number(level>=6)+Number(level>=10);
   switch (item.slot) {
+    case 'Secondary': return {health:level,crit:milestones};
     case 'Weapon': return {
       speed:level*2,attack:milestones,
       ...(item.owner==='barbarian' ? {accuracy:level} : {}),
@@ -294,13 +307,17 @@ catalog['karl-5'] = {
   ].join(' · '),
 };
 
+const dropPools=slots.map(slot=>originals.filter(i=>i.slot===slot));
 export function rollDrop(run,source,random) {
   const boss = source === 'boss';
   if (!boss && random() >= (source === 'chest' ? .06 : .02)) return;
   const roll = random();
   const tier = boss ? (roll < .05 ? 4 : roll < .30 ? 3 : 2)
     : (roll < .005 ? 4 : roll < .04 ? 3 : roll < .18 ? 2 : roll < .5 ? 1 : 0);
-  const base = originals[Math.floor(random()*originals.length)];
+  // Equal slot odds keep the larger weapon pool from drowning out off-hands.
+  const pick=random()*slots.length;
+  const pool=dropPools[Math.floor(pick)];
+  const base=pool[Math.floor((pick%1)*pool.length)];
   const id = tier ? base.id+'-'+tier : base.id;
   (run.drops ??= []).push(id);
   run.dropNotice = {id,time:4};
@@ -473,7 +490,10 @@ function restock(profile,random) {
   const old = new Set((profile.stock ?? []).map(id=>catalog[id]?.base));
   const stock = [];
   function offer(slot,owner,basic = false) {
+    const first=slot==='Secondary' && !basic ? catalog[stock.at(-1)] : null;
+    const element=first && elements.find(key=>first.bonus[key]);
     const available = originals.filter(i=>i.slot===slot && i.owner===owner && !old.has(i.id)
+      && !(element && i.bonus[element])
       && !stock.some(id=>catalog[id].base===i.id));
     const base = available[Math.floor(random()*available.length)];
     const roll = random();
@@ -484,6 +504,8 @@ function restock(profile,random) {
   for (const owner of classes) {
     offer('Weapon',owner,true);
     offer('Weapon',owner);
+    offer('Secondary',owner,true);
+    offer('Secondary',owner);
   }
   for (const slot of ['Armor','Helm','Ring']) {
     offer(slot,null,true);
@@ -583,12 +605,13 @@ export function readProfile(saved,random = Math.random,best = 0) {
     profile.canReturnKarl=true;
   }
   const stock = saved?.stock;
-  if (Array.isArray(stock) && stock.length===20 && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
-    && new Set(stock.map(id=>catalog[id].base)).size===20
+  const oldStock=stock?.length===20;
+  if (Array.isArray(stock) && (oldStock || stock.length===28) && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
+    && new Set(stock.map(id=>catalog[id].base)).size===stock.length
     && classes.every(owner=>slots.every(slot=>stock.filter(id=> {
       const item = catalog[id];
       return item.slot===slot && (!item.owner || item.owner===owner);
-    }).length===2))) {
+    }).length===(oldStock && slot==='Secondary' ? 0 : 2)))) {
     profile.stock = [...stock];
     if (legacy && forgeXp) {
       // Preserve the designs of the current rotation while raising its tiers.
@@ -596,11 +619,20 @@ export function readProfile(saved,random = Math.random,best = 0) {
       const first=new Set();
       profile.stock=stock.map(id=>{
         const {slot,owner,base,tier}=catalog[id];
-        const group=slot==='Weapon' ? owner : slot;
+        const group=slot==='Weapon' || slot==='Secondary' ? slot+owner : slot;
         const minimum=first.has(group) ? rank.high : rank.low;
         first.add(group);
         return tier>=minimum ? id : variant(profile,base,minimum,minimum);
       });
+    }
+    if (oldStock) {
+      const rank=forgeRank(profile);
+      for (const owner of classes) {
+        const pool=choices(owner,'Secondary');
+        for (const [i,tier] of [rank.low,rank.high].entries()) {
+          profile.stock.push(variant(profile,pool[(rotation*2+i*3)%pool.length].id,tier,tier));
+        }
+      }
     }
   } else restock(profile,random);
   return profile;
@@ -654,7 +686,7 @@ export function gearDeltas(item,current,levels) {
     const change=(after[key]??0)-(before[key]??0);
     if (!change) continue;
     const label=effects[key] ? '+ '+effects[key] : describe(key,Math.abs(change));
-    result.push({change,text:change>0 ? label : label.replace('+','-')});
+    result.push({change,text:label.startsWith('+') ? (change>0 ? label : label.replace('+','-')) : (change>0?'+ ':'- ')+label});
   }
   return result;
 }

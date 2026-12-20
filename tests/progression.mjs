@@ -32,7 +32,7 @@ assert.equal(profile.loadouts.necromancer.Ring,'precision');
 run.gold += 30;
 bank(profile,run);
 assert.equal(profile.gold,40);
-assert.equal(Object.keys(catalog).length,306);
+assert.equal(Object.keys(catalog).length,1686);
 
 for (const [id,item] of Object.entries(catalog)) {
   for (const owner of ['knight','amazon','barbarian','necromancer']) {

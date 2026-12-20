@@ -1,3 +1,4 @@
+import {elements,elementColors} from './equipment.mjs';
 import { petSkills, catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
 const GRID = 3;
 const CELL = 12;
@@ -93,7 +94,7 @@ const FIRE_ARROWS = 5;
 export function startingStats(id,perks) {
   const base = heroClass(id);
   return {attack:base.attack+(perks.attack ?? 0),health:base.health+(perks.health ?? 0),
-    defense:perks.defense ?? 0,accuracy:Math.min(100,base.accuracy+(perks.accuracy ?? 0))};
+    defense:(perks.defense ?? 0)+(perks.reserve?6:0),accuracy:Math.min(100,base.accuracy+(perks.accuracy ?? 0))};
 }
 
 export function skillStats(id,perks = {}) {
@@ -1036,6 +1037,10 @@ function pursue(run,room,dt) {
     const evasive = isGravecaller(enemy) || enemy.index === ARCHER_INDEX;
     enemy.fleeing = false;
     if (!enemy.hp || enemy.rising || enemy.seated) continue;
+    if (enemy.frozen>0) {
+      enemy.fleeing=true;
+      continue;
+    }
     if (enemy.scared>0) {
       const step=Math.min(dt,enemy.scared);
       enemy.scared-=step;
@@ -1123,7 +1128,7 @@ function strike(run,enemy,random,room) {
     function launch(target,roll,boost) {
       const damage = roll < stats.accuracy
         ? heroDamage(run,target,stats,boost,random,roll>=unassisted) : null;
-      run.shots.push({x:hero.x,y:hero.y,target:run.enemies.indexOf(target),kind:weapon.animation,fire,hit:damage});
+      run.shots.push({x:hero.x,y:hero.y,target:run.enemies.indexOf(target),kind:weapon.animation,fire,element:elements.find(k=>run.perks?.[k]),hit:damage});
     }
     launch(enemy,aim,tactics);
     if (weapon.animation==='bow' && run.perks?.multishot) {
@@ -1135,7 +1140,11 @@ function strike(run,enemy,random,room) {
     }
     return;
   }
-  hitEnemy(run,enemy,heroDamage(run,enemy,stats,tactics,random,assisted),random);
+  const main=heroDamage(run,enemy,stats,tactics,random,assisted);
+  hitEnemy(run,enemy,main,random);
+  if (run.perks?.dual && enemy.hp) {
+    hero.followUp={target:run.enemies.indexOf(enemy),delay:.13,damage:Math.max(1,Math.round(main.damage*.35))};
+  }
 }
 
 function heroDamage(run,enemy,stats,tactics,random,assisted) {
@@ -1280,6 +1289,11 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit},
   flash(run,enemy,poison ? '-'+damage : critical ? `CRIT ${damage}!` : pierced ? `PIERCE ${damage}` : String(damage),poison ? '#bcec78' : critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
   if (!enemy.hp) {
     enemy.poisonTicks=enemy.scared=0;
+    delete enemy.venom;
+    delete enemy.frozen;
+    delete enemy.thaw;
+    delete enemy.splash;
+    if (run.hero.followUp && run.enemies[run.hero.followUp.target]===enemy) delete run.hero.followUp;
     if (!enemy.raised) {
       tryCorpse(run,enemy,random);
       run.kills++;
@@ -1426,6 +1440,59 @@ function advanceArrows(run,room,dt) {
   });
 }
 
+// Delayed hits live on serialized actors so pauses and reloads never replay a kill.
+function advanceSecondary(run,dt,random) {
+  const swing=run.hero.followUp;
+  if (swing && (swing.delay-=dt)<=0) {
+    delete run.hero.followUp;
+    const target=run.enemies[swing.target];
+    if (target?.hp && gap(target,run.hero)<1.8) {
+      animateAttack(run.hero,'axe',target,.16);
+      hitEnemy(run,target,{damage:swing.damage},random);
+      flash(run,run.hero,'Off-hand','#ffbd76');
+      if (run.phase!=='running') return;
+    }
+  }
+  if (!run.perks?.venom && !run.perks?.freeze && !run.perks?.blast) return;
+  for (const e of run.enemies) {
+    if (!e.hp) continue;
+    if (e.frozen>0) e.frozen-=dt;
+    if (e.thaw>0) e.thaw-=dt;
+    if (e.venom && (e.venom.time-=dt)<=0) {
+      e.venom.time+=1;
+      if (--e.venom.ticks===0) delete e.venom;
+      hitEnemy(run,e,{damage:2,poison:true},random);
+    }
+    if (e.splash && e.hp) {
+      const damage=e.splash;
+      delete e.splash;
+      hitEnemy(run,e,{damage},random);
+    }
+    if (run.phase!=='running') return;
+  }
+}
+
+function projectileHit(run,target,shot,random) {
+  const element=shot.element;
+  if (element==='blast') {
+    const room=run.rooms.find(r=>inRoom(target,r));
+    for (const e of run.enemies) {
+      if (e!==target && e.hp && !e.seated && !e.rising && gap(target,e)<=2.8 &&
+        (room ? inRoom(e,room) : clearShot(run.map,target,e))) e.splash=(e.splash??0)+3;
+    }
+    run.effects.push({x:target.x,y:target.y,burst:true,time:.32});
+  } else if (element==='freeze' && target.kind!=='boss' && !(target.thaw>0)) {
+    target.frozen=.6;
+    target.thaw=3;
+    flash(run,target,'Freeze',elementColors.freeze);
+  } else if (element==='venom') {
+    // Refresh duration without pushing back the next tick. Pet poison is independent.
+    target.venom={ticks:3,time:target.venom?.time??1};
+  }
+  if (element==='ignite') flash(run,target,'Fire +3',elementColors.ignite);
+  hitEnemy(run,target,element==='ignite'?{...shot.hit,damage:shot.hit.damage+3}:shot.hit,random);
+}
+
 function advanceHeroShots(run,room,dt,random) {
   if (!run.shots.length) return;
   run.shots = run.shots.filter(shot => {
@@ -1443,7 +1510,7 @@ function advanceHeroShots(run,room,dt,random) {
       shot.y += shot.dy*step;
       return true;
     }
-    if (shot.hit) hitEnemy(run,target,shot.hit,random);
+    if (shot.hit) projectileHit(run,target,shot,random);
     else flash(run,target,'Miss','#cedbd1');
     return false;
   });
@@ -1910,6 +1977,8 @@ function advanceRun(run,dt,random) {
   if (run.phase === 'lost') return run;
   if (run.petPulse>0) run.petPulse-=dt;
   advancePet(run,room,dt,random);
+  if (run.phase!=='running') return run;
+  advanceSecondary(run,dt,random);
   if (run.phase!=='running') return run;
   advanceAlly(run,room,dt,random);
   if (run.phase === 'skill') return run;

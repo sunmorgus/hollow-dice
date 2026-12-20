@@ -1,3 +1,4 @@
+import {elementColors} from './equipment.mjs';
 import {drawClearing} from './camp.mjs';
 import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from "./game.mjs";
 
@@ -1506,10 +1507,18 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
           box(pos.x-5,pos.y-12,10,2,crown);
           for (const dx of [-5,-1,3]) box(pos.x+dx,pos.y-15,2,3,crown);
         }
+        if (item.venom) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
+        if (item.frozen>0) {
+          for (let i=-2;i<=2;i++) {
+            const h=7+Math.abs(i)*3;
+            box(pos.x+i*6-2,pos.y+20-h,5,h,elementColors.freeze);
+            box(pos.x+i*6-1,pos.y+18-h,2,5,'#e8ffff');
+          }
+        }
         if (item.poisonTicks) {
           for(let i=0;i<item.poisonTicks;i++) box(pos.x-8+i*6,pos.y-(boss?21:14),4,4,'#bcec78');
         }
-        if (item.fleeing) {
+        if (item.fleeing && !(item.frozen>0)) {
           const x = pos.x + (boss ? 19 : 0);
           box(x-1,pos.y-18,3,5,'#f5d88c');
           box(x-1,pos.y-11,3,2,'#f5d88c');
@@ -1533,6 +1542,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   for (const shot of run.shots ?? []) {
     if (!visible(shot)) continue;
     const [x,y] = coordinates(shot);
+    const tint=elementColors[shot.element];
     const dx = shot.dx ?? hero.facing;
     const dy = shot.dy ?? 0;
     if (shot.kind === 'bow') {
@@ -1550,21 +1560,33 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       box(-15,-1,15,2,shot.fire ? '#ffac32' : '#d6a26b');
       box(-16,-3,4,2,'#b84b35');
       box(-16,1,4,2,'#b84b35');
-      box(-2,-3,3,6,shot.fire ? '#ffea73' : '#96c0cc');
+      if (tint) box(-16,-1,16,2,tint);
+      box(-2,-3,3,6,tint ?? (shot.fire ? '#ffea73' : '#96c0cc'));
       box(0,-2,3,4,'#e3f7ef');
       box(3,-1,2,2,'#ffffff');
       ctx.restore();
     } else {
       for (let i=3;i>0;i--) {
         const size = 8-i*2;
-        box(x-dx*i*5-size/2,y-13-dy*i*5-size/2,size,size,i===1 ? '#60dc91' : '#397f60');
+        box(x-dx*i*5-size/2,y-13-dy*i*5-size/2,size,size,tint ?? (i===1 ? '#60dc91' : '#397f60'));
       }
-      prop(ctx,'soul',x,y-13);
+      if (tint) {
+        box(x-5,y-18,10,10,tint);box(x-2,y-15,4,4,'#fffadb');
+      } else prop(ctx,'soul',x,y-13);
     }
   }
   for (const effect of run.effects) {
     if (!visible(effect)) continue;
     const [x,y] = coordinates(effect);
+    if (effect.burst) {
+      const radius=reducedMotion?26:10+(1-effect.time/.32)*60;
+      ctx.globalAlpha=Math.min(1,effect.time*6);
+      for(let j=0;j<16;j++) {
+        const a=j*Math.PI/8;
+        box(x+radius*Math.cos(a)-2,y-12+radius*Math.sin(a),5,5,j%2?'#ffce68':elementColors.blast);
+      }
+      continue;
+    }
     const image = effectImage(effect.text,effect.color);
     if (!image) continue;
     ctx.globalAlpha = Math.min(1,effect.time*4);

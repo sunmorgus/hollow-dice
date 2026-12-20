@@ -9,7 +9,7 @@ assert.equal(legacy.gold,100);
 assert.equal(legacy.lastClass,null);
 assert.equal(readProfile({lastClass:'unknown'}).lastClass,null);
 assert.equal(readProfile({lastClass:'amazon'}).lastClass,'amazon');
-assert.equal(choices('knight','Helm').length,6);
+assert.equal(choices('knight','Helm').length,38);
 assert.equal(salvage(legacy,'iron'),false);
 assert.deepEqual(readProfile().owned,[]);
 for (const flags of [{},{karlGiftClaimed:true},{karlLegendaryGiftClaimed:true}]) {
