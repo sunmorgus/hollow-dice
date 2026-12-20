@@ -50,7 +50,7 @@ if (!profile.lastClass && stored?.run && Object.hasOwn(HERO_CLASSES,stored.run.c
   profile.lastClass = stored.run.classId;
 }
 // Runs saved before kennel training keep their companion without gaining a free cast.
-run.petSkill ??= {id:profile.pet,rank:0,used:false};
+run.petSkill ??= {id:profile.pet,rank:0,used:false,cooldown:0};
 let storageFailed = false;
 bank(profile,run);
 // Preserve existing players’ coupled automation choices when migrating older saves.
@@ -548,7 +548,23 @@ function listGear(panel,ids,heading,inventory = false) {
   panel.replaceChildren(node('strong',heading),...rows);
 }
 
+function updatePetTimer() {
+  const timer=byId('pet-timer');
+  const skill=run.petSkill;
+  const visible=screen==='play' && !!skill?.rank;
+  if (timer.hidden===visible) timer.hidden=!visible;
+  if (!visible) return;
+  const seconds=Math.ceil(skill.cooldown);
+  const key=skill.id+'/'+seconds;
+  if (timer.dataset.key===key) return;
+  timer.dataset.key=key;
+  timer.dataset.waiting=String(seconds>0);
+  timer.textContent=companions[skill.id].name+' · '+(seconds ? seconds+'s' : 'Ready');
+  timer.title=petSkills[skill.id].name+' · '+petSkills[skill.id].cooldown+'s cooldown';
+}
+
 function render(remaining = enemiesLeft(run)) {
+  updatePetTimer();
   const found = catalog[run.dropNotice?.id];
   const toast = byId('loot-toast');
   const cue = run.gearNotice;
@@ -890,6 +906,7 @@ function renderPet() {
   const goal=petGoals[rank];
   const max=rank===petGoals.length;
   byId('pet-skill').textContent=skill.name;
+  byId('pet-interval').textContent=skill.cooldown+'s cooldown';
   byId('pet-rank').textContent=rank ? 'Rank '+rank+' / 3' : 'Untrained';
   byId('pet-effect').textContent=skill.effect(rank || 1);
   byId('pet-fill').style.width=(goal ? Math.min(100,100*xp/goal) : 100)+'%';
@@ -1463,6 +1480,7 @@ function frame(time) {
       lastSave = time;
       persist();
     }
+    updatePetTimer();
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
   const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');

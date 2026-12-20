@@ -1,4 +1,4 @@
-import { catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
+import { petSkills, catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
 const GRID = 3;
 const CELL = 12;
 const LARGE_CELL = 21;
@@ -531,7 +531,7 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
   const perks=classBonuses(classId,loadout,enhancements,ranks);
   const {attack,accuracy,health,defense} = startingStats(classId,perks);
   const id=profile?.pet ?? 'husky';
-  const petSkill={id,rank:profile?.training?.[id]?.rank ?? 0,used:false};
+  const petSkill={id,rank:profile?.training?.[id]?.rank ?? 0,used:false,cooldown:0};
   return loadFloor({seed,classId,petSkill,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,
     floor:1,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
@@ -571,6 +571,11 @@ export function restore(data,random) {
   const restored = {...world,...data,classId,ranks,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
+  if (data.petSkill) {
+    const skill=data.petSkill;
+    // A legacy spent cast has no timestamp. Start its cooldown once on migration.
+    restored.petSkill={...skill,cooldown:skill.cooldown ?? (skill.used ? petSkills[skill.id].cooldown : 0)};
+  }
   if (!Object.hasOwn(data,'checkpoint')) {
     // Older saves lack reward history. Preserve existing gold and drops rather
     // than guess and potentially discard rewards that were earned before a boss.
@@ -614,7 +619,12 @@ function descend(run) {
   // Include the arena chests and any remaining guards when leaving the boss floor.
   if (run.floor%BOSS_INTERVAL===0) markBossCheckpoint(run);
   const next = loadFloor({...run,floor:run.floor+1,power:run.power+.25});
-  if (next.petSkill) next.petSkill={...next.petSkill,used:false};
+  // Cooldown follows the pet. Enemy indices only refer to the old floor.
+  if (next.petSkill) {
+    const {id,rank,cooldown}=next.petSkill;
+    next.petSkill={id,rank,cooldown,used:false};
+  }
+  next.petPulse=0;
   if (run.perks?.ward) {
     grantShield(next,3);
     gearCue(next,'ward','+3 shield',4);
@@ -927,17 +937,17 @@ function canPursueOutsideRoom(enemy) {
   return enemy.kind !== 'boss' && enemy.kind !== 'bossMinion' && !isGravecaller(enemy) && enemy.index !== ARCHER_INDEX;
 }
 
-// A single activation per floor. Target by hero position so visual pet
+// Target by hero position so visual pet
 // interpolation and the animation frame rate never change the simulation.
 function advancePet(run,room,dt,random) {
   const skill=run.petSkill;
   if (!skill?.rank) return;
   const gary=skill.id==='demon';
-  if (skill.used) {
-    if (!gary) return;
-    // A solo encounter leaves one dose for the next distinct enemy this floor.
+  skill.cooldown=skill.cooldown>dt+1e-9 ? skill.cooldown-dt : 0;
+  if (gary && skill.used) {
+    // Reserve the second dose while there is time for its final tick at 2.4s.
     // Legacy casts have no secondTarget field and remain spent.
-    if (skill.secondTarget===-1 && room) {
+    if (skill.secondTarget===-1 && skill.cooldown>=2.5 && room) {
       let best=5;
       for (let i=0;i<run.enemies.length;i++) {
         const e=run.enemies[i];
@@ -953,7 +963,8 @@ function advancePet(run,room,dt,random) {
         flash(run,huskyFor(run).pose,'Royal Poop!','#bcec78');
       }
     }
-    // Older saves contain only the first target. Do not recast on reload.
+    // Finish both doses even when the second one lands late in the cycle.
+    let poisoning=false;
     for (let i=0;i<2;i++) {
       const target=run.enemies[i===0 ? skill.target : skill.secondTarget];
       if (!target?.hp || !target.poisonTicks) continue;
@@ -964,10 +975,11 @@ function advancePet(run,room,dt,random) {
         hitEnemy(run,target,{damage:skill.rank+1,poison:true},random);
         if (run.phase!=='running') return;
       }
+      if (target.hp && target.poisonTicks) poisoning=true;
     }
-    return;
+    if (!poisoning && (skill.secondTarget!==-1 || skill.cooldown<2.5)) skill.used=false;
   }
-  if (!room) return;
+  if (skill.cooldown>0 || !room) return;
   let nearest=null, second=null, distance=Infinity, secondDistance=Infinity;
   for (const e of run.enemies) {
     if (!e.hp || e.seated || e.rising || !inRoom(e,room) || (!gary && e.kind==='boss')) continue;
@@ -991,6 +1003,7 @@ function advancePet(run,room,dt,random) {
   }
   if (!nearest || (gary && distance>5)) return;
   skill.used=true;
+  skill.cooldown=petSkills[skill.id].cooldown;
   const pose=huskyFor(run).pose;
   if (gary) {
     skill.target=run.enemies.indexOf(nearest);

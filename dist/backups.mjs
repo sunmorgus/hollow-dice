@@ -1,4 +1,4 @@
-import {catalog,readProfile,petProgress} from './armory.mjs';
+import {catalog,readProfile,petProgress,petSkills} from './armory.mjs';
 import {enemyType,HERO_CLASSES,BOSS_INTERVAL,floorRecord,restore,snapshot} from './game.mjs';
 
 export const sizeLimit=2*1024*1024;
@@ -41,8 +41,9 @@ function validate(data) {
   const r=data.run;
   if (r===null) return;
   if (r.petSkill) {
-    const {id,rank,used}=r.petSkill;
+    const {id,rank,used,cooldown}=r.petSkill;
     check(id===p.pet && rank===p.training[id].rank && typeof used==='boolean');
+    if (cooldown!==undefined) check(Number.isFinite(cooldown) && cooldown>=0 && cooldown<=petSkills[id].cooldown);
   }
   check(!data.camp && hero(r.classId) && count(r.floor) && r.floor>0 && r.floor<=10000);
   check(['running','lost','shop','encounter','skill'].includes(r.phase));

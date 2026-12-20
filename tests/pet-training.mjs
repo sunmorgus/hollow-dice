@@ -100,3 +100,35 @@ const old=(await decodeBackup(JSON.stringify(payload))).data;
 assert.equal(old.profile.training.demon.rank,0);
 assert.equal(old.profile.pet,'demon');
 console.log('Kennel ranks, XP, checkpoints, pet abilities, reloads and backup migration passed');
+
+// Track simulation time across reloads, shops, floor changes and a second cast.
+for (const [id,seconds] of [['husky',24],['beagle',20],['demon',18]]) {
+  let state=step(combat(id));
+  assert.equal(state.petSkill.cooldown,seconds);
+  const legacy=JSON.parse(JSON.stringify(snapshot(state)));
+  delete legacy.petSkill.cooldown;
+  assert.equal(restore(legacy).petSkill.cooldown,seconds);
+  for(let i=0;i<60;i++) state=step(state);
+  state=reload(state);
+  assert(Math.abs(state.petSkill.cooldown-(seconds-1))<1e-8);
+  const shop=reload(state);
+  shop.phase='shop';
+  const wait=shop.petSkill.cooldown;
+  tick(shop,1);
+  assert.equal(shop.petSkill.cooldown,wait);
+  const next=leaveShop(shop);
+  assert.equal(next.petSkill.cooldown,wait);
+  assert.equal(next.petSkill.target,undefined);
+  // Hold the combatants in range and disable attacks to isolate reactivation.
+  for(let i=0;i<(seconds-1)*60-1;i++) {
+    state.cooldown=10;
+    for(const e of state.enemies) e.cooldown=10;
+    state=step(state);
+  }
+  assert(state.petSkill.cooldown>0 && state.petSkill.cooldown<.02);
+  state=step(state);
+  assert.equal(state.petSkill.cooldown,seconds);
+  assert.equal(state.floor,1);
+  if(id==='demon') assert.equal(state.enemies[state.petSkill.target].poisonTicks,3);
+}
+console.log('Cooldown timing, pause, migration and repeat activation passed');

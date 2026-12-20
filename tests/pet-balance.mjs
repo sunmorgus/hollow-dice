@@ -10,12 +10,12 @@ for (const pet of ['untrained',...Object.keys(companions)]) {
       let r=startRun(seed,id,profile);
       r.autoRoll=true;
       for(let t=0;t<120000 && r.floor<13 && r.phase!=='lost';t++) {
-        const used=r.petSkill.used;
+        const cooldown=r.petSkill.cooldown;
         if(r.phase==='shop'){
           for(const key of workshopPlan(r)) upgradeGear(r,key);
           r=leaveShop(r);
         } else r=tick(r,1/60);
-        if (!used && r.petSkill.used) casts++;
+        if (r.petSkill.cooldown>cooldown) casts++;
       }
       if(r.phase!=='lost' && r.floor<13) throw Error('Stalled '+pet+' '+id+' '+seed);
       floors+=r.floor;
