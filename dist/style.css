@@ -179,7 +179,7 @@ canvas {display:block;width:100%;height:100%;image-rendering:pixelated}
 .menu-speed span {padding:0 6px;text-transform:uppercase;font-size:.85rem}
 .menu-speed button {padding-inline:3px}
 .menu-speed [aria-pressed="true"] {color:var(--gold);border-color:var(--gold)}
-#game-menu :is(#restart,#reset-best-button) {color:#ffb199;border-color:#905959}
+#game-menu :is(#restart,#reset-best-button,#reset-game-menu),.reset-danger {color:#ffb199;border-color:#905959}
 #game-menu #restart {margin-top:5px}
 
 .overlay {position:absolute;inset:0;display:grid;place-items:center;background:#0910198c;padding:14px}
@@ -683,18 +683,38 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #slots small {color:var(--tier);font-size:.62rem;overflow-wrap:anywhere}
 
 
-#garden-room img {
-  display:block;width:100%;aspect-ratio:3/2;object-fit:cover;image-rendering:pixelated;
-  border:2px solid #81a981;
+.herbalist-card {
+  display:grid;grid-template-columns:min(36%,140px) 1fr;gap:9px;align-items:center;
+  padding:8px;background:#161723;border:2px solid #668b70;line-height:1.3;
+}
+.herbalist-card img {
+  display:block;width:100%;aspect-ratio:1;object-fit:cover;image-rendering:pixelated;
+  border:2px solid #456a54;
 }
 .garden-dialogue {
-  padding:12px;border:2px solid #81a981;border-top:none;background:#112326;
+  padding:8px;background:#112326;
   color:var(--ink);line-height:1.35;
 }
 .garden-dialogue strong {display:block;color:#ffce79;margin-bottom:6px}
 #herbalist-line {min-height:4.05em}
 #talk-herbalist {width:100%;margin:12px 0}
-.garden-note {text-align:center;color:var(--muted);font-size:.85rem}
+.garden-note {text-align:center;color:var(--muted);font-size:.85rem;margin-top:8px}
+.garden-stock {
+  display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:10px 0 6px;
+}
+.garden-stock span {
+  border:1px solid #81a981;border-radius:4px;padding:5px 8px;background:#14262a;
+  color:#d7edcf;font-size:.82rem;
+}
+.garden-recipes {display:grid;gap:8px}
+.garden-recipe {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;
+  border:1px solid #81a981;border-radius:5px;padding:8px;background:#14262a;
+  text-align:left;
+}
+.garden-recipe strong {color:#ffce79}
+.garden-recipe small {grid-column:1;color:var(--muted);line-height:1.25}
+.garden-recipe button {grid-column:2;grid-row:1/3}
 
 /* The tent fills one portrait viewport. Only the bag and long descriptions scroll. */
 #class-picker.in-tent {
@@ -862,7 +882,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #camp-menu {width:min(calc(100% - 22px),380px);text-align:center}
 #camp-menu-close {width:100%}
 
-#camp-backup {width:100%;margin-bottom:9px}
+#camp-backup,#reset-game-camp {width:100%;margin-bottom:9px}
 #backups {width:min(calc(100% - 22px),410px);text-align:center;line-height:1.4}
 #backups button {width:100%;margin-top:8px}
 #backup-current,#backup-source {color:var(--gold)}

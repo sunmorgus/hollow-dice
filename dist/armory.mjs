@@ -1,10 +1,20 @@
 import {expandGear,elements} from './equipment.mjs';
+// Camp progression, companions, and potion recipes.
 // IDs are permanent save keys. Each class can use the same owned item independently.
 export const slots = ['Weapon','Armor','Helm','Ring','Secondary'];
 export const companions = {
   husky:{name:'Thteve',portrait:'thteve'},
   beagle:{name:'Hummer',portrait:'beagleFace'},
   demon:{name:'Lord Gary',portrait:'demonFace'},
+};
+export const ingredients = {
+  moonmint:{name:'Moonmint',description:'Earn 1 from every opened chest.'},
+  emberroot:{name:'Emberroot',description:'Earn 1 from each boss-floor chest.'},
+};
+export const POTION_RECIPES = {
+  mend:{name:'Mellow Haze',cost:60,ingredients:{moonmint:2,emberroot:1},effect:'Heals 30% max HP once when HP falls to 50% or below.'},
+  ward:{name:'Amber Ward',cost:75,ingredients:{moonmint:1,emberroot:2},effect:'Adds 25% max HP shield once at full HP.'},
+  munchie:{name:'Munchie Mix',cost:80,ingredients:{moonmint:2,emberroot:2},effect:'The munchies kick in at 65% HP or below: heal 15% max HP and gain +2 attack for your next 5 swings.'},
 };
 export const petGoals=[0,12,36];
 export const petSkills={
@@ -69,6 +79,7 @@ export function classBonuses(owner,loadout,levels,ranks) {
   return perks;
 }
 
+// Base equipment designs and their generated variants.
 export const catalog = {};
 function item(id,slot,name,cost,description,bonus,owner = null) {
   catalog[id] = {id,slot,name,cost,description,bonus,owner};
@@ -187,6 +198,7 @@ function describe(key,value) {
 }
 
 // Each design keeps its temper across rarity upgrades and shared loadouts.
+// Enhancement stats and passive bonuses.
 export const maxEnhancement=10;
 export function enhancementLevel(item,levels) {
   const level=levels?.[item?.base];
@@ -342,6 +354,7 @@ karl.bonus.siphon=1;
 karl.description+=' · '+traits.Weapon[1];
 supers.push(karl.id);
 
+// Dungeon drops, owned copies, and salvage.
 const dropPools=slots.map(slot=>originals.filter(i=>i.slot===slot));
 export function rollDrop(run,source,random) {
   const boss = source === 'boss';
@@ -468,6 +481,7 @@ export function choices(owner,slot) {
   return originals.filter(i=>fitsSlot(owner,i,slot));
 }
 
+// Forge progression, shop rotation, and run rewards.
 // XP is shared across classes. Only cleared floors count, so restarting
 // in the entrance cannot advance the forge.
 const ranks = [
@@ -654,6 +668,7 @@ export function migrateGear(data) {
   return result;
 }
 
+// Save normalization and camp purchases.
 export function readProfile(saved,random = Math.random,best = 0) {
   saved=migrateGear(saved);
   const owned = [...new Set((Array.isArray(saved?.owned) ? saved.owned : [])
@@ -725,7 +740,52 @@ export function readProfile(saved,random = Math.random,best = 0) {
       }
     }
   } else restock(profile,random);
+  const ingredientStock={moonmint:0,emberroot:0};
+  for (const id of Object.keys(ingredientStock)) {
+    const count=saved?.ingredients?.[id];
+    ingredientStock[id]=Number.isSafeInteger(count)&&count>=0 ? count : 0;
+  }
+  profile.ingredients=ingredientStock;
+  profile.potions={mend:0,ward:0,munchie:0};
+  for (const id of Object.keys(profile.potions)) {
+    const count=saved?.potions?.[id];
+    profile.potions[id]=Number.isSafeInteger(count)&&count>=0 ? count : 0;
+  }
   return profile;
+}
+
+export function craftPotion(profile,id) {
+  const recipe=POTION_RECIPES[id];
+  if (!recipe || profile.gold<recipe.cost) return false;
+  for (const [ingredient,count] of Object.entries(recipe.ingredients)) {
+    if ((profile.ingredients?.[ingredient] ?? 0)<count) return false;
+  }
+  profile.gold-=recipe.cost;
+  for (const [ingredient,count] of Object.entries(recipe.ingredients)) {
+    profile.ingredients[ingredient]-=count;
+  }
+  profile.potions[id]=(profile.potions[id]??0)+1;
+  return true;
+}
+export function preparePotions(profile) {
+  const prepared={mend:0,ward:0,munchie:0};
+  if (!profile?.potions) return prepared;
+  for (const id of Object.keys(prepared)) {
+    prepared[id]=Number.isSafeInteger(profile.potions[id])?Math.max(0,profile.potions[id]):0;
+    profile.potions[id]=0;
+  }
+  return prepared;
+}
+export function bankIngredients(profile,run) {
+  if (!profile?.ingredients || !run) return;
+  const earned=run.ingredients?.earned ?? {moonmint:0,emberroot:0};
+  const banked=run.ingredients?.banked ?? {moonmint:0,emberroot:0};
+  for (const id of Object.keys(profile.ingredients)) {
+    const gain=Math.max(0,(earned[id]??0)-(banked[id]??0));
+    profile.ingredients[id]=(profile.ingredients[id]??0)+gain;
+    banked[id]=(banked[id]??0)+gain;
+  }
+  run.ingredients={...run.ingredients,earned:{...earned},banked:{...banked}};
 }
 
 // Save this marker together with the wallet so reloads never pay the same kill twice.

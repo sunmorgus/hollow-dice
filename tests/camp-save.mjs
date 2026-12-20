@@ -23,13 +23,18 @@ function element() {
 let saved, version=0;
 let introSeen=null;
 const introKey='hollow-dice-boss-intro-v1';
+const gameKey='hollow-dice-auto-v1';
+let recoverySaved=null;
 globalThis.localStorage={
-  getItem:k=>k===introKey?introSeen:JSON.stringify(saved),
-  setItem:(k,data)=>{if(k===introKey)introSeen=data;else saved=JSON.parse(data)}
+  getItem:k=>k===introKey?introSeen:k===gameKey?JSON.stringify(saved):k===gameKey+'-recovery'?recoverySaved:null,
+  setItem:(k,data)=>{if(k===introKey)introSeen=data;else if(k===gameKey+'-recovery')recoverySaved=data;else if(k===gameKey)saved=JSON.parse(data)},
+  removeItem:k=>{if(k===introKey)introSeen=null;else if(k===gameKey+'-recovery')recoverySaved=null;else if(k===gameKey)saved=null}
 };
 globalThis.ResizeObserver=class {observe(){}};
 globalThis.requestAnimationFrame=()=>1;
 globalThis.matchMedia=()=>({matches:true,addEventListener:noop});
+let reloadCount=0;
+globalThis.location={reload(){reloadCount++;window.pagehideHandler?.()}};
 async function reload() {
   const nodes={};
   globalThis.window=element();
@@ -678,3 +683,21 @@ seconds(5);
 assert.equal(saved.run.floor,49);
 assert.equal(saved.run.startFloor,49);
 console.log('Per-class Nightmare lock, switching heroes and legacy replay passed');
+
+saved={profile:readProfile({lastClass:'knight',gold:444}),camp:true,autoRoll:false,autoShop:true,autoReplay:true,autoSalvage:true,best:50,bestClass:'knight'};
+introSeen='1';
+recoverySaved='recovery-backup';
+ui=await reload();
+ui['camp-menu-button'].click();
+assert(ui['camp-menu'].open);
+ui['reset-game-camp'].click();
+assert(ui['full-reset'].open);
+ui['full-reset'].close();
+assert(saved.profile.gold===444 && introSeen==='1' && recoverySaved==='recovery-backup');
+ui['reset-game-camp'].click();
+ui['confirm-full-reset'].click();
+assert.equal(reloadCount,1);
+assert.equal(saved,null);
+assert.equal(introSeen,null);
+assert.equal(recoverySaved,null);
+console.log('Full reset confirmation clears local progress, preferences, recovery save and intro dismissal');

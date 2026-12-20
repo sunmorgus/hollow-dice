@@ -2,8 +2,9 @@ import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
 import {drawClearing} from './camp.mjs';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from "./game.mjs";
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from './game.mjs';
 
+// Sprite palettes and pixel-art character data.
 const shades = {
   E: '#ff5c30',
   D: '#37445e', V: '#c3d5ec', B: '#211933', P: '#41295b',
@@ -640,6 +641,7 @@ const garyScale = 1.2;
 const garyPoses = new WeakMap();
 const half = Math.ceil(sprites.demon[0].length*garyScale/2)+2;
 const head = Math.ceil(sprites.demon.length*garyScale)+3;
+// Follower poses follow the same routes as the hero without affecting combat.
 function clear(map,left,top,right,bottom) {
   if (left<0 || top<0 || right>SIZE || bottom>SIZE) return false;
   for (let j=top; j<bottom; j++)
@@ -825,6 +827,7 @@ const landscapes=[
   {...floorThemes[5],lamp:['#4cbcf0','#efffff','#46c6ff5a']},
   {...floorThemes[1],kind:'abyss',shade:'#1f0929bc',lamp:['#bb63fa','#ffdaff','#d061ff59']}
 ];
+// Dungeon tiles, props, and arena scenes.
 function drawDepthTile(box,left,top,variation,theme) {
   const ink = (x,y,w,h,color) => box(left+x,top+y,w,h,color);
   ink(0,0,TILE,TILE,theme.stone[variation%4]);
@@ -1076,6 +1079,7 @@ const staffCycle = [0,1,0,2,3,1,3,0,2,0,3,2];
 const spriteImages = new Map();
 // Build the contrast rim once per hero pose, including mirrored attacks.
 const heroRims = new WeakMap();
+// Cached sprite, portrait, and lighting layers.
 function rimFor(image) {
   let rim = heroRims.get(image);
   if (rim) return rim;
@@ -1662,6 +1666,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
 }
 
 // A small, static dusk scene. Only redraw it when the selected class changes.
+// Camp scenes are static and repaint only when the selected class or pet changes.
 export function drawCamp(canvas,id,pet='husky') {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;

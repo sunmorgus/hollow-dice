@@ -1,6 +1,7 @@
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
 import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
+// Core combat rules, character stats, and simulation constants.
 const GRID = 3;
 const CELL = 12;
 const LARGE_CELL = 21;
@@ -123,6 +124,7 @@ export function skillStats(id,perks = {}) {
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
   return {attack:run.power + attack * UPGRADES.attack.amount + (run.shoutAttacks > 0 ? 3+(run.perks?.shout ?? 0) : 0)
+      + (run.munchieAttacks > 0 ? 2 : 0)
       + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
     defense:run.defense,maxDefense:Math.max(run.shieldCapacity ?? 0,defense * UPGRADES.defense.amount+(run.perks?.defense ?? 0))};
@@ -177,6 +179,7 @@ export function workshopPlan(run) {
   return plan;
 }
 
+// Procedural floor generation and enemy setup.
 const directions = [[1,0], [-1,0], [0,1], [0,-1]];
 const gap = (a,b) => Math.hypot(a.x - b.x, a.y - b.y);
 const tile = (x,y) => y * SIZE + x;
@@ -523,9 +526,10 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
   return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
 }
 
+// Run lifecycle, save migration, and workshop transitions.
 export const validStart = floor => Number.isInteger(floor) && floor>=1 && floor<=109 && (floor-1)%12===0;
 
-export function startRun(seed = Math.floor(Math.random() * 4294967296), classId = 'knight', profile = null, startFloor = 1) {
+export function startRun(seed = Math.floor(Math.random() * 4294967296), classId = 'knight', profile = null, startFloor = 1, preparedPotions = null) {
   if (!validStart(startFloor)) startFloor=1;
   classId = Object.hasOwn(HERO_CLASSES,classId) ? classId : 'knight';
   const loadout = {...profile?.loadouts[classId]};
@@ -539,7 +543,17 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
   const {attack,accuracy,health,defense} = startingStats(classId,perks);
   const id=profile?.pet ?? 'husky';
   const petSkill={id,rank:profile?.training?.[id]?.rank ?? 0,used:false,cooldown:0};
-  return loadFloor({seed,classId,petSkill,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,
+  const potionInventory=preparedPotions ? {
+    mend:Math.max(0,Number.isSafeInteger(preparedPotions.mend)?preparedPotions.mend:0),
+    ward:Math.max(0,Number.isSafeInteger(preparedPotions.ward)?preparedPotions.ward:0),
+    munchie:Math.max(0,Number.isSafeInteger(preparedPotions.munchie)?preparedPotions.munchie:0),
+  } : {
+    mend:Math.max(0,Number.isSafeInteger(profile?.potions?.mend)?profile.potions.mend:0),
+    ward:Math.max(0,Number.isSafeInteger(profile?.potions?.ward)?profile.potions.ward:0),
+    munchie:Math.max(0,Number.isSafeInteger(profile?.potions?.munchie)?profile.potions.munchie:0),
+  };
+  return loadFloor({seed,classId,petSkill,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,munchieAttacks:0,
+    ingredients:{earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}},
     startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
@@ -554,8 +568,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -580,6 +594,22 @@ export function restore(data,random) {
   const restored = {...world,...data,classId,ranks,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
+  restored.potionInventory={
+    mend:Math.max(0,Number.isSafeInteger(data.potionInventory?.mend)?data.potionInventory.mend:0),
+    ward:Math.max(0,Number.isSafeInteger(data.potionInventory?.ward)?data.potionInventory.ward:0),
+    munchie:Math.max(0,Number.isSafeInteger(data.potionInventory?.munchie)?data.potionInventory.munchie:0),
+  };
+  restored.munchieAttacks=Math.max(0,Number.isSafeInteger(data.munchieAttacks)?data.munchieAttacks:0);
+  restored.ingredients={
+    earned:{
+      moonmint:Math.max(0,Number.isSafeInteger(data.ingredients?.earned?.moonmint)?data.ingredients.earned.moonmint:0),
+      emberroot:Math.max(0,Number.isSafeInteger(data.ingredients?.earned?.emberroot)?data.ingredients.earned.emberroot:0),
+    },
+    banked:{
+      moonmint:Math.max(0,Number.isSafeInteger(data.ingredients?.banked?.moonmint)?data.ingredients.banked.moonmint:0),
+      emberroot:Math.max(0,Number.isSafeInteger(data.ingredients?.banked?.emberroot)?data.ingredients.banked.emberroot:0),
+    },
+  };
   if (data.petSkill) {
     const skill=data.petSkill;
     // A legacy spent cast has no timestamp. Start its cooldown once on migration.
@@ -660,6 +690,7 @@ export function stairOpen(run) {
   return run.enemies.every(enemy => !enemy.hp) && run.chests.every(chest => chest.opened);
 }
 
+// Floor navigation and hero movement.
 const pathWorkspaces = new WeakMap();
 
 function plan(run) {
@@ -950,6 +981,7 @@ function canPursueOutsideRoom(enemy) {
 
 // Target by hero position so visual pet
 // interpolation and the animation frame rate never change the simulation.
+// Companion actions and real-time combat.
 function advancePet(run,room,dt,random) {
   const skill=run.petSkill;
   if (!skill?.rank) return;
@@ -1122,6 +1154,7 @@ function strike(run,enemy,random,room) {
   animateAttack(hero,weapon.animation,enemy,.24);
   // Stats already include the bonus for this swing, even on the last charge.
   if (run.shoutAttacks > 0) run.shoutAttacks--;
+  if (run.munchieAttacks > 0) run.munchieAttacks--;
   if (tactics?.quick) tactics.quick--;
   const aim = random()*100;
   const hit = aim < stats.accuracy;
@@ -1788,6 +1821,7 @@ function castSpell(run,caster,spell,random = runRandom(run)) {
   caster.hasCast = true;
 }
 
+// Dice prompts and boss encounter resolution.
 function validRoll(run) {
   const roll = run.pendingRoll;
   if(roll?.kind==='phase'){
@@ -1931,6 +1965,7 @@ const huskies = new WeakMap();
 // Positions are anchored at the feet, so less space is needed below the hero.
 const leashDistance = 2.65;
 const sideGap = 2.48, aboveGap = 2.52, belowGap = 1.88;
+// Follower positioning and the fixed-step simulation entry point.
 function clearOfHero(dx,dy) {
   return Math.abs(dx) >= sideGap || dy <= -aboveGap || dy >= belowGap;
 }
@@ -2061,9 +2096,41 @@ export function simulateOffline(run,seconds,speed=1) {
   return {run,elapsed:elapsed/(60*speed)};
 }
 
+export function activateCraftedPotions(run) {
+  if (!run || run.phase!== 'running') return false;
+  run.potionInventory ??={mend:0,ward:0,munchie:0};
+  if (run.potionInventory.mend>0 && run.hp>0 && run.hp<=run.maxHp*.5) {
+    const amount=Math.min(run.maxHp-run.hp,Math.ceil(run.maxHp*.30));
+    run.hp+=amount;
+    run.potionInventory.mend--;
+    run.message=`Mellow Haze · +${amount} HP`;
+    gearCue(run,'potion',`Mellow Haze · +${amount} HP`,4);
+    return true;
+  }
+  if (run.potionInventory.ward>0 && run.hp===run.maxHp) {
+    const amount=Math.ceil(run.maxHp*.25);
+    grantShield(run,amount);
+    run.potionInventory.ward--;
+    run.message=`Amber Ward · +${amount} shield`;
+    gearCue(run,'potion',`Draught · +${amount} shield`,4);
+    return true;
+  }
+  if (run.potionInventory.munchie>0 && run.hp>0 && run.hp<=run.maxHp*.65) {
+    const amount=Math.min(run.maxHp-run.hp,Math.ceil(run.maxHp*.15));
+    run.hp+=amount;
+    run.munchieAttacks=(run.munchieAttacks??0)+5;
+    run.potionInventory.munchie--;
+    run.message=`Munchie Mix · +${amount} HP · snack-fueled strength`;
+    gearCue(run,'potion',`Munchies · +${amount} HP`,4);
+    return true;
+  }
+  return false;
+}
+
 function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
+  activateCraftedPotions(run);
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
   if (run.gearNotice && (run.gearNotice.time -= dt) <= 0) run.gearNotice = null;
   if (run.bossNotice && (run.bossNotice.time -= dt) <= 0) run.bossNotice = null;
@@ -2213,6 +2280,12 @@ function advanceRun(run,dt,random) {
     target.opened = true;
     run.loot++;
     run.mats++;
+    run.ingredients ??={earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}};
+    run.ingredients.earned ??={moonmint:0,emberroot:0};
+    run.ingredients.earned.moonmint=(run.ingredients.earned.moonmint??0)+1;
+    if (run.floor%BOSS_INTERVAL===0) {
+      run.ingredients.earned.emberroot=(run.ingredients.earned.emberroot??0)+1;
+    }
     run.gold += ((target.reward === 'Gold cache' ? 18 : 5)+(run.perks?.chestGold ?? 0))*(run.perks?.fortune ? 2 : 1);
     if (run.perks?.fortune) gearCue(run,'fortune','Double chest gold',4);
     else if (run.perks?.chestGold) gearCue(run,'chestGold','+'+run.perks.chestGold+' gold',4);

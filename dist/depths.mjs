@@ -1,4 +1,4 @@
-// Persistent monster keys. Old Champion indices still resolve on imported runs.
+// Persistent region and monster keys. Old Champion indices resolve on imported runs.
 export const regions=['Forgotten Halls','Rotting Depths','Infernal Forge','Frozen Crypt','Hollow Abyss'];
 export const regionIndex=floor=>Math.floor((floor-1)/12)%5;
 export const nightmare=floor=>Math.floor((floor-1)/60);
@@ -27,6 +27,7 @@ export const creatures={
   egg:['Brood egg','egg'],mirror:['Ice mirror','queen'],twin:['Cinder twin','twins'],
   royal:['Royal Guard','bone'],spawn:['Voidling','bat']
 };
+// Floor population and room-specific enemy placement.
 const families=Object.keys(creatures).filter(k=>creatures[k][2]);
 export function populate(floor,enemies,chests,random) {
   const cycle=nightmare(floor);
@@ -72,6 +73,7 @@ export function helper(run,kind,pos,hp,extra={}){
   run.enemies.push(e);
   return e;
 }
+// Boss phases, telegraphs, and special attacks.
 function zone(run,pos,type,delay,radius,damage){
   (run.hero.zones??=[]).push({x:pos.x,y:pos.y,type,delay,radius,damage,life:delay+(type==='slam'?.22:3),tick:0});
 }

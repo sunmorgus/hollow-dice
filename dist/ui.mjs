@@ -2,11 +2,12 @@ import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
-import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
+// Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
 const byId = id => {
   if (!elements.has(id)) elements.set(id,document.getElementById(id));
@@ -20,11 +21,14 @@ const guide = byId('guide');
 const bossIntro = byId('boss-intro');
 const introKey = 'hollow-dice-boss-intro-v1';
 const reset = byId('reset');
+const fullReset=byId('full-reset');
 const classPicker = byId('class-picker');
 const campMenu = byId('camp-menu');
 const returnDialog=byId('return-karl-dialog');
 const salvageDialog = byId('salvage-dialog');
 const resetBest = byId('reset-best');
+const fullResetStatus=byId('full-reset-status');
+const fullResetKeys=[key,key+'-recovery',introKey];
 const equipment = byId('equipment');
 const shop = byId('shop');
 const encounter = byId('encounter');
@@ -121,6 +125,7 @@ window.addEventListener('storage',event=>{
 function persist() {
   if (importing) return;
   bank(profile,run);
+  bankIngredients(profile,run);
   if (run.phase === 'lost') {
     const fresh = !run.shopRefreshed;
     finishRun(profile,run);
@@ -151,6 +156,7 @@ setupBackups(byId,key,()=>{
   return localStorage.getItem(key);
 },()=>{ importing=true; });
 
+// Optional native integrations; the browser build safely runs without them.
 const liveActivity = {
   plugin:()=>globalThis.Capacitor?.Plugins?.HollowDiceActivity ?? null,
   started:false,
@@ -186,7 +192,7 @@ function liveActivityState() {
     phase,
     walkFrame:Math.floor(Date.now()/5000)%4,
     paused:phase==='paused',
-    potionAvailable:false,
+    potionAvailable:!!(run.potionInventory?.mend || run.potionInventory?.ward || run.potionInventory?.munchie),
   };
 }
 let liveActivityTimer=null;
@@ -237,10 +243,11 @@ if (liveActivityPlugin?.addListener) {
   liveActivityPlugin.addListener('activityAction',action=>{
     if (action?.action==='pause') openMenu();
     if (action?.action==='potion') {
-      // Tonics are applied by opening chests; no player-held potion exists in
-      // the game, so the native action safely resumes the normal app UI.
       openMenu();
-      byId('menu-status')?.replaceChildren(document.createTextNode('No potion in inventory.'));
+      const available=!!(run.potionInventory?.mend || run.potionInventory?.ward || run.potionInventory?.munchie);
+      byId('menu-status')?.replaceChildren(document.createTextNode(available
+        ? 'Crafted potions activate automatically in combat.'
+        : 'No crafted potion carried.'));
     }
   });
   liveActivityPlugin.status().then(result=>{
@@ -268,6 +275,7 @@ function playHaptic(kind) {
 }
 window.addEventListener('hollowdice:haptic',event=>playHaptic(event.detail));
 
+// Shared companion dialogue and interface helpers.
 const companionLines = {
   ready: ["I'm Thteve. Like Steve with a lisp. I also answer to cheese."],
   resume: [
@@ -814,7 +822,8 @@ function start(classId,automatic=false,startFloor=run.startFloor ?? 1) {
   autoRuns = automatic ? autoRuns+1 : 0;
   simulationTime=last=0;
   recordBeforeRun = record;
-  run = startRun(undefined,classId,profile,startFloor);
+  const preparedPotions=preparePotions(profile);
+  run = startRun(undefined,classId,profile,startFloor,preparedPotions);
   run.autoRoll = automation.roll;
   record = floorRecord(record,run);
   screen = 'play';
@@ -868,6 +877,7 @@ function chooseClass() {
   byId('class-title').focus({preventScroll:true});
 }
 
+// Camp, greenhouse, and class progression.
 let selectedClass, selectedSlot, selectedItem, tab, campRoom, recentDrop;
 const nataliaGreeting='¡Hola! Soy Natalia. ¿Vienes por una poción o a pisarme la albahaca otra vez?';
 const herbalistLines=[
@@ -878,6 +888,9 @@ const herbalistLines=[
   'Hummer, honey, drop it. That’s Mommy’s recipe, not a tissue!',
   'Aiden said this squash would never grow. Now he’s forging me a bigger pot.',
   'I told the Gravecaller to leave my compost alone. Twice.',
+  'Moonleaf is an old garden remedy. Makes everyone mellow—and very interested in my squash pie.',
+  'Aiden says something smells skunky. I told him it’s the compost; he’s a blacksmith, not a botanist.',
+  'Mellow Haze is strictly botanical. If anyone gets snacky, there’s bread by the door.',
 ];
 let nextHerbLine=0;
 function showHerbalistLine(line) {
@@ -891,6 +904,34 @@ function talkToHerbalist() {
   nextHerbLine=(nextHerbLine+1)%herbalistLines.length;
 }
 byId('talk-herbalist').addEventListener('click',talkToHerbalist);
+function renderGarden() {
+  const stock=profile.ingredients ?? {moonmint:0,emberroot:0};
+  byId('garden-stock').replaceChildren(
+    node('span',`Moonmint · ${stock.moonmint}`),
+    node('span',`Emberroot · ${stock.emberroot}`),
+  );
+  const recipes=Object.entries(POTION_RECIPES).map(([id,recipe])=>{
+    const card=node('section');card.className='garden-recipe';
+    const counts=Object.entries(recipe.ingredients).map(([ingredient,count])=>ingredientInfo[ingredient].name+' ×'+count).join(' · ');
+    const action=node('button',`Craft · ${recipe.cost}g`);action.className='primary';
+    const affordable=profile.gold>=recipe.cost && Object.entries(recipe.ingredients).every(([ingredient,count])=>(stock[ingredient]??0)>=count);
+    action.disabled=!affordable;
+    action.setAttribute('aria-label',recipe.name+' · '+recipe.effect+' · '+counts+' · '+recipe.cost+' gold');
+    action.addEventListener('click',()=>{
+      if(campRoom!=='garden' || !craftPotion(profile,id)) return;
+      persist();
+      renderGarden();
+      byId('garden-note').textContent=recipe.name+' crafted · one carried at the start of the next run.';
+    });
+    card.append(node('strong',recipe.name+' · '+(profile.potions[id]??0)+' ready'),node('small',recipe.effect+' Cost: '+counts+' and '+recipe.cost+' gold.'),action);
+    return card;
+  });
+  byId('garden-recipes').replaceChildren(...recipes);
+  byId('garden-note').textContent='Chests earn Moonmint. Boss-floor chests earn Emberroot. Each crafted potion is one-use and activates automatically in combat.';
+}
+byId('garden-recipes').addEventListener('click',event=>{
+  if(event.target?.tagName==='BUTTON') event.preventDefault();
+});
 function masterySummary() {
   const {xp,ranks}=profile.mastery[selectedClass];
   return xp+' XP · '+masteryPaths[selectedClass].map(([name],i)=>{
@@ -961,6 +1002,7 @@ function visitCamp(room,itemId=null) {
     if (profile.pet==='beagle') {
       showHerbalistLine('There’s my sweet Hummer! You get a kiss. Your hero gets to explain the boot prints in my thyme.');
     } else talkToHerbalist();
+    renderGarden();
   } else if (room==='kennel') {
     byId('cole-line').textContent='Hey! How was your day? Scoot over, Dozer. Let’s hear it.';
     renderPet();
@@ -1110,6 +1152,7 @@ function openCamp(id,drops=null) {
   visitCamp('hub');
 }
 
+// Inventory, forge, and salvage views.
 function node(tag,text = '') {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -1614,6 +1657,7 @@ const routes=regions.map((name,i)=>{
   byId('routes').append(button);
   return {button,range};
 });
+// Region selection, menu actions, and run controls.
 function showRoute(){
   const locked=!nightmareUnlocked(selectedClass);
   if(locked) nightMode=false;
@@ -1670,6 +1714,7 @@ function openMenu() {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+// Fixed-step simulation and rendering loop.
 function playingDungeon() {
   return screen==='play' && run.phase==='running' && !bossIntro.open && !menu.open && !guide.open &&
     !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
@@ -1930,6 +1975,34 @@ byId('confirm-reset-best').addEventListener('click',() => {
   persist();
   render();
 });
+for (const id of ['reset-game-menu','reset-game-camp']) {
+  byId(id).addEventListener('click',()=>{
+    fullResetStatus.textContent='';
+    fullReset.showModal();
+  });
+}
+byId('confirm-full-reset').addEventListener('click',()=>{
+  if (!fullReset.open) return;
+  const previous=[];
+  importing=true;
+  try {
+    for (const storageKey of fullResetKeys) previous.push([storageKey,localStorage.getItem(storageKey)]);
+    for (const storageKey of fullResetKeys) localStorage.removeItem(storageKey);
+    location.reload();
+  } catch (error) {
+    importing=false;
+    for (const [storageKey,value] of previous) {
+      try {
+        if (value===null) localStorage.removeItem(storageKey);
+        else localStorage.setItem(storageKey,value);
+      } catch (restoreError) {
+        console.error('Could not restore local data after failed full reset:',restoreError);
+      }
+    }
+    console.error('Could not clear local game data:',error);
+    fullResetStatus.textContent='Could not erase local game data. Check browser storage and try again.';
+  }
+});
 classPicker.addEventListener('close',()=>{ if (campMenu.open) campMenu.close(); if (screen==='ready') persist(); });
 window.addEventListener('pagehide',persist);
 document.addEventListener('visibilitychange',() => {
@@ -1948,7 +2021,7 @@ document.addEventListener('visibilitychange',() => {
   }
   syncAuto();
 });
-for (const dialog of [menu,guide,reset,classPicker,resetBest,equipment,shop,encounter]) {
+for (const dialog of [menu,guide,reset,fullReset,classPicker,resetBest,equipment,shop,encounter]) {
   dialog.addEventListener('close',()=>{ invalidateScene(); syncAuto(); });
 }
 reducedMotion.addEventListener('change',invalidateScene);

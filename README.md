@@ -51,6 +51,8 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 
 Your first visit starts with class selection. Camp remembers your last selection, even after a reload. Tap Weapon, Chest, Helm or Ring to filter your inventory or Aiden’s shop. Buying an item equips it immediately. Use **Unequip** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
 
+Natalie’s greenhouse crafts one-use potions. Every opened chest earns Moonmint, and boss-floor chests also earn Emberroot. Mellow Haze heals 30% of max HP when HP reaches 50% or below; Amber Ward adds 25% of max HP as shield at full HP; Munchie Mix heals 15% and adds +2 attack for five swings when HP reaches 65% or below. Each potion is carried at run start, activates automatically, and remains distinct from chest tonics.
+
 Gold from enemies and chests goes to one shared wallet. You keep it when you die or restart. Each class remembers its own gear, and a single shared item can serve all four classes at once. Materials and workshop purchases last for the current run only. **Gear** shows your current build and earnings. Saves are local to the browser and site address.
 
 The armory has 60 designs across five rarities, for 300 variants. Each class has six weapons. Chest, Helm and Ring each have 12 designs, including shared and class-specific gear. Bonuses can improve attack speed, critical chance, armor penetration, tonic healing, gold from chests and minion attack speed.
