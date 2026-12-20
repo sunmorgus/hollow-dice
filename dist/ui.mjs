@@ -803,7 +803,13 @@ function render(remaining = enemiesLeft(run)) {
   syncAuto();
 }
 
+function nightmareUnlocked(classId) {
+  return (record.classBests[classId] ?? 0)>60;
+}
+
 function start(classId,automatic=false,startFloor=run.startFloor ?? 1) {
+  // Also guard automatic retries from saves made before the class lock.
+  if (startFloor>60 && !nightmareUnlocked(classId)) startFloor-=60;
   autoRuns = automatic ? autoRuns+1 : 0;
   simulationTime=last=0;
   recordBeforeRun = record;
@@ -1608,9 +1614,15 @@ const routes=regions.map((name,i)=>{
   return {button,range};
 });
 function showRoute(){
+  const locked=!nightmareUnlocked(selectedClass);
+  if(locked) nightMode=false;
+  byId('nightmare').disabled=locked;
+  byId('nightmare').textContent=locked ? 'Nightmare · Locked' : 'Nightmare';
   byId('normal').setAttribute('aria-pressed',String(!nightMode));
   byId('nightmare').setAttribute('aria-pressed',String(nightMode));
-  byId('mode-hint').textContent=nightMode
+  byId('mode-hint').textContent=locked
+    ? 'Clear floor 60 with the '+heroClass(selectedClass).name+' to unlock Nightmare.'
+    : nightMode
     ? 'Stronger foes, boss rifts and triple Super Legendary odds.'
     : 'A boss every 6 floors. Clear floor 60 to continue into Nightmare.';
   routes.forEach(({button,range},i)=>{

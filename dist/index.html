@@ -152,7 +152,7 @@
         <p><b>25–36 · Infernal Forge</b> — The Iron Colossus overheats after a slam. One Ashen Twin inherits the other’s flame. Iron Wardens protect packs and Shadow Assassins blink behind you.</p>
         <p><b>37–48 · Frozen Crypt</b> — The Frost Queen creates mirrors and icy ground. The Shattered Knight reflects attacks and breaks shields. Frost Wraiths slow attacks and Soul Leeches drain HP.</p>
         <p><b>49–60 · Hollow Abyss</b> — Void Callers open portals. Doppelgängers mimic your class. The Dicekeeper rolls for vulnerability, summons, chill, flame, reflection or a direct hit. The Hollow God takes three forms.</p>
-        <p><b>61+ · Nightmare</b> — The regions repeat with stronger enemies, new boss rifts and triple Super Legendary odds. Gold marks Champions with guaranteed gear. Red marks Vampiric enemies, orange means Frenzied and blue means Armored.</p>
+        <p><b>61+ · Nightmare</b> — Clear floor 60 with each class to unlock its Nightmare starts. The regions repeat with stronger enemies, new boss rifts and triple Super Legendary odds. Gold marks Champions with guaranteed gear. Red marks Vampiric enemies, orange means Frenzied and blue means Armored.</p>
       </details>
       <p>Automation settings are in Menu and Camp. Auto Roll handles dice; Auto Shop buys dungeon workshop boosts with run materials; Auto Replay restarts after defeat with the same class, gear and pet. Auto Salvage converts all eligible gear up to your selected rarity to gold and scrap when a run ends with rewards. Common is the default; Epic is the highest option. Legendary gear and the last copy of any equipped or enhanced item are protected. Turn off any option independently. Tap Stop Auto Shop or Stop Auto Replay during its countdown to take over. Automation never spends camp gold or scrap.</p>
       <p>Gravecallers automatically roll for each revival and need 4–6 to succeed. On a phase change, roll 1 for a full hit and stun, 2 for a full hit, 3 or 4 to block 25% or 50%, 5 to dodge or 6 to counter and break armor. On the first boss spell, Auto roll picks one of two tactics at random, skips Mend at full HP, rolls the die and continues combat. Turn it off to pause, choose a tactic and roll yourself. A 1 backfires and costs HP, a 2 has no effect, and 3–6 activate the tactic.</p>
@@ -231,7 +231,7 @@
   <dialog id="route" aria-labelledby="route-title">
     <h2 id="route-title">Choose your region</h2>
     <div class="modes" role="group" aria-label="Difficulty">
-      <button id="normal">Normal</button><button id="nightmare">Nightmare</button>
+      <button id="normal">Normal</button><button id="nightmare" aria-describedby="mode-hint">Nightmare</button>
     </div>
     <p id="mode-hint" aria-live="polite"></p>
     <div id="routes" role="group" aria-label="Starting region"></div>
@@ -430,7 +430,7 @@
   <dialog id="reset-best" aria-labelledby="reset-best-title">
     <form method="dialog">
       <h2 id="reset-best-title">Reset all class records?</h2>
-      <p>Clear the deepest floor for every class. Your next floor will count toward a new record.</p>
+      <p>Clear the deepest floor for every class and lock Nightmare starts again. Your next floor will count toward a new record.</p>
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary" id="confirm-reset-best">Reset all records</button></div>
     </form>
   </dialog>
