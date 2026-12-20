@@ -1,3 +1,5 @@
+import {regionIndex,nightmare} from './depths.mjs';
+import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
 import {drawClearing} from './camp.mjs';
 import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen } from "./game.mjs";
@@ -19,6 +21,7 @@ function reflect(rows) {
 }
 
 const sprites = {
+  ...bestiary,
   knight: [
     '..........kkkkkk..........',
     '.........kDqvvVuk.........',
@@ -814,10 +817,27 @@ const floorThemes = [
     edge:'#6a91a2',detail:'#b1dce3',wall:'#27394b',backdrop:'#1d3041',shade:'#101e397a'},
 ];
 
+const landscapes=[
+  floorThemes[0],
+  {...floorThemes[3],stone:['#344337','#304436','#3b4834','#364330'],shade:'#0a251ab0',
+    lamp:['#79c74c','#ecfaac','#8ae94b54']},
+  {...floorThemes[2],lamp:['#fe4d26','#ffdb70','#ff512759']},
+  {...floorThemes[5],lamp:['#4cbcf0','#efffff','#46c6ff5a']},
+  {...floorThemes[1],kind:'abyss',shade:'#1f0929bc',lamp:['#bb63fa','#ffdaff','#d061ff59']}
+];
 function drawDepthTile(box,left,top,variation,theme) {
   const ink = (x,y,w,h,color) => box(left+x,top+y,w,h,color);
   ink(0,0,TILE,TILE,theme.stone[variation%4]);
   switch (theme.kind) {
+    case 'abyss':
+      ink(0,0,2,TILE,theme.mortar);
+      ink(0,0,TILE,2,theme.mortar);
+      for(let i=0;i<4;i++){
+        ink(3+i*3,9-i*2,3,2,theme.edge);
+        ink(12+i*3,3+i*2,3,2,theme.edge);
+      }
+      if(variation%3===0){ink(10,10,5,7,'#271936');ink(12,11,2,4,'#b579cb');}
+      break;
     case 'lava': {
       // Irregular plates with occasional hot seams.
       const seam = variation%5 === 0 ? theme.detail : theme.mortar;
@@ -1216,7 +1236,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x),Math.round(y),w,h);
   }
-  const theme = floorThemes[((run?.floor ?? 1)-1)%floorThemes.length];
+  const region=regionIndex(run?.floor??1);
+  const theme=landscapes[region];
   if (theme.kind === 'lava') {
     ctx.save();
     ctx.translate(-origin.x,-origin.y);
@@ -1226,6 +1247,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   if (!hero) return;
   const terrain = terrainLayer(run,theme);
   ctx.drawImage(terrain.surface,-origin.x,-origin.y);
+  if(nightmare(run.floor))box(0,0,width,height,'#12052366');
   if (theme.lamp) {
     const [flame,core] = theme.lamp;
     const beat = reducedMotion ? 0 : Math.floor(time*8);
@@ -1264,6 +1286,24 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   if (lightTop > 0) box(0,0,width,lightTop,shade);
   if (lightLeft+light.image.width < width) box(lightLeft+light.image.width,0,width-lightLeft-light.image.width,height,shade);
   if (lightTop+light.image.height < height) box(0,lightTop+light.image.height,width,height-lightTop-light.image.height,shade);
+  // Camera-relative motes keep atmosphere independent of combat RNG.
+  const motes=['#ffcf8266','#bdee7870','#ff905f99','#b9f3ff99','#dcb0ff88'];
+  const t=reducedMotion?0:time;
+  for(let i=0;i<28;i++){
+    const x=(i*137+Math.sin(i+t*.6)*9+width)%width;
+    const y=(i*79+(region===3?1:-1)*t*(8+i%11)%height+height)%height;
+    box(x,y,region===2?2:3,region===2?4:2,motes[region]);
+  }
+  for(const z of hero.zones??[]){
+    const [x,y]=coordinates(z),r=z.radius*TILE;
+    const color=({ice:'#91eaff',poison:'#b0e36c',rift:'#db8aff'})[z.type]??'#fe835c';
+    ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);
+    ctx.fillStyle=color+(z.delay>0?'22':'60');ctx.fill();
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+    if(z.delay>0){
+      ctx.beginPath();ctx.arc(x,y,r*Math.min(1,z.delay),0,2*Math.PI);ctx.stroke();
+    }
+  }
   function health(x,y,ratio,color) {
     box(x-14,y,28,5,'#10191b');
     if (ratio > 0) box(x-13,y+1,Math.ceil(26*ratio),3,color);
@@ -1501,11 +1541,13 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       const bob = item.seated ? -12 : type.sprite === 'bat' ? -4-Math.round(3*Math.sin(time*7+item.x))
         : item.walking ? -Math.round(2*Math.abs(Math.sin(time*13))) : 0;
       const boss = item.kind === 'boss';
-      const scale = item.seated ? 3 : boss ? 4 : 2;
+      const scale = item.seated ? 3 : boss ? 4+Math.min(2,item.growth??0) :
+        item.kind==='twin'?4:item.kind==='champion'||item.kind==='mirror'?3:2;
       const rise = item.rising ? Math.round(item.rising*16) : 0;
       if (item.rising) ctx.globalAlpha = Math.max(.35,1-item.rising*.55);
-      const pos = sprite(item,type.sprite,scale,bob+rise,
-        item.facing ?? (hero.x < item.x ? -1 : 1),type.hue);
+      const skin=item.transformed?'ascended':item.kind==='double'?run.classId:type.sprite;
+      const pos = sprite(item,skin,scale,bob+rise,
+        item.facing ?? (hero.x < item.x ? -1 : 1),item.kind==='double'?175:item.kind==='twin'?215:item.kind==='mirror'?55:type.hue);
       ctx.globalAlpha = 1;
       if (pos) {
         // Keep the boss bar and crown above the hero during vertical overlap.
@@ -1516,6 +1558,19 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
           const crown = item.enraged ? '#ff9576' : '#ffc578';
           box(pos.x-5,pos.y-12,10,2,crown);
           for (const dx of [-5,-1,3]) box(pos.x+dx,pos.y-15,2,3,crown);
+        }
+        if(item.kind==='champion'||item.mod){
+          const tint=item.mod==='Vampiric'?'#f67b91':item.mod==='Frenzied'?'#ffae56':item.mod==='Armored'?'#92dcff':'#ffcf62';
+          for(const side of [-1,1])box(pos.x+16*side,pos.y-7,3,6,tint);
+        }
+        if(item.reflect>0||item.plating>0||item.open>0){
+          box(pos.x-14,pos.y,28,3,item.reflect>0?'#e9a5ff':item.open>0?'#f8833c':'#c8e1ec');
+        }
+        if(item.die){
+          box(pos.x-13,pos.y-45,26,26,'#23162c');
+          box(pos.x-11,pos.y-43,22,22,'#ffe3ab');
+          for(const n of [[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][item.die-1])
+            box(pos.x-8+n%3*6,pos.y-40+Math.floor(n/3)*6,4,4,'#391e42');
         }
         if (item.venom) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
         if (item.frozen>0) {

@@ -3,7 +3,7 @@ import {startRun,tick,snapshot,restore,workshopPlan,upgradeGear,leaveShop} from 
 import {readProfile,equip,bank,forfeitRun,forfeitSummary,finishRun,salvageThroughTier,catalog} from '../dist/armory.mjs';
 
 // Actual deterministic combat, not simulated reward counters.
-const owned=['thorn-4','bastion-4','relic-4','haste-4'];
+const owned=['thorn-4','bastion-4','relic-4','haste-4','shield-rime-4'];
 const profile=readProfile({gold:100,owned,enhancements:{thorn:10,bastion:10,relic:10,haste:10}},()=>.4);
 for(const id of owned) assert(equip(profile,'knight',id));
 let run=startRun(1,'knight',profile);

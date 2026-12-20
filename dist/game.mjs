@@ -1,3 +1,4 @@
+import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
 import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
 const GRID = 3;
@@ -23,7 +24,7 @@ const hallOffsets = [[0,0],[3,0],[-3,0],[0,-3],[0,3],[-3,3],[3,-3]];
 const attacks = new WeakMap();
 
 function emitHapticFeedback(kind) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !window.dispatchEvent || typeof CustomEvent==='undefined') return;
   window.dispatchEvent(new CustomEvent('hollowdice:haptic',{detail:kind}));
 }
 
@@ -196,7 +197,12 @@ const specials = {
 };
 
 export function enemyType(index,kind) {
-  if (kind === 'boss') {
+  if(kind==='boss' && bosses[-10-index])return bosses[-10-index];
+  if(Object.hasOwn(creatures,kind)){
+    const [name,sprite]=creatures[kind];
+    return {...regularEnemyType(Math.max(0,index)),name,sprite};
+  }
+  if (kind === 'boss'||kind==='champion') {
     if (index === KING_INDEX) return specials.boss;
     const base = regularEnemyType(index);
     return {...base,name:`${base.name} Champion`,strike:Math.max(7,base.strike+1),
@@ -236,15 +242,6 @@ function rng(seed) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return Math.floor(state / 4294967296 * max);
   };
-}
-
-function chooseBoss(seed,floor) {
-  const pool = Array.from({length:unlocked(floor)+1},(_,index) => index);
-  pool.push(KING_INDEX);
-  if (floor >= 5) pool.push(ARCHER_INDEX);
-  if (floor >= SECOND_CALLER_FLOOR) pool.push(GRAVECALLER_INDEX);
-  const random = rng(Math.imul(seed,0x85ebca6b) ^ Math.imul(floor,0x9e3779b1));
-  return pool[random(pool.length)];
 }
 
 // The opening stretch leads to the shop, then bats and archers on floor 5.
@@ -457,7 +454,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
       const wing = room.hall && n > (firstArcher ? 1 : 0) ? (n%2 ? 1 : -1) : 0;
       spawn(archer ? ARCHER_INDEX : index,leaderRoom ? 'minion' : bossRoom ? 'bossMinion' : undefined,wing);
     }
-    if (bossRoom) spawn(chooseBoss(seed,floor),'boss');
+    if (bossRoom) spawn(bossIndex(floor),'boss');
     // Reinforce a regular room without changing the seeded loot rolls.
     if (large && !bossFloor && !leaderRoom && floor >= 3 && (i === 1 || (i === 2 && (floor !== 5 || seed%2 === 0)))) {
       const hp = types[0].hp+floorHealth+2+Math.floor(floor/8);
@@ -522,6 +519,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     rooms.unshift(outer);
     Object.assign(start,{x:x+.5,y:y+.5});
   }
+  populate(floor,enemies,chests,rng(Math.imul(seed,0x85ebca6b)^Math.imul(floor,0x27d4eb2d)));
   return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
 }
 
@@ -549,7 +547,7 @@ function loadFloor(run,arenaLayout,roomLayout) {
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
     phase:'running', gearNotice:null, bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
-        ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `Entered floor ${run.floor}`};
+        ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `${regionName(run.floor)} · Floor ${run.floor}`};
 }
 
 export function snapshot(run) {
@@ -773,6 +771,8 @@ function enterRoom(run,room) {
   const {hero} = run;
   if (hero.roomCell === room?.cell) return;
   hero.roomCell = room?.cell;
+  // Read the room before anticipating windups. Taking a hit can still trigger a retreat.
+  hero.readRoom=2.3;
   hero.approach = null;
   if (!room || hero.reposition) return;
   const right = room.left + room.width, bottom = room.top + room.height;
@@ -849,7 +849,7 @@ function spreadPack(pack,hero,room,dt) {
 
 function steerAroundPack(enemy,target,pack,room,dt,speed = 2.8) {
   const before = {x:enemy.x,y:enemy.y};
-  const step = dt*speed*ENEMY_SPEED;
+  const step = dt*speed*ENEMY_SPEED*(enemy.kind==='bomb'?1.55:enemy.mod==='Frenzied'?1.2:1);
   const blocker = () => pack.find(other => other !== enemy && gap(enemy,other) < .64
       && gap(enemy,other) < gap(before,other));
   moveToward(enemy,target,step);
@@ -1043,6 +1043,7 @@ function pursue(run,room,dt) {
     const evasive = isGravecaller(enemy) || enemy.index === ARCHER_INDEX;
     enemy.fleeing = false;
     if (!enemy.hp || enemy.rising || enemy.seated) continue;
+    if(enemy.kind==='egg'){ready.push(enemy);continue;}
     if (enemy.frozen>0) {
       enemy.fleeing=true;
       continue;
@@ -1108,12 +1109,12 @@ function advanceCooldown(remaining,dt) {
 function strike(run,enemy,random,room) {
   const hero = run.hero;
   if (Math.abs(enemy.x - hero.x) > .01) hero.facing = Math.sign(enemy.x - hero.x);
-  if (run.cooldown > 0 || enemy.rising) return;
+  if (run.cooldown > 0 || enemy.rising || run.hero.stun>0 || enemy.warning>0) return;
   emitHapticFeedback('attack');
   const stats = heroStats(run);
   const tactics = run.tactics;
   const weapon = heroClass(run.classId);
-  run.cooldown += weapon.interval*(tactics?.quick ? .27/.43 : 1)/(1+(run.perks?.speed ?? 0)/100);
+  run.cooldown += weapon.interval*(hero.chill>0?1.45:1)*(tactics?.quick ? .27/.43 : 1)/(1+(run.perks?.speed ?? 0)/100);
   animateAttack(hero,weapon.animation,enemy,.24);
   // Stats already include the bonus for this swing, even on the last charge.
   if (run.shoutAttacks > 0) run.shoutAttacks--;
@@ -1299,6 +1300,8 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit},
   else if (critical && run.perks?.crit) gearCue(run,'crit','+'+run.perks.crit+' crit damage',3);
   else if (assisted) gearCue(run,'accuracy','Miss turned into a hit',3);
   else if (pierced) gearCue(run,'piercing',pierced+' armor bypassed',2);
+  damage=incoming(run,enemy,damage);
+  if(!damage)return;
   enemy.hp = Math.max(0,enemy.hp - damage);
   enemy.hit = .18;
   flash(run,enemy,poison ? '-'+damage : critical ? `CRIT ${damage}!` : pierced ? `PIERCE ${damage}` : String(damage),poison ? '#bcec78' : critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
@@ -1309,6 +1312,16 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit},
     delete enemy.thaw;
     delete enemy.splash;
     if (run.hero.followUp && run.enemies[run.hero.followUp.target]===enemy) delete run.hero.followUp;
+    // Promote the surviving twin in place so projectiles retain their target IDs.
+    if(enemy.kind==='twin' || bossType(enemy)?.id===5){
+      const twin=run.enemies.find(e=>e!==enemy && e.hp && (e.kind==='twin'||bossType(e)?.id===5));
+      if(twin){
+        enemy.kind='twin';
+        Object.assign(twin,{kind:'boss',begun:true,stage:0,inherited:true,balanceVersion:BOSS_BALANCE_VERSION,
+          bondBroken:true,castTimer:1});
+        run.goal=null;run.path=[];flash(run,twin,'Inherited flame','#ffaa54');return;
+      }
+    }
     if (!enemy.raised) {
       tryCorpse(run,enemy,random);
       run.kills++;
@@ -1318,8 +1331,8 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit},
         gearCue(run,'siphon','+'+heal+' HP on kill',4);
         flash(run,run.hero,`+${heal} HP`,'#a2e4b3');
       }
-      rollDropWithHaptics(run,enemy.kind === 'boss' ? 'boss' : 'enemy',random);
-      run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
+      rollDropWithHaptics(run,enemy.kind==='champion'?'champion':enemy.kind === 'boss' ? 'boss' : 'enemy',random);
+      run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.kind==='champion'?12:enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
       if (enemy.kind === 'boss') markBossCheckpoint(run);
     }
     run.message = `${enemyType(enemy.index,enemy.kind).name} defeated`;
@@ -1370,13 +1383,27 @@ function hurtMinion(run,damage) {
 
 function enemyStrikes(run,attackers,dt,random) {
   for (const enemy of attackers) {
-    if (!enemy.hp || enemy.fleeing || enemy.index === ARCHER_INDEX) continue;
+    if (!enemy.hp || enemy.kind==='egg' || enemy.fleeing || enemy.index === ARCHER_INDEX) continue;
+    // A telegraphed swing lands where it was aimed, even if the hero has left reach.
+    if(enemy.aim){
+      enemy.aim.remaining-=dt;
+      if(enemy.aim.remaining>0)continue;
+      const aim=enemy.aim;
+      delete enemy.aim;
+      if(gap(run.hero,aim)>.72 || gap(enemy,run.hero)>=MELEE_RANGE){
+        enemy.cooldown=(enemy.enraged ? .8 : enemyType(enemy.index,enemy.kind).interval)*(enemy.mod==='Frenzied'?.74:1);
+        animateAttack(enemy,'lunge',aim,.25);
+        flash(run,run.hero,'Evaded','#95edce');
+        continue;
+      }
+      enemy.cooldown=0;
+    }
     const target = enemyTarget(run,enemy,MELEE_RANGE);
     if (gap(enemy,target) >= MELEE_RANGE) continue;
     enemy.cooldown -= dt;
     if (enemy.cooldown > 0) continue;
     const type = enemyType(enemy.index,enemy.kind);
-    enemy.cooldown = enemy.enraged ? .8 : type.interval;
+    enemy.cooldown = (enemy.enraged ? .8 : type.interval)*(enemy.mod==='Frenzied'?.74:1);
     const depthDamage = Math.floor((run.floor - 1) / 4);
     const tierDamage = enemy.kind === 'boss' ? bossTier(run.floor) * 2 - 1 : 0;
     const regularDamage = enemy.kind === 'boss' || enemy.kind === 'leader' ? 0 : Math.floor((run.floor-1)/8);
@@ -1385,12 +1412,15 @@ function enemyStrikes(run,attackers,dt,random) {
     const damage = Math.max(1,damageRoll(base,random));
     animateAttack(enemy,'lunge',target,.25);
     if (target === run.ally) hurtMinion(run,damage);
-    else hurtHero(run,damage,enemy);
+    else hurtHero(run,onStrike(run,enemy,damage,flash),enemy);
     if (run.phase === 'lost') return;
   }
 }
 
 function hurtHero(run,damage,source) {
+  if(run.classId==='knight' && run.loadout?.Secondary && damage>1){
+    damage=Math.max(1,damage-Math.round(damage*(catalog[run.loadout.Secondary].tier>=4?.34:.2)));
+  }
   if (run.tactics?.guard) {
     run.tactics.guard--;
     flash(run,run.hero,'Blocked','#aedcc2');
@@ -1432,7 +1462,8 @@ function shootArrows(run,room,dt,random) {
     const damage = Math.max(1,damageRoll(base,random));
     animateAttack(archer,'fireball',target,.26);
     run.arrows.push({x:archer.x,y:archer.y,dx,dy,range:distance+.55,room:room.cell,damage,source:{index:archer.index,kind:archer.kind}});
-    archer.cooldown = archer.enraged ? .8 : type.interval;
+    archer.cooldown = (archer.enraged ? .8 : type.interval)*(archer.mod==='Frenzied'?.74:1);
+    if(archer.mod==='Vampiric')archer.hp=Math.min(archer.maxHp,archer.hp+Math.ceil(damage*.25));
   }
 }
 
@@ -1511,7 +1542,7 @@ function projectileHit(run,target,shot,random) {
 function advanceHeroShots(run,room,dt,random) {
   if (!run.shots.length) return;
   run.shots = run.shots.filter(shot => {
-    if (run.phase === 'skill') return true;
+    if (run.phase !== 'running') return true;
     const target = run.enemies[shot.target];
     if (!target?.hp) return false;
     const sameRoom = inRoom(shot,room) && inRoom(target,room);
@@ -1600,14 +1631,46 @@ function advanceReposition(actor,dt) {
   return true;
 }
 
-function actRanged(run,ranged,priority,room,dt,random,tookDamage) {
-  const {hero} = run;
-  const threat = ranged.threat ?? ranged.target;
-  if (room && threat && tookDamage && beginReposition(hero,threat,room)) {
-    run.goal = null;
-    run.path.length = 0;
+// Commit to one short step. A second enemy can still connect during the move.
+function footwork(run,room,nearby,ranged,tookDamage) {
+  const h=run.hero;
+  if (!room || h.approach || h.reposition || h.stun>0 || h.stepWait>0) return;
+  const arrow=h.readRoom>0 ? null : run.arrows.find(a=>{
+    const x=h.x-a.x,y=h.y-a.y;
+    const along=x*a.dx+y*a.dy;
+    return along>1.6 && along<3.6 && Math.abs(x*a.dy-y*a.dx)<.48;
+  });
+  const swing=h.readRoom>0 ? null : nearby.find(e=>e.hp && !e.fleeing && e.index!==ARCHER_INDEX && e.kind!=='egg'
+    && e.cooldown>.15 && e.cooldown<=.24 && enemyTarget(run,e)===h);
+  const threat=arrow ?? swing ?? (tookDamage && (ranged?.threat ?? nearby.find(e=>e.hp) ?? ranged?.target));
+  if (!threat) return;
+  const away=Math.atan2(h.y-threat.y,h.x-threat.x);
+  const length=ranged ? 1.65 : 1.05;
+  let best=-Infinity, destination;
+  const side=h.stepSide || 1;
+  for(const turn of [side,-side]){
+    const angle=away+turn*(arrow ? Math.PI/2 : ranged ? .98 : 1.6);
+    const point={x:h.x+length*Math.cos(angle),y:h.y+length*Math.sin(angle)};
+    const clearance=wallDistance(point,room);
+    if(clearance<.42 || h.zones?.some(z=>gap(point,z)<=z.radius))continue;
+    let score=Math.min(1.5,clearance);
+    for(const foe of run.enemies){
+      if(foe.hp && !foe.seated)score-=Math.max(0,1.1-gap(foe,point))*3;
+    }
+    if(score>best){best=score;destination=point;}
   }
-  if (hero.reposition && room && !hero.repositionedRooms) hero.repositionedRooms = [room.cell];
+  if(!destination)return;
+  if(!arrow && swing) swing.aim={x:h.x,y:h.y,remaining:swing.cooldown};
+  h.reposition=destination;
+  h.stepSide=-side;
+  h.stepWait=({amazon:3.2,necromancer:3.45,knight:4.2,barbarian:3.85})[run.classId];
+  run.goal=null;
+  run.path.length=0;
+  attacks.delete(h);
+}
+
+function actRanged(run,ranged,priority,room,dt,random) {
+  const {hero} = run;
   if (advanceReposition(hero,dt)) return true;
   if (ranged.target) {
     strike(run,ranged.target,random,room);
@@ -1647,6 +1710,12 @@ function raiseMinion(run,leader,room,dt,random) {
 
 function bossCast(run,boss,room,dt,random) {
   if (!boss?.hp || boss.seated) return;
+  if(bossType(boss)){
+    boss.castTimer-=dt;
+    if(bossType(boss).id===8 && !boss.die && boss.castTimer<=1.25)boss.die=d6(random);
+    if(boss.castTimer<=0)bossPulse(run,boss,room,random,flash,hurtHero);
+    return;
+  }
   boss.castTimer = (boss.castTimer ?? .65) - dt;
   if (boss.fleeing || boss.castTimer > 0) return;
   const helpers = run.enemies.filter(enemy => enemy.kind === 'bossMinion');
@@ -1688,6 +1757,12 @@ function prepareSpell(run,caster,room,spell,random) {
 
 function castSpell(run,caster,spell,random = runRandom(run)) {
   const {name} = enemyType(caster.index,caster.kind);
+  if(spell.kind==='opening'){
+    beginFight(run,caster,run.rooms.at(-1),flash);
+    caster.hasCast=true;
+    run.message=bossType(caster).moves[0];
+    return;
+  }
   if (spell.kind === 'revive') {
     const corpse = run.enemies[spell.target];
     if (corpse && !corpse.hp && isGravecaller(caster)) {
@@ -1711,14 +1786,18 @@ function castSpell(run,caster,spell,random = runRandom(run)) {
 
 function validRoll(run) {
   const roll = run.pendingRoll;
-  return roll && run.enemies[roll.caster]?.kind === 'boss' && run.enemies[roll.caster].hp && ['revive','summon'].includes(roll.kind)
+  if(roll?.kind==='phase'){
+    const b=run.enemies[roll.caster];
+    return !!(b?.hp && bossType(b)?.moves[b.stage] && roll.slot===0);
+  }
+  return roll && run.enemies[roll.caster]?.kind === 'boss' && run.enemies[roll.caster].hp && (['revive','summon'].includes(roll.kind) || (roll.kind==='opening' && bossType(run.enemies[roll.caster])))
     && Array.isArray(roll.faces) && roll.faces.length === 2 && roll.faces.every(face => Object.hasOwn(ENCOUNTER_DICE,face));
 }
 
 export function selectEncounterTactic(run,slot) {
   if (run.phase !== 'encounter' || !validRoll(run) || run.pendingRoll.value != null
     || (slot !== 0 && slot !== 1)) return false;
-  run.pendingRoll.slot = slot;
+  if(run.pendingRoll.kind!=='phase')run.pendingRoll.slot = slot;
   return true;
 }
 
@@ -1733,6 +1812,7 @@ export function rollEncounterDie(run,random = runRandom(run)) {
 export function encounterOutcome(run) {
   const roll = run.pendingRoll;
   if (!roll || ![0,1].includes(roll.slot) || !Number.isInteger(roll.value) || roll.value < 1 || roll.value > 6) return null;
+  if(roll.kind==='phase')return reaction(run.enemies[roll.caster],roll.value);
   const face = roll.faces[roll.slot];
   const value = roll.value;
   if (roll.risky && value === 1) {
@@ -1774,7 +1854,7 @@ export function autoResolveBoss(run,random = runRandom(run)) {
   if (roll.value == null && !rollEncounterDie(run,random)) return false;
   const outcome = encounterOutcome(run);
   if (!outcome || !resolveEncounterDie(run,random)) return false;
-  run.bossNotice = {name:ENCOUNTER_DICE[outcome.face].name,roll:outcome.value,
+  run.bossNotice = {name:roll.kind==='phase'?'Reaction':ENCOUNTER_DICE[outcome.face].name,roll:outcome.value,
     result:outcome.risk === 'fizzle' ? 'No effect' : outcome.text,time:5};
   return true;
 }
@@ -1788,6 +1868,11 @@ export function resolveEncounterDie(run,random = runRandom(run)) {
   const caster = run.enemies[roll.caster];
   run.pendingRoll = null;
   run.phase = 'running';
+  if(roll.kind==='phase'){
+    resolvePhase(run,caster,run.rooms.at(-1),outcome,flash,hurtHero);
+    if(run.phase!=='lost')run.message=outcome.text;
+    return true;
+  }
   if (risk) {
     run.tactics = null;
     if (risk === 'backlash') {
@@ -1819,6 +1904,11 @@ export function resolveEncounterDie(run,random = runRandom(run)) {
   }
   if (face === 'silence' && amount > 0) {
     caster.hasCast = true;
+    if(roll.kind==='opening'){
+      // Silence cancels the cast, but cannot remove the second twin.
+      if(bossType(caster).id===5)beginFight(run,caster,run.rooms.at(-1),flash);
+      caster.begun=true;caster.castTimer=3;
+    }
     if (amount === 2) {
       if (caster.kind === 'boss') caster.castTimer += 1.5;
       else caster.reviveTimer += 1.5;
@@ -1977,6 +2067,8 @@ function advanceRun(run,dt,random) {
   if (run.corpseNotice && (run.corpseNotice.time -= dt) <= 0) run.corpseNotice = null;
   advanceAttack(hero,dt);
   hero.walking = false;
+
+  if(hero.stepWait>0)hero.stepWait-=dt;
   hero.hit = Math.max(0,hero.hit-dt);
   run.cooldown = advanceCooldown(run.cooldown,dt);
   if (run.effects.length) {
@@ -2006,6 +2098,13 @@ function advanceRun(run,dt,random) {
   advanceArrows(run,room,dt);
   if (run.phase === 'lost') return run;
   if (run.petPulse>0) run.petPulse-=dt;
+  if(hero.reflection){
+    hurtHero(run,hero.reflection,run.enemies.find(e=>e.kind==='boss'));
+    hero.reflection=0;
+    if(run.phase==='lost')return run;
+  }
+  specialTick(run,room,dt,{flash,hurtHero});
+  if(run.phase!=='running')return run;
   advancePet(run,room,dt,random);
   if (run.phase!=='running') return run;
   advanceSecondary(run,dt,random);
@@ -2013,7 +2112,7 @@ function advanceRun(run,dt,random) {
   advanceAlly(run,room,dt,random);
   if (run.phase === 'skill') return run;
   advanceHeroShots(run,room,dt,random);
-  if (run.phase === 'skill') return run;
+  if (run.phase !== 'running') return run;
   const caster = run.enemies.find(enemy => (enemy.kind === 'leader' || enemy.kind === 'boss') && enemy.hp && inRoom(enemy,room));
   if (caster?.seated && !run.enemies.some(e => e.kind === 'bossMinion' && e.hp)) {
     caster.seated = false;
@@ -2026,18 +2125,46 @@ function advanceRun(run,dt,random) {
     }
     run.message = `${enemyType(caster.index,caster.kind).name} rises from the throne`;
   }
+  if(bossType(caster) && !caster.seated){
+    if(!caster.begun){
+      prepareSpell(run,caster,room,{kind:'opening'},random);
+      return run;
+    }
+    const gate=nextGate(caster);
+    if(gate && (caster.hp<=gate || caster.bondBroken || caster.warning!=null)){
+      if(caster.warning==null){
+        caster.warning=.65;
+        caster.nextMove=bossType(caster).moves[caster.stage+1];
+        flash(run,caster,caster.nextMove,'#ffbd67');
+        run.message=caster.nextMove+' incoming';
+      }
+      caster.warning-=dt;
+      if(caster.warning>0)return run;
+      delete caster.warning;
+      delete caster.nextMove;
+      caster.bondBroken=false;
+      caster.stage++;
+      caster.hasCast=true;
+      run.pendingRoll={kind:'phase',caster:run.enemies.indexOf(caster),room:room.cell,slot:0,faces:['guard','guard']};
+      run.phase='encounter';
+      run.message=bossType(caster).moves[caster.stage];
+      autoResolveBoss(run,random);
+      return run;
+    }
+  }
   const attackers = pursue(run,room,dt);
   const nearby = attackers.filter(enemy => gap(enemy,hero) < MELEE_RANGE);
   const firstMinion = caster?.kind === 'leader' && !caster.hasCast
     ? run.enemies.find(enemy => belongsToLeader(enemy,caster) && enemy.index !== ARCHER_INDEX && enemy.hp && inRoom(enemy,room))
     : undefined;
   if (caster?.kind === 'boss') enrageBoss(run,caster);
-  const priority = caster?.hasCast ? caster : firstMinion;
+  const priority = bossType(caster) ? run.enemies.find(e=>e.hp && inRoom(e,room) && (e.kind==='egg'||e.kind==='mirror'))
+    : caster?.hasCast ? caster : firstMinion;
   const range = heroClass(run.classId).range;
   const ranged = range && !gettingTonic ? rangedEngagement(run,room,range,priority) : null;
-  if (!gettingTonic && !hero.approach && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
+  if (!gettingTonic && !hero.approach && !hero.reposition && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
   if (run.phase === 'skill') return run;
-  enemyStrikes(run,run.ally ? attackers : nearby,dt,random);
+  enemyStrikes(run,attackers,dt,random);
   if (run.phase !== 'running') return run;
   const tookDamage = run.hp + run.defense < protectionBeforeCombat;
   // Stop the last tenth of a second of the entry walk for a ready shot.
@@ -2045,12 +2172,16 @@ function advanceRun(run,dt,random) {
   const entryShot = hero.approach && room && ranged?.target && run.cooldown<=0 &&
     inRoom(ranged.target,room) && wallDistance(hero,room)>=1.5 && gap(hero,hero.approach)<=.48;
   if (ranged && (tookDamage || entryShot)) hero.approach = null;
-  const rangedActed = !hero.approach && ranged && actRanged(run,ranged,priority,room,dt,random,tookDamage);
-  if (run.phase === 'skill') return run;
+  if(hero.readRoom>0 && (nearby.length || ranged?.target || run.arrows.length))hero.readRoom-=dt;
+  if(!gettingTonic)footwork(run,room,nearby,ranged,tookDamage);
+  const rangedActed = !hero.approach && !(hero.stun>0) && ranged && actRanged(run,ranged,priority,room,dt,random);
+  if (run.phase !== 'running') return run;
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
   if (run.phase !== 'running') return run;
   shootArrows(run,room,dt,random);
+  if(hero.stun>0)return run;
+  if(!ranged && advanceReposition(hero,dt))return run;
   if (hero.approach) {
     const distance = gap(hero,hero.approach);
     moveToward(hero,hero.approach,dt * 4.8,distance);
@@ -2069,6 +2200,12 @@ function advanceRun(run,dt,random) {
   if (kind === 'enemy' && inRoom(target,room)) {
     moveToward(hero,target,Math.min(dt * 4.8,distance - CHASE_DISTANCE),distance);
   } else if (kind === 'chest' && distance < .48 && run.path.length <= 1) {
+    if(target.mimic){
+      target.mimic=false;
+      helper(run,'mimic',target,18+run.floor,{raised:false,cooldown:.3});
+      run.goal=null;run.path=[];run.message='Mimic ambush!';
+      flash(run,target,'Mimic!','#ff9557');return run;
+    }
     target.opened = true;
     run.loot++;
     run.mats++;
@@ -2083,13 +2220,14 @@ function advanceRun(run,dt,random) {
       const percent = basePercent + (run.perks?.tonic ?? 0);
       const full = run.hp === run.maxHp;
       const rolled = Math.round(run.maxHp*percent/100);
-      const amount = full ? rolled : Math.min(run.maxHp-run.hp,rolled);
+      const amount = full ? Math.min(rolled,Math.max(0,run.maxHp*2-run.defense))
+        : Math.min(run.maxHp-run.hp,hero.sick>0?Math.ceil(rolled/2):rolled);
       const unit = full ? 'shield' : 'HP';
-      if (full) grantShield(run,amount);
-      else run.hp += amount;
+      if (full && amount) grantShield(run,amount);
+      else if(!full) run.hp += amount;
       const extra = amount - Math.round(run.maxHp*basePercent/100);
       if (extra > 0) gearCue(run,'tonic',`+${extra} extra ${unit}`,5);
-      const tonic = `Tonic ${percent}% · +${amount} ${unit}`;
+      const tonic = full && !amount?'Tonic · Shield full':`Tonic ${percent}% · +${amount} ${unit}`;
       reward = reward === 'Tonic' ? tonic : `${reward} · ${tonic}`;
     }
     if (target.reward === 'Iron charm') run.power += 1;

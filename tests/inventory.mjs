@@ -43,8 +43,8 @@ assert.equal(commonSalvage(bag,'Arm').count,2);
 salvageCommons(bag,'Arm');
 assert.deepEqual(bag.owned,['precision','knight-iron']);
 assert.deepEqual(gearDeltas(catalog.scale,catalog.iron,{iron:2}).map(d=>d.text),
-  ['+10 starting shield','-12 max HP']);
-assert.deepEqual(gearDeltas(catalog['pact-2'],catalog['pact-1'],{pact:2}).map(d=>d.text),['+4 max HP']);
+  ['+10 starting shield','-11 max HP']);
+assert.deepEqual(gearDeltas(catalog['pact-2'],catalog['pact-1'],{pact:2}).map(d=>d.text),['+4 max HP','+0.6% crit chance']);
 for (const item of Object.values(catalog)) {
   const deltas=gearDeltas(item,undefined,{[item.base]:10});
   assert(deltas.length && deltas.every(d=>d.change>0 && !d.text.includes('undefined')));

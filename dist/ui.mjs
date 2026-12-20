@@ -1,3 +1,4 @@
+import {regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
@@ -403,7 +404,7 @@ const secondaryGhost={knight:'shield-rime',amazon:'quiver-venom',barbarian:'hatc
 
 function renderLoadout(id) {
   byId(id).replaceChildren(...slots.flatMap(slot => {
-    const item = gearDetails(catalog[run.loadout?.[slot]],run.enhancements);
+    const item = gearDetails(catalog[run.loadout?.[slot]],run.enhancements,slot);
     const fallback = slot === 'Weapon' ? heroClass(run.classId).weapon : 'Empty';
     const value = node('dd',item?.name ?? fallback);
     if (item) {
@@ -472,7 +473,9 @@ function renderEncounter() {
   const roll = run.pendingRoll;
   const caster = run.enemies[roll.caster];
   byId('encounter-title').textContent = enemyType(caster.index,caster.kind).name;
-  byId('encounter-threat').textContent = roll.kind === 'revive' ? 'Next move: Raise a minion' : 'Next move: Summon a minion';
+  const phase=roll.kind==='phase';
+  const move=bossType(caster)?.moves[caster.stage??0];
+  byId('encounter-threat').textContent = phase ? move+' · Roll to react' : roll.kind==='opening' ? 'Opening move · '+move : roll.kind === 'revive' ? 'Next move: Raise a minion' : 'Next move: Summon a minion';
   dieButtons.forEach((button,slot) => {
     const face = roll.faces[slot];
     const die = ENCOUNTER_DICE[face];
@@ -484,11 +487,11 @@ function renderEncounter() {
   });
   const outcome = encounterOutcome(run);
   const showRoll = rolling || Boolean(outcome);
-  byId('encounter-dice').hidden = showRoll;
+  byId('encounter-dice').hidden = phase || showRoll;
   rollStage.hidden = !showRoll;
   rollAction.disabled = rolling || roll.slot == null;
   rollAction.textContent = rolling ? 'Rolling…' : outcome ? 'Continue' : 'Roll d6';
-  byId('encounter-instruction').textContent = showRoll ? ENCOUNTER_DICE[roll.faces[roll.slot]].name
+  byId('encounter-instruction').textContent = phase ? '1 Hit + stun · 2 Hit · 3 Block 25% · 4 Block 50% · 5 Dodge · 6 Counter' : showRoll ? ENCOUNTER_DICE[roll.faces[roll.slot]].name
     : '1: Backlash · 2: No effect · 3–6: Success';
   byId('roll-result').dataset.risk = rolling ? '' : outcome?.risk ?? '';
   if (rolling) {
@@ -689,6 +692,20 @@ function updatePetTimer() {
 
 function render(remaining = enemiesLeft(run)) {
   updatePetTimer();
+  const depth=byId('depth-label');
+  depth.hidden=screen!=='play';
+  if(!depth.hidden){
+    const boss=run.enemies.find(e=>e.kind==='boss' && e.hp);
+    const type=bossType(boss);
+    const nearby=run.enemies.find(e=>e.hp && (e.mod || creatures[e.kind] || e.kind==='champion') && Math.hypot(e.x-run.hero.x,e.y-run.hero.y)<5);
+    const hero=run.hero;
+    const status=hero.stun>0?'Stunned':hero.sick>0?'Infected':hero.chill>0?'Chilled':'';
+    depth.dataset.danger=String(!!boss?.nextMove);
+    byId('depth-name').textContent=type?.name??regionName(run.floor);
+    byId('depth-state').textContent=boss?.nextMove?'⚠ '+boss.nextMove:status || (type ?
+      (boss.seated?'Clear the guards':('Phase '+(boss.stage+1)+' · '+(boss.open>0?'Exposed':boss.reflect>0?'Reflect':boss.plating>0?'Plated':boss.hp+' HP'))) :
+      nearby ? [nearby.mod,enemyType(nearby.index,nearby.kind).name].filter(Boolean).join(' '):'');
+  }
   const found = catalog[run.dropNotice?.id];
   const toast = byId('loot-toast');
   const cue = run.gearNotice;
@@ -1277,7 +1294,7 @@ function renderArmory(message = '') {
   byId('camp-status').textContent = storageFailed ? 'Storage unavailable. Changes last only this session.' : inventory ? message : '';
   byId('slots').replaceChildren(...slots.map(slot => {
     const button = node('button');
-    const item = gearDetails(catalog[loadout[slot]],profile.enhancements);
+    const item = gearDetails(catalog[loadout[slot]],profile.enhancements,slot);
     const fallback = slot === 'Weapon' ? heroClass(selectedClass).weapon : 'Empty';
     button.append(node('strong',slotLabel(slot)));
     if (item) {
@@ -1366,10 +1383,10 @@ function renderArmory(message = '') {
   if (tile.offsetTop < stock.scrollTop || tile.offsetTop+tile.offsetHeight > stock.scrollTop+stock.clientHeight) {
     stock.scrollTop = Math.max(0,tile.offsetTop - Math.max(0,stock.clientHeight-tile.offsetHeight)/2);
   }
-  const item = gearDetails(catalog[selectedItem],profile.enhancements);
+  const item = gearDetails(catalog[selectedItem],profile.enhancements,selectedSlot);
   const dual=selectedClass==='barbarian' && item.slot==='Weapon' && (!item.owner || item.owner===selectedClass);
   const target=dual && selectedSlot==='Secondary' ? 'Secondary' : item.slot;
-  const current = gearDetails(catalog[loadout[target]],profile.enhancements);
+  const current = gearDetails(catalog[loadout[target]],profile.enhancements,target);
   const needsCopy=id=>dual && loadout[target==='Secondary'?'Weapon':'Secondary']===id && profile.copies[id]<2;
   const owned = profile.owned.includes(item.id);
   const usable = !item.owner || item.owner===selectedClass;
@@ -1388,11 +1405,12 @@ function renderArmory(message = '') {
     compare.replaceChildren(info);
   }
   info.replaceChildren(title,node('div',item.description));
+  if (item.owner==='knight' && item.slot==='Secondary') info.append(node('small',(item.tier>=4?34:20)+'% incoming hit reduction'));
   if (inventory && !worn && usable) {
     const delta=node('div');
     delta.className='tent-delta';
     delta.append(node('span','vs '+(current?.name ?? 'empty slot')));
-    for (const {change,text} of gearDeltas(item,current,profile.enhancements)) {
+    for (const {change,text} of gearDeltas(item,current,profile.enhancements,target)) {
       const stat=node('span',text);
       stat.className=change>0 ? 'gain' : 'loss';
       delta.append(stat);
@@ -1441,7 +1459,7 @@ function renderArmory(message = '') {
   if (dual) {
     const hand=target==='Secondary'?'off-hand':'main hand';
     action.textContent=needsCopy(item.id)?'Need a second copy':(worn?'Unequip ':owned?'Equip ':'Buy & equip ')+hand+(owned?'':' · '+item.cost+'g');
-    if (target==='Secondary') info.append(node('small','Off-hand strike · 35% extra damage on hit'));
+    if (target==='Secondary') info.append(node('small','Off-hand · 35% follow-up · half enhancement bonuses'));
     if (inventory && !selectedSlot) {
       const other=node('button',loadout.Secondary===item.id?'Unequip off-hand':'Equip off-hand');
       other.className='tent-sell';
@@ -1678,7 +1696,7 @@ function frame(time) {
     updatePetTimer();
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);

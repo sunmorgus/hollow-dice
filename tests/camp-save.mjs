@@ -205,7 +205,7 @@ ui['camp-back'].click();
 assert(!ui['camp-hub'].hidden);
 const fresh=startRun(42,'necromancer',saved.profile);
 assert.equal(fresh.maxHp,startRun(42,'necromancer',profile).maxHp+4);
-assert.equal(fresh.perks.critChance,2);
+assert.equal(fresh.perks.critChance,1.24);
 saved.profile.owned.push('pact-1');
 saved.profile.copies['pact-1']=1;
 saved.profile.loadouts.necromancer.Ring='pact-1';
@@ -348,7 +348,7 @@ assert(!ui.shop.open);
 assert.equal(saved.run.floor,5);
 assert.equal(saved.run.gear.health,1);
 assert.equal(saved.run.gear.attack,1);
-assert.equal(saved.run.mats,2);
+assert.equal(saved.run.mats,2+saved.run.chests.filter(chest=>chest.opened).length);
 assert.equal(saved.profile.gold,100+saved.run.gold);
 assert.equal(saved.profile.scrap,3);
 

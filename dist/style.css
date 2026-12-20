@@ -886,3 +886,14 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #stock .item-tile[data-restricted=true]:is(:focus-visible,[aria-pressed=true]) {opacity:.7;outline:2px solid #dfd4ae;outline-offset:-3px}
 
 #pack-list [data-restricted=true] {opacity:.55;filter:grayscale(.85)}
+
+#depth-label:not([hidden]){
+  position:absolute;bottom:9px;right:9px;max-width:calc(100% - 154px);
+  pointer-events:none;text-align:right;background:#0b0b18df;color:#f6d290;
+  padding:5px 9px;border-right:3px solid currentColor;line-height:1.24;
+  font-size:clamp(.68rem,2.8vw,.84rem)
+}
+#depth-state:not(:empty){display:block;color:#d5d1e3;font-size:.92em}
+#depth-label[data-danger=true],#depth-label[data-danger=true] span{color:#ffa477}
+.atlas{border:1px solid #73628a;background:#161325;padding:.75rem}
+.atlas summary,.atlas b{cursor:pointer;color:#f7cf8c}

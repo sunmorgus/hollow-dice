@@ -192,8 +192,27 @@ export function enhancementLevel(item,levels) {
   const level=levels?.[item?.base];
   return Number.isInteger(level) && level>0 && level<=maxEnhancement ? level : 0;
 }
-function enhancementStats(item,level) {
+function enhancementStats(item,level,slot) {
+  // Rarity controls how much each + level contributes. Keep the actual level
+  // on the design, so forging immediately unlocks the higher return.
   if (!level) return {};
+  const factor=[.10,.32,.62,.84,1,1][item.tier];
+  const raw=temperStats(item,level);
+  for(const key of Object.keys(raw)){
+    const value=raw[key]*factor;
+    raw[key]=['speed','accuracy','critChance','attack'].includes(key)
+      ? Math.round(value*100)/100 : Math.round(value);
+  }
+  // A defensive temper always gives at least one whole point per level.
+  if(item.slot==='Secondary')raw.health=level;
+  if(item.slot==='Armor')raw.health=Math.max(raw.health,level+1);
+  if(item.slot==='Helm')raw.defense=Math.max(raw.defense,level+1);
+  if(slot==='Secondary' && item.slot==='Weapon'){
+    for(const key in raw) raw[key]/=2;
+  }
+  return raw;
+}
+function temperStats(item,level){
   const milestones=Number(level>=3)+Number(level>=6)+Number(level>=10);
   switch (item.slot) {
     case 'Secondary': return {health:level,crit:milestones};
@@ -210,10 +229,10 @@ function enhancementStats(item,level) {
 function statText(stats) {
   return Object.entries(stats).filter(([,n])=>n).map(([key,n])=>describe(key,n)).join(' · ');
 }
-export function gearDetails(item,levels) {
+export function gearDetails(item,levels,slot) {
   const level=enhancementLevel(item,levels);
   if (!level) return item;
-  return {...item,name:item.name+' +'+level,description:item.description+' · '+statText(enhancementStats(item,level))};
+  return {...item,name:item.name+' +'+level,description:item.description+' · '+statText(enhancementStats(item,level,slot))};
 }
 export function enhancementOffer(profile,id) {
   const item=catalog[id];
@@ -224,7 +243,7 @@ export function enhancementOffer(profile,id) {
   const before=enhancementStats(item,level);
   function gain(target,from) {
     const result=enhancementStats(item,target);
-    for (const key in result) result[key]-=from[key] ?? 0;
+    for (const key in result) result[key]=Math.round((result[key]-(from[key]??0))*1000)/1000;
     return statText(result);
   }
   const milestone=[3,6,10].find(n=>n>level);
@@ -326,16 +345,16 @@ supers.push(karl.id);
 const dropPools=slots.map(slot=>originals.filter(i=>i.slot===slot));
 export function rollDrop(run,source,random) {
   const boss = source === 'boss';
-  if (!boss && random() >= (source === 'chest' ? .06 : .02)) return;
+  if (!boss && source!=='champion' && random() >= (source === 'chest' ? .06 : .02)) return;
   const roll = random();
-  const tier = boss ? (roll < .05 ? 4 : roll < .30 ? 3 : 2)
+  const tier = source==='champion' ? (roll<.15?3:roll<.6?2:1) : boss ? (roll < .05 ? 4 : roll < .30 ? 3 : 2)
     : (roll < .005 ? 4 : roll < .04 ? 3 : roll < .18 ? 2 : roll < .5 ? 1 : 0);
   // Equal slot odds keep the larger weapon pool from drowning out off-hands.
   const selection=random();
   const pick=selection*slots.length;
   const pool=dropPools[Math.floor(pick)];
   const base=pool[Math.floor((pick%1)*pool.length)];
-  const id = boss && roll<.001 ? supers[Math.floor(selection*supers.length)]
+  const id = boss && roll<(run.floor>60?.003:.001) ? supers[Math.floor(selection*supers.length)]
     : tier ? base.id+'-'+tier : base.id;
   (run.drops ??= []).push(id);
   run.dropNotice = {id,time:4};
@@ -729,11 +748,11 @@ export function equip(profile,owner,id,slot=catalog[id]?.slot) {
 
 export function bonuses(loadout,levels) {
   const total = {};
-  for (const id of Object.values(loadout ?? {})) {
+  for (const [slot,id] of Object.entries(loadout ?? {})) {
     const item=catalog[id];
     if (!item) continue;
     const level=enhancementLevel(item,levels);
-    for (const stats of [item.bonus,enhancementStats(item,level)]) {
+    for (const stats of [item.bonus,enhancementStats(item,level,slot)]) {
       for (const [key,value] of Object.entries(stats)) if (value) total[key]=(total[key] ?? 0)+value;
     }
   }
@@ -742,12 +761,12 @@ export function bonuses(loadout,levels) {
 
 
 // Compare the same bonuses that combat uses, including permanent enhancements.
-export function gearDeltas(item,current,levels) {
-  const before=bonuses([current?.id],levels), after=bonuses([item.id],levels);
+export function gearDeltas(item,current,levels,slot=item.slot) {
+  const before=bonuses({[slot]:current?.id},levels), after=bonuses({[slot]:item.id},levels);
   const effects={bossPact:'boss minion revival/heal',...Object.fromEntries(Object.values(traits))};
   const result=[];
   for (const key of new Set([...Object.keys(after),...Object.keys(before)])) {
-    const change=(after[key]??0)-(before[key]??0);
+    const change=Math.round(((after[key]??0)-(before[key]??0))*1000)/1000;
     if (!change) continue;
     const label=effects[key] ? '+ '+effects[key] : describe(key,Math.abs(change));
     result.push({change,text:label.startsWith('+') ? (change>0 ? label : label.replace('+','-')) : (change>0?'+ ':'- ')+label});
