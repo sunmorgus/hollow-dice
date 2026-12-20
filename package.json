@@ -5,7 +5,7 @@
     "build": "node scripts/build-capacitor.mjs",
     "sync": "npm run build && cap sync ios",
     "ios": "npm run sync && cap open ios",
-    "test": "node tests/offline.mjs && node tests/checkpoint.mjs && node tests/potions.mjs"
+    "test": "node tests/offline.mjs && node tests/checkpoint.mjs && node tests/potions.mjs && node tests/live-activity.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",

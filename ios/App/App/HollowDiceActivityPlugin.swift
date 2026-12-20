@@ -47,6 +47,13 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         )
     }
 
+    @available(iOS 16.2, *)
+    private var currentActivity: Activity<HollowDiceActivityAttributes>? {
+        Activity<HollowDiceActivityAttributes>.activities.first {
+            $0.activityState == .active || $0.activityState == .stale
+        }
+    }
+
     @objc func start(_ call: CAPPluginCall) {
         guard #available(iOS 16.2, *) else {
             call.resolve(["started": false, "supported": false])
@@ -61,12 +68,12 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         let attributes = HollowDiceActivityAttributes(runName: "Hollow Dice")
         Task {
             do {
-                if let activity = Activity<HollowDiceActivityAttributes>.activities.first {
+                if let activity = self.currentActivity {
                     await activity.update(ActivityContent(state: state, staleDate: nil))
                     call.resolve(["started": true, "supported": true, "id": activity.id])
                     return
                 }
-                let activity = try await Activity.request(
+                let activity = try Activity.request(
                     attributes: attributes,
                     content: .init(state: state, staleDate: nil),
                     pushType: nil
@@ -85,7 +92,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         guard let state = contentState(from: call) else { return }
         Task {
-            if let activity = Activity<HollowDiceActivityAttributes>.activities.first {
+            if let activity = self.currentActivity {
                 await activity.update(ActivityContent(state: state, staleDate: nil))
                 call.resolve(["updated": true])
             } else {
@@ -103,7 +110,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
             for activity in Activity<HollowDiceActivityAttributes>.activities {
                 await activity.end(
                     ActivityContent(state: activity.content.state, staleDate: nil),
-                    dismissalPolicy: .default
+                    dismissalPolicy: .immediate
                 )
             }
             call.resolve(["ended": true])
@@ -119,7 +126,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve([
             "supported": true,
             "enabled": authorization.areActivitiesEnabled,
-            "active": Activity<HollowDiceActivityAttributes>.activities.count > 0
+            "active": self.currentActivity != nil
         ])
     }
 

@@ -1,3 +1,4 @@
+import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
@@ -159,15 +160,6 @@ setupBackups(byId,key,()=>{
 },()=>{ importing=true; });
 
 // Optional native integrations; the browser build safely runs without them.
-const liveActivity = {
-  plugin:()=>globalThis.Capacitor?.Plugins?.HollowDiceActivity ?? null,
-  started:false,
-  starting:false,
-  signature:'',
-  lastUpdate:0,
-  lastPhase:'',
-  lastFloor:0,
-};
 function liveActivityState() {
   const heroName=heroClass(run.classId).name;
   const enemy=run.enemies?.find(candidate=>candidate.hp>0 && (candidate.kind==='boss')) ??
@@ -199,50 +191,17 @@ function liveActivityState() {
     potionAvailable:!!(run.potionInventory?.mend || run.potionInventory?.ward || run.potionInventory?.munchie),
   };
 }
-let liveActivityTimer=null;
-function syncLiveActivity(force=false) {
-  const plugin=liveActivity.plugin();
-  if (!plugin) return;
-  const state=liveActivityState();
-  const signature=JSON.stringify(state);
-  if (!force && signature===liveActivity.signature) return;
-  liveActivity.signature=signature;
-  if (liveActivityTimer) return;
-  const terminal=screen==='lost' || run.phase==='lost' || screen==='ready';
-  const urgent=force || terminal || !liveActivity.started ||
-    state.phase!==liveActivity.lastPhase || state.floor!==liveActivity.lastFloor;
-  const delay=urgent ? 0 : Math.max(0,5000-(Date.now()-liveActivity.lastUpdate));
-  liveActivityTimer=setTimeout(()=>{
-    liveActivityTimer=null;
-    const state=liveActivityState();
-    liveActivity.signature=JSON.stringify(state);
-    if (screen==='lost' || run.phase==='lost' || screen==='ready') {
-      if (liveActivity.started) {
-        plugin.end({text:'Run ended'}).catch(error=>console.error('Live Activity could not end:',error));
-      }
-      liveActivity.started=false;
-    } else if (!liveActivity.started && !liveActivity.starting) {
-      liveActivity.starting=true;
-      plugin.start(state).then(result=>{
-        liveActivity.starting=false;
-        liveActivity.started=result?.started===true;
-        liveActivity.lastUpdate=Date.now();
-        liveActivity.lastPhase=state.phase;
-        liveActivity.lastFloor=state.floor;
-        if (liveActivity.started) syncLiveActivity(true);
-      }).catch(error=>{
-        liveActivity.starting=false;
-        console.error('Live Activity could not start:',error);
-      });
-    } else if (liveActivity.started) {
-      liveActivity.lastUpdate=Date.now();
-      liveActivity.lastPhase=state.phase;
-      liveActivity.lastFloor=state.floor;
-      plugin.update(state).catch(error=>console.error('Live Activity could not update:',error));
-    }
-  },delay);
-}
-const liveActivityPlugin=liveActivity.plugin();
+const liveActivityPlugin=globalThis.Capacitor?.Plugins?.HollowDiceActivity ?? null;
+const syncLiveActivity=activitySync(liveActivityPlugin,
+  ()=>screen==='play' && run.phase!=='lost' ? liveActivityState() : null,
+  ()=>!document.hidden,
+  message=>byId('menu-status').textContent=message);
+const restartActivity=document.createElement('button');
+restartActivity.type='button';
+restartActivity.className='quiet';
+restartActivity.textContent='Restart Live Activity';
+restartActivity.addEventListener('click',()=>syncLiveActivity(true,true));
+if (liveActivityPlugin) byId('menu-status').after(restartActivity);
 if (liveActivityPlugin?.addListener) {
   liveActivityPlugin.addListener('activityAction',action=>{
     if (action?.action==='pause' && !menu.open) openMenu();
@@ -1731,6 +1690,7 @@ byId('route-start').addEventListener('click',()=>{
 function openMenu() {
   cancelAuto();
   const playing = screen === 'play';
+  restartActivity.hidden=!playing;
   const remaining = enemiesLeft(run);
   byId('menu-title').textContent = playing ? 'Run paused' : 'Menu';
   byId('menu-summary').textContent = playing
@@ -2054,6 +2014,7 @@ document.addEventListener('visibilitychange',() => {
     catchUpOffline();
     invalidateScene();
   }
+  syncLiveActivity(true);
   syncAuto();
 });
 for (const dialog of [menu,guide,reset,fullReset,classPicker,resetBest,equipment,shop,encounter]) {
@@ -2066,6 +2027,7 @@ if (autoResolveBoss(run)) {
   persist();
 }
 catchUpOffline();
+syncLiveActivity(true);
 if (run.phase==='lost') persist();
 render();
 // Restored runs wait for Resume. Other phases have their own dialogs.
