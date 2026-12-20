@@ -590,3 +590,12 @@ assert.equal(saved.profile.loadouts.amazon.Secondary,'quiver-freeze');
 ui=await reload();
 assert.equal(saved.profile.loadouts.amazon.Secondary,'quiver-freeze');
 console.log('Inventory dimming, off-hand filter, equip guard and reload passed');
+
+const offlineRun=startRun(507,'knight',autoProfile);
+offlineRun.autoRoll=true;
+const offlineSnapshot=snapshot(offlineRun);
+const checkpoint=Date.now()-5000;
+saved={profile:autoProfile,run:offlineSnapshot,autoRoll:true,speed:1,offlineAt:checkpoint};
+ui=await reload();
+assert.notDeepEqual(saved.run,offlineSnapshot);
+assert.equal(saved.offlineAt,null);

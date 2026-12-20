@@ -3,7 +3,7 @@ import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType } from './game.mjs';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
 
 const elements = new Map();
@@ -66,6 +66,7 @@ const automation = {
 run.autoRoll = automation.roll;
 const backgroundPlay = () => automation.roll || automation.shop || automation.replay;
 let screen = run.phase === 'lost' ? 'lost' : stored?.run ? 'play' : 'ready';
+let offlineAt = Number.isSafeInteger(stored?.offlineAt) ? stored.offlineAt : null;
 let autoRuns = automation.replay && stored?.run && Number.isSafeInteger(stored.autoRuns)
   ? Math.max(0,stored.autoRuns) : 0;
 let record = floorRecord(stored ?? {});
@@ -127,9 +128,11 @@ function persist() {
   }
   try {
     const camp = screen==='ready' && classPicker.open && !byId('camp').hidden;
+    offlineAt = offlineEligible() ? Date.now() : null;
     localStorage.setItem(key,JSON.stringify({
       importId:stored?.importId,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
       autoShop:automation.shop,autoReplay:automation.replay,autoRuns,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
+      offlineAt,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
     storageFailed = false;
@@ -1483,6 +1486,47 @@ function playingDungeon() {
   return screen==='play' && run.phase==='running' && !menu.open && !guide.open &&
     !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
 }
+const MAX_OFFLINE_SECONDS = 4*60*60;
+function offlineEligible() {
+  const blocked = menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
+  if (screen!=='play' || blocked) return false;
+  return (run.phase==='running' && automation.roll) ||
+    (run.phase==='shop' && automation.shop) ||
+    (run.phase==='lost' && automation.replay);
+}
+function catchUpOffline(now=Date.now()) {
+  if (!Number.isSafeInteger(offlineAt)) return;
+  const elapsed=Math.min(MAX_OFFLINE_SECONDS,Math.max(0,(now-offlineAt)/1000));
+  offlineAt=now;
+  if (!offlineEligible() || elapsed<1/60) return;
+  let remaining=elapsed;
+  const previousFloor=run.floor;
+  while (remaining>=1/60) {
+    if (run.phase==='running') {
+      const classId=run.classId;
+      const startingFloor=run.floor;
+      const result=simulateOffline(run,remaining,speed);
+      run=result.run;
+      if (run.floor>startingFloor) record=floorRecord(record,{floor:run.floor,classId});
+      remaining-=result.elapsed;
+      if (run.phase==='running' || result.elapsed===0) break;
+    } else if (run.phase==='shop' && automation.shop && remaining>=2) {
+      remaining-=2;
+      for (const stat of workshopPlan(run)) upgradeGear(run,stat);
+      run=leaveShop(run);
+    } else if (run.phase==='lost') {
+      screen='lost';
+      if (!automation.replay || remaining<5) break;
+      remaining-=5;
+      persist();
+      start(run.classId,true);
+    } else break;
+  }
+  if (run.phase==='lost') screen='lost';
+  if (previousFloor!==run.floor) record=floorRecord(record,run);
+  floor=run.floor;
+  persist();
+}
 function frame(time) {
   frameRequest = 0;
   if (document.hidden && !backgroundPlay()) return;
@@ -1708,6 +1752,7 @@ document.addEventListener('visibilitychange',() => {
     if (backgroundTimer!==null) clearTimeout(backgroundTimer);
     backgroundTimer=null;
     last=0;
+    catchUpOffline();
     invalidateScene();
   }
   syncAuto();
@@ -1721,6 +1766,7 @@ if (autoResolveBoss(run)) {
   if (run.phase === 'lost') screen = 'lost';
   persist();
 }
+catchUpOffline();
 if (run.phase==='lost') persist();
 render();
 // Restored runs wait for Resume. Other phases have their own dialogs.

@@ -1938,6 +1938,21 @@ export function tick(run,dt,random = runRandom(run)) {
   return next;
 }
 
+export function simulateOffline(run,seconds,speed=1) {
+  if (!run || run.phase!=='running' || run.autoRoll===false ||
+      !Number.isFinite(seconds) || seconds<=0 || !Number.isFinite(speed) || speed<=0) {
+    return {run,elapsed:0};
+  }
+  const steps=Math.floor(seconds*speed*60);
+  if (!Number.isSafeInteger(steps)) return {run,elapsed:0};
+  let elapsed=0;
+  while (elapsed<steps && run.phase==='running') {
+    run=tick(run,1/60);
+    elapsed++;
+  }
+  return {run,elapsed:elapsed/(60*speed)};
+}
+
 function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;

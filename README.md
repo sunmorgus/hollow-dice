@@ -113,7 +113,7 @@ Runs, pending dice choices, and rolled results save in your browser. The defeat 
 
 ## Performance
 
-The game draws at up to 30 FPS with combat simulated at 60 steps per second. Sprites, lighting, and damage labels use cached images. Objects outside the view are skipped, and pathfinding reuses its working buffers. Paused screens draw only when needed. Hidden tabs stop simulation and rendering until you return.
+The game draws at up to 30 FPS with combat simulated at 60 steps per second. Sprites, lighting, and damage labels use cached images. Objects outside the view are skipped, and pathfinding reuses its working buffers. Paused screens draw only when needed. With Auto Roll enabled, active runs save a local progress checkpoint. If the browser suspends the game, it simulates elapsed time on return at the saved game speed, up to four hours. Catch-up stops at manual dice choices; Auto Shop and Auto Replay countdowns can also complete while away. This uses the same local save and simulation as normal play, not a server. The browser version still needs to load from its site; a packaged offline iOS app and Dynamic Island integration require a separate native-app phase.
 
 ## Tests
 
@@ -122,6 +122,8 @@ Run `node tests/progression.mjs` from the repository root to check purchases, cl
 Run `node tests/loot.mjs` to check drop rates at their boundaries, guaranteed boss drops, saved inventory, duplicate salvage, class memory and rarity effects.
 
 Run `node tests/boss-roll.mjs` to check manual and automatic boss rolls, backlash and saved results.
+
+Run `node tests/offline.mjs` to check deterministic offline simulation and manual-pause behavior.
 
 Run `node tests/shop.mjs` to check stock rotation, save migration and purchases across 200 runs.
 
