@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'ios/**'
+      - 'dist/icon-512.png'
+      - '.github/workflows/build-ios.yml'
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,11 @@ jobs:
 
       - name: Sync Capacitor iOS project
         run: npx cap sync ios
+
+      - name: Generate native app icon from game artwork
+        run: |
+          sips -z 1024 1024 dist/icon-512.png --out ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          test "$(sips -g pixelWidth ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png | awk '/pixelWidth/{print $2}')" = 1024
 
       - name: Set build version
         run: |
