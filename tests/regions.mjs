@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {startRun,restore,snapshot,floorRecord} from '../dist/game.mjs';
+import {regions,regionName,nightmare} from '../dist/depths.mjs';
+import {readProfile,finishRun,forfeitRun,forfeitSummary,runXp} from '../dist/armory.mjs';
+for(let i=0;i<10;i++){
+  const floor=1+12*i;
+  const p=readProfile({lastClass:'knight'});
+  const r=startRun(123,'knight',p,floor);
+  assert.equal(r.floor,floor);
+  assert(regionName(floor).endsWith(regions[i%5]));
+  assert.equal(nightmare(floor),Number(i>=5));
+  assert.equal(r.enemies.every(e=>!!e.mod),i>=5);
+  assert.equal(restore(JSON.parse(JSON.stringify(snapshot(r)))).startFloor,floor);
+  assert.equal(floorRecord({},r).best,i?0:1);
+  assert.equal(runXp(r).cleared,0);
+  finishRun(p,{...r,phase:'lost'});
+  assert.equal(p.forgeXp,0);
+  assert.equal(p.mastery.knight.xp,0);
+  r.floor+=7;
+  r.checkpoint={floor:floor+5,gold:0,drops:0};
+  assert.equal(floorRecord({},r).best,floor+7);
+  assert.equal(forfeitSummary(r).forgeXp,1);
+  assert.equal(forfeitSummary(r).masteryXp,i?1:0);
+  forfeitRun(p,r);
+  assert.equal(p.forgeXp,6);
+  assert.equal(p.mastery.knight.xp,i?6:0);
+}
+const old=snapshot(startRun(1));
+delete old.startFloor;
+assert(restore(old));
+assert.equal(startRun(1,'knight',null,60).floor,1);
+console.log('All ten starts, restore, XP, checkpoint and class record tests passed');

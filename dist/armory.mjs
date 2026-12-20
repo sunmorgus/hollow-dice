@@ -561,14 +561,21 @@ function restock(profile,random) {
   profile.stock = stock;
 }
 
+// Checkpoints use absolute dungeon floors. Rewards only cover floors played.
+export function runXp(run,through=Math.max(run.floor-1,run.checkpoint?.floor ?? 0)) {
+  const start=run.startFloor ?? 1;
+  return {cleared:Math.max(0,through-start+1),
+    mastery:Math.max(0,masteryGain(through+1)-masteryGain(start))};
+}
+
 export function finishRun(profile,run,random = Math.random) {
   if (run.shopRefreshed || run.forfeitSettled) return;
   collectDrops(profile,run);
-  const cleared=Math.max(0,run.floor-1,run.checkpoint?.floor ?? 0);
+  const {cleared,mastery}=runXp(run);
   profile.forgeXp += cleared;
   earnPetXp(profile,run,cleared);
   if (run.phase==='lost' && classes.includes(run.classId)) {
-    run.masteryEarned=masteryGain(cleared+1);
+    run.masteryEarned=mastery;
     profile.mastery[run.classId].xp+=run.masteryEarned;
   }
   profile.rotation++;
@@ -579,14 +586,14 @@ export function finishRun(profile,run,random = Math.random) {
 // Only rewards earned after the most recent boss checkpoint are forfeited.
 export function forfeitSummary(run) {
   const checkpoint=run.checkpoint ?? {floor:0,gold:0,drops:0};
-  const securedFloor=checkpoint.floor;
-  const cleared=Math.max(0,run.floor-1,securedFloor);
+  const secured=runXp(run,checkpoint.floor);
+  const total=runXp(run);
   return {
     checkpoint,
     gold:Math.max(0,run.gold-checkpoint.gold),
     drops:Math.max(0,(run.drops?.length ?? 0)-checkpoint.drops),
-    forgeXp:cleared-securedFloor,
-    masteryXp:masteryGain(cleared+1)-masteryGain(securedFloor+1),
+    forgeXp:total.cleared-secured.cleared,
+    masteryXp:total.mastery-secured.mastery,
   };
 }
 export function forfeitRun(profile,run) {
@@ -597,9 +604,10 @@ export function forfeitRun(profile,run) {
   const drops=(run.drops ?? []).slice(0,checkpoint.drops);
   if (checkpoint.floor) {
     collectDrops(profile,{...run,drops});
-    profile.forgeXp+=checkpoint.floor;
-    earnPetXp(profile,run,checkpoint.floor);
-    if (classes.includes(run.classId)) profile.mastery[run.classId].xp+=masteryGain(checkpoint.floor+1);
+    const {cleared,mastery}=runXp(run,checkpoint.floor);
+    profile.forgeXp+=cleared;
+    earnPetXp(profile,run,cleared);
+    if (classes.includes(run.classId)) profile.mastery[run.classId].xp+=mastery;
   }
   run.forfeitSettled=true;
   return {checkpoint,drops};

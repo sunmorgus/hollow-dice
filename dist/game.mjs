@@ -86,7 +86,7 @@ export function floorRecord({best=0,bestClass=null,classBests={}}={},run) {
   // Keep the overall best for progression and migrate saves with one known record.
   include(bestClass,best);
   for (const id of Object.keys(HERO_CLASSES)) include(id,classBests?.[id]);
-  if (run) include(run.classId,run.floor);
+  if (run && (!(run.startFloor>1) || run.floor>run.startFloor)) include(run.classId,run.floor);
   return {best,bestClass,classBests:floors};
 }
 
@@ -523,7 +523,10 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
   return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
 }
 
-export function startRun(seed = Math.floor(Math.random() * 4294967296), classId = 'knight', profile = null) {
+export const validStart = floor => Number.isInteger(floor) && floor>=1 && floor<=109 && (floor-1)%12===0;
+
+export function startRun(seed = Math.floor(Math.random() * 4294967296), classId = 'knight', profile = null, startFloor = 1) {
+  if (!validStart(startFloor)) startFloor=1;
   classId = Object.hasOwn(HERO_CLASSES,classId) ? classId : 'knight';
   const loadout = {...profile?.loadouts[classId]};
   const enhancements={};
@@ -537,7 +540,7 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
   const id=profile?.pet ?? 'husky';
   const petSkill={id,rank:profile?.training?.[id]?.rank ?? 0,used:false,cooldown:0};
   return loadFloor({seed,classId,petSkill,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,
-    floor:1,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
+    startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
 
@@ -551,8 +554,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled} = run;
-  return {seed,rollState,classId,petSkill,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -564,6 +567,7 @@ export function restore(data,random) {
   if (!data || !Number.isInteger(data.seed) || !Number.isInteger(data.floor) || data.floor < 1) return null;
   // Keep the saved encounters and reconstruct their original floor geometry.
   if (!Array.isArray(data.enemies) || !Array.isArray(data.chests) || !data.hero) return null;
+  if(data.startFloor!==undefined && (!validStart(data.startFloor) || data.startFloor>data.floor))return null;
   data=migrateGear(data);
   const legacyArena = data.enemies.some(enemy => enemy.kind === 'boss') ? 'expanded' : 'classic';
   const world = loadFloor(data,data.arenaLayout ?? legacyArena,data.roomLayout ?? 'classic');

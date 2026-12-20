@@ -83,3 +83,8 @@ for (const id of ['knight','amazon','barbarian','necromancer']) {
   }
 }
 console.log('Backup round trips, corruption, recovery, storage failure, reward settlement and four-class simulations passed');
+
+const deep=startRun(70,'amazon',profile,85);
+const recovered=(await decodeBackup(await encodeBackup(save(deep)))).data.run;
+assert.equal(restore(recovered).startFloor,85);
+await assert.rejects(encodeBackup(save({...deep,startFloor:84})));

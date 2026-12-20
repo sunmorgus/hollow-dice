@@ -1,8 +1,8 @@
-import {bosses,regionName,bossType,creatures} from './depths.mjs';
+import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
-import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -544,7 +544,7 @@ const automationLabels = {roll:'Auto Roll',shop:'Auto Shop',replay:'Auto Replay'
 const automationHelp = {
   roll:'Automatically roll hero skill and boss tactic dice',
   shop:'Automatically buy dungeon workshop boosts and continue',
-  replay:'Automatically restart the same class after defeat',
+  replay:'Automatically restart the same class, difficulty and region after defeat',
   salvage:'Salvage gear up to the selected rarity when a run ends; equipped and enhanced gear is protected',
 };
 const automationButtons = Object.fromEntries(Object.keys(automationLabels).map(mode=>[
@@ -783,8 +783,8 @@ function render(remaining = enemiesLeft(run)) {
     byId('overlay-title').textContent = run.message || `Fell on floor ${run.floor}`;
     byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · +${run.gold} gold · ${profile.gold} in wallet`;
     const rank=forgeRank(profile);
-    byId('overlay-copy').append(node('br'),`Forge ${rank.level} · +${Math.max(run.floor-1,run.checkpoint?.floor ?? 0)} XP`+(rank.goal ? ` · ${profile.forgeXp}/${rank.goal}` : ' · Max rank'));
-    const earned=Math.max(run.floor-1,run.checkpoint?.floor ?? 0);
+    byId('overlay-copy').append(node('br'),`Forge ${rank.level} · +${runXp(run).cleared} XP`+(rank.goal ? ` · ${profile.forgeXp}/${rank.goal}` : ' · Max rank'));
+    const earned=runXp(run).cleared;
     if (earned && run.petSkill) {
       const pet=profile.training[profile.pet];
       byId('overlay-copy').append(node('br'),companions[profile.pet].name+' +'+earned+' XP'+(pet.xp>=petGoals[pet.rank]?' · Train at kennel':''));
@@ -803,11 +803,11 @@ function render(remaining = enemiesLeft(run)) {
   syncAuto();
 }
 
-function start(classId,automatic=false) {
+function start(classId,automatic=false,startFloor=run.startFloor ?? 1) {
   autoRuns = automatic ? autoRuns+1 : 0;
   simulationTime=last=0;
   recordBeforeRun = record;
-  run = startRun(undefined,classId,profile);
+  run = startRun(undefined,classId,profile,startFloor);
   run.autoRoll = automation.roll;
   record = floorRecord(record,run);
   screen = 'play';
@@ -1592,9 +1592,48 @@ function renderWork(compare,item,temper,offer,rank) {
 }
 
 byId('back-classes').addEventListener('click',chooseClass);
-byId('descend').addEventListener('click',() => {
+const route=byId('route');
+let selectedRegion=0,nightMode=false;
+const chosenFloor=()=>1+12*selectedRegion+(nightMode?60:0);
+const routes=regions.map((name,i)=>{
+  const button=node('button');
+  const icon=node('canvas');
+  icon.width=icon.height=96;
+  icon.setAttribute('aria-hidden','true');
+  drawEnemyPortrait(icon,bosses[i*2],true);
+  const range=node('span');
+  button.append(icon,node('strong',name),range);
+  button.addEventListener('click',()=>{selectedRegion=i;showRoute();});
+  byId('routes').append(button);
+  return {button,range};
+});
+function showRoute(){
+  byId('normal').setAttribute('aria-pressed',String(!nightMode));
+  byId('nightmare').setAttribute('aria-pressed',String(nightMode));
+  byId('mode-hint').textContent=nightMode
+    ? 'Stronger foes, boss rifts and triple Super Legendary odds.'
+    : 'A boss every 6 floors. Clear floor 60 to continue into Nightmare.';
+  routes.forEach(({button,range},i)=>{
+    const first=1+12*i+(nightMode?60:0);
+    range.textContent='Floors '+first+'–'+(first+11);
+    button.setAttribute('aria-pressed',String(i===selectedRegion));
+  });
+  byId('route-start').textContent='Start floor '+chosenFloor();
+}
+byId('normal').addEventListener('click',()=>{nightMode=false;showRoute();});
+byId('nightmare').addEventListener('click',()=>{nightMode=true;showRoute();});
+byId('route-back').addEventListener('click',()=>route.close());
+byId('descend').addEventListener('click',()=>{
+  const first=run.startFloor ?? 1;
+  nightMode=first>60;
+  selectedRegion=((first-1)%60)/12;
+  showRoute();
+  route.showModal();
+});
+byId('route-start').addEventListener('click',()=>{
+  route.close();
   classPicker.close();
-  start(selectedClass);
+  start(selectedClass,false,chosenFloor());
   byId('menu-button').focus({preventScroll:true});
 });
 
@@ -1851,10 +1890,11 @@ byId('restart').addEventListener('click',() => {
   const loss=forfeitSummary(run);
   const checkpoint=loss.checkpoint;
   const recordLoss=record.classBests[run.classId]>(recordAfterForfeit().classBests[run.classId] ?? 0) ? ' Your floor record since the checkpoint will also be lost.' : '';
+  const kept=runXp(run,checkpoint.floor);
   const secured=checkpoint.floor
-    ? `Boss checkpoint: floor ${checkpoint.floor}. Keep ${checkpoint.gold} gold, ${checkpoint.drops} gear drops and ${checkpoint.floor} forge XP${masteryGain(checkpoint.floor+1) ? ' plus '+masteryGain(checkpoint.floor+1)+' mastery XP' : ''}. `
+    ? `Boss checkpoint: floor ${checkpoint.floor}. Keep ${checkpoint.gold} gold, ${checkpoint.drops} gear drops and ${kept.cleared} forge XP${kept.mastery ? ' plus '+kept.mastery+' mastery XP' : ''}. `
     : 'No boss defeated yet. ';
-  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. ${companions[profile.pet].name} keeps ${checkpoint.floor} pet XP and loses ${loss.forgeXp}. Materials and workshop upgrades reset.${recordLoss}`;
+  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. ${companions[profile.pet].name} keeps ${kept.cleared} pet XP and loses ${loss.forgeXp}. Materials and workshop upgrades reset.${recordLoss}`;
   reset.showModal();
 });
 byId('confirm').addEventListener('click',event => {

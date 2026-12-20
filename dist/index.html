@@ -228,6 +228,16 @@
     <p id="shop-status" class="shop-status" aria-live="polite"></p>
     <button id="leave-shop" class="primary">Continue</button>
   </dialog>
+  <dialog id="route" aria-labelledby="route-title">
+    <h2 id="route-title">Choose your region</h2>
+    <div class="modes" role="group" aria-label="Difficulty">
+      <button id="normal">Normal</button><button id="nightmare">Nightmare</button>
+    </div>
+    <p id="mode-hint" aria-live="polite"></p>
+    <div id="routes" role="group" aria-label="Starting region"></div>
+    <p class="route-note">Skipped floors grant no XP or workshop upgrades. Auto Replay repeats your choice.</p>
+    <div class="modes"><button id="route-back" class="quiet">Back</button><button id="route-start" class="primary">Start</button></div>
+  </dialog>
   <dialog id="class-picker" aria-labelledby="class-title">
     <section id="choose-hero">
     <h2 id="class-title" tabindex="-1">Choose your class</h2>
@@ -254,7 +264,7 @@
           <button class="place" id="visit-garden"><span>Natalie's Greenhouse</span></button>
         </div>
         <div id="party"></div>
-        <button id="descend" class="primary">Enter dungeon</button>
+        <button id="descend" class="primary" aria-haspopup="dialog">Choose region</button>
       </div>
       <div id="skills-room" hidden>
         <div class="skill-head">
