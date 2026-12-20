@@ -701,3 +701,37 @@ assert.equal(saved,null);
 assert.equal(introSeen,null);
 assert.equal(recoverySaved,null);
 console.log('Full reset confirmation clears local progress, preferences, recovery save and intro dismissal');
+
+
+// Manual potion belt and independent automation persist in dungeon and camp.
+const manualProfile=readProfile({lastClass:'knight'});
+const manualRun=startRun(78,'knight',manualProfile,1,{mend:1,ward:2,munchie:1});
+manualRun.hp=25;
+saved={profile:manualProfile,run:snapshot(manualRun),autoRoll:true,autoShop:false,autoReplay:false,autoPotion:false};
+introSeen='1';
+ui=await reload();
+assert(!ui['potion-belt'].hidden);
+assert.equal(ui['potion-count-ward'].textContent,'2');
+assert.equal(ui['menu-auto-potion'].textContent,'Auto Potions OFF');
+ui['menu-close'].click();
+ui['potion-mend'].click();
+assert.equal(saved.run.hp,37);
+assert.equal(saved.run.potionInventory.mend,0);
+assert(ui['potion-mend'].disabled);
+ui['potion-ward'].click();
+assert.equal(saved.run.potionInventory.ward,1);
+assert.equal(saved.run.defense,10);
+ui['menu-auto-potion'].click();
+assert(saved.autoPotion && saved.run.autoPotion && saved.autoRoll);
+ui=await reload();
+assert.equal(ui['potion-count-ward'].textContent,'1');
+assert.equal(ui['menu-auto-potion'].textContent,'Auto Potions ON');
+ui.restart.click();ui.confirm.click();
+assert.equal(saved.profile.potions.ward,1);
+assert.equal(saved.profile.potions.munchie,1);
+assert(ui['potion-belt'].hidden);
+ui['camp-menu-button'].click();
+ui['camp-auto-potion'].click();
+assert.equal(saved.autoPotion,false);
+assert(saved.autoRoll);
+console.log('Manual potion belt, count feedback, independent auto preference and refunds passed');

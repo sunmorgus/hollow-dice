@@ -12,9 +12,9 @@ export const ingredients = {
   emberroot:{name:'Emberroot',description:'Earn 1 from each boss-floor chest.'},
 };
 export const POTION_RECIPES = {
-  mend:{name:'Mellow Haze',cost:60,ingredients:{moonmint:2,emberroot:1},effect:'Heals 30% max HP once when HP falls to 50% or below.'},
-  ward:{name:'Amber Ward',cost:75,ingredients:{moonmint:1,emberroot:2},effect:'Adds 25% max HP shield once at full HP.'},
-  munchie:{name:'Munchie Mix',cost:80,ingredients:{moonmint:2,emberroot:2},effect:'The munchies kick in at 65% HP or below: heal 15% max HP and gain +2 attack for your next 5 swings.'},
+  mend:{name:'Mellow Haze',cost:60,ingredients:{moonmint:2,emberroot:1},effect:'Heals 30% max HP. Auto-use at 50% HP or below.'},
+  ward:{name:'Amber Ward',cost:75,ingredients:{moonmint:1,emberroot:2},effect:'Adds 25% max HP shield. Auto-use when shield is depleted.'},
+  munchie:{name:'Munchie Mix',cost:80,ingredients:{moonmint:2,emberroot:2},effect:'Heals 15% max HP and adds +10% base attack for 5 swings. Auto-use at 65% HP or below.'},
 };
 export const petGoals=[0,12,36];
 export const petSkills={
@@ -584,6 +584,8 @@ export function runXp(run,through=Math.max(run.floor-1,run.checkpoint?.floor ?? 
 
 export function finishRun(profile,run,random = Math.random) {
   if (run.shopRefreshed || run.forfeitSettled) return;
+  bankIngredients(profile,run);
+  returnUnusedPotions(profile,run);
   collectDrops(profile,run);
   const {cleared,mastery}=runXp(run);
   profile.forgeXp += cleared;
@@ -606,14 +608,20 @@ export function forfeitSummary(run) {
     checkpoint,
     gold:Math.max(0,run.gold-checkpoint.gold),
     drops:Math.max(0,(run.drops?.length ?? 0)-checkpoint.drops),
+    ingredients:Object.fromEntries(Object.keys(ingredients).map(id=>[id,Math.max(0,(run.ingredients?.earned?.[id]??0)-(checkpoint.ingredients?.[id]??0))])),
     forgeXp:total.cleared-secured.cleared,
     masteryXp:total.mastery-secured.mastery,
   };
 }
 export function forfeitRun(profile,run) {
   if (run.forfeitSettled || run.shopRefreshed) return null;
-  const {checkpoint,gold}=forfeitSummary(run);
+  const {checkpoint,gold,ingredients:lostIngredients}=forfeitSummary(run);
   bank(profile,run);
+  bankIngredients(profile,run);
+  for (const [id,count] of Object.entries(lostIngredients)) {
+    if (profile.ingredients) profile.ingredients[id]=Math.max(0,(profile.ingredients[id]??0)-count);
+  }
+  returnUnusedPotions(profile,run);
   profile.gold=Math.max(0,profile.gold-gold);
   const drops=(run.drops ?? []).slice(0,checkpoint.drops);
   if (checkpoint.floor) {
@@ -775,6 +783,13 @@ export function preparePotions(profile) {
     profile.potions[id]=0;
   }
   return prepared;
+}
+export function returnUnusedPotions(profile,run) {
+  if (!profile?.potions || !run?.potionInventory) return;
+  for (const id of Object.keys(POTION_RECIPES)) {
+    profile.potions[id]=(profile.potions[id]??0)+(run.potionInventory[id]??0);
+    run.potionInventory[id]=0;
+  }
 }
 export function bankIngredients(profile,run) {
   if (!profile?.ingredients || !run) return;

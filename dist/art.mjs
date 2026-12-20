@@ -1715,3 +1715,38 @@ export function drawCamp(canvas,id,pet='husky') {
 export function drawCampsite(canvas,id,pet) {
   drawClearing(canvas.getContext('2d'),spriteImage(id,1,1,0,false),spriteImage(pet,1,-1,0,false));
 }
+
+// Original 16-pixel potion bottle silhouettes, sized for the bottom HUD.
+export function drawPotionIcon(canvas,id) {
+  const designs={
+    mend:[
+      '......kkkk......','.....kcccck.....','.....kcccck.....','......kggk......',
+      '......kggk......','.....kgwwgk.....','....kgllllgk....','...kglhlhhgk...',
+      '..kglhhlhhhgk..','..kglllhhhhgk..','..kglhwhhhhgk..','..kglhhhhhhgk..',
+      '...kgdddddgk...','....kkkkkkkk....','................','................'],
+    ward:[
+      '......kkkk......','.....kcccck.....','.....kcccck.....','......kggk......',
+      '......kggk......','....kkggggkk....','...kgllllllgk...','...kgwllhlhgk...',
+      '...kgllwhhhgk...','...kgllhwhhgk...','...kgllhhwhgk...','....kgdhhdgk....',
+      '.....kgddgk.....','......kkkk......','................','................'],
+    munchie:[
+      '....kkkk........','...kcccck.......','...kcccck.......','....kggk........',
+      '....kgwk........','...kgwwgkkkk....','..kglllllgggk...','..kgllhhlhhhgk..',
+      '..kgllwhhhhhgk..','..kgllhhhhhhgk..','...kgllhhhhgk...','...kgdhhhhhgk...',
+      '....kgddddgk....','.....kkkkkk.....','................','................']
+  };
+  const palettes={
+    mend:{l:'#e3b8ff',h:'#a55acb',d:'#66358e'},
+    ward:{l:'#ffec9d',h:'#e7a33e',d:'#a75b24'},
+    munchie:{l:'#b5f294',h:'#6dbb58',d:'#377a43'}
+  };
+  const colors={k:'#101019',c:'#b88854',g:'#777699',w:'#fff8dd',...palettes[id]};
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,16,16);
+  const rows=designs[id];
+  if (!rows) return;
+  rows.forEach((row,y)=>[...row].forEach((pixel,x)=>{
+    if (!colors[pixel]) return;
+    ctx.fillStyle=colors[pixel];ctx.fillRect(x,y,1,1);
+  }));
+}

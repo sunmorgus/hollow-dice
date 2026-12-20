@@ -36,9 +36,12 @@ function validate(data) {
   // Backups exported before kennel training have no pet XP.
   if (p.training===undefined) p.training=petProgress();
   const normalized=readProfile(p);
+  if (p.ingredients===undefined) p.ingredients=normalized.ingredients;
+  if (p.potions===undefined) p.potions=normalized.potions;
   if (p.stock?.length===20 && same(p.stock,normalized.stock.slice(0,20))) p.stock=normalized.stock;
   check(p.version===3 && same(p,normalized));
   check([data.camp,data.autoRoll,data.autoShop,data.autoReplay,data.autoSalvage].every(v=>typeof v==='boolean'));
+  check(data.autoPotion===undefined || typeof data.autoPotion==='boolean');
   check([1,1.5,2].includes(data.speed) && count(data.autoRuns) && [0,1,2,3].includes(data.autoSalvageTier));
   const r=data.run=migrateGear(data.run);
   if (r===null) return;
@@ -62,6 +65,8 @@ function validate(data) {
   check(!r.forfeitSettled && !!r.shopRefreshed===lost && (r.claimed??0)===(lost?drops.length:0));
   if (!lost) validateRecord(data.recordBeforeRun);
   const c=r.checkpoint;
+  check(r.autoPotion===undefined || typeof r.autoPotion==='boolean');
+  if (c?.ingredients) check(['moonmint','emberroot'].every(id=>count(c.ingredients[id]) && c.ingredients[id]<=(r.ingredients?.earned?.[id]??0)));
   if (c) check(count(c.floor) && c.floor<=r.floor && c.floor%BOSS_INTERVAL===0 &&
     count(c.gold) && c.gold<=r.gold && count(c.drops) && c.drops<=drops.length);
   // Only accept serialized game fields. Geometry is rebuilt by the engine.

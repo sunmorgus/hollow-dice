@@ -4,8 +4,8 @@ import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline } from './game.mjs';
-import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion } from './game.mjs';
+import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
@@ -68,9 +68,11 @@ const automation = {
   shop: stored?.autoShop ?? legacyAuto,
   replay: stored?.autoReplay ?? legacyAuto,
   salvage: stored?.autoSalvage ?? false,
+  potion: stored?.autoPotion ?? stored?.run?.autoPotion ?? true,
   salvageTier: Number.isInteger(stored?.autoSalvageTier) && stored.autoSalvageTier>=0 && stored.autoSalvageTier<=3 ? stored.autoSalvageTier : 0,
 };
 run.autoRoll = automation.roll;
+run.autoPotion = automation.potion;
 const backgroundPlay = () => automation.roll || automation.shop || automation.replay;
 let screen = run.phase === 'lost' ? 'lost' : stored?.run ? 'play' : 'ready';
 let offlineAt = Number.isSafeInteger(stored?.offlineAt) ? stored.offlineAt : null;
@@ -139,7 +141,7 @@ function persist() {
     offlineAt = offlineEligible() ? Date.now() : null;
     localStorage.setItem(key,JSON.stringify({
       importId:stored?.importId,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
-      autoShop:automation.shop,autoReplay:automation.replay,autoRuns,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
+      autoPotion:automation.potion,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       offlineAt,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
@@ -249,7 +251,7 @@ if (liveActivityPlugin?.addListener) {
       openMenu();
       const available=!!(run.potionInventory?.mend || run.potionInventory?.ward || run.potionInventory?.munchie);
       byId('menu-status')?.replaceChildren(document.createTextNode(available
-        ? 'Crafted potions activate automatically in combat.'
+        ? 'Tap a potion in the bottom belt to use it, or enable Auto Potions.'
         : 'No crafted potion carried.'));
     }
   });
@@ -552,11 +554,12 @@ function renderSkillBanner() {
   byId('skill-detail').textContent = missed ? 'No effect'+(active ? ' · '+active : '') : active || notice.result;
 }
 
-const automationLabels = {roll:'Auto Roll',shop:'Auto Shop',replay:'Auto Replay',salvage:'Auto Salvage'};
+const automationLabels = {roll:'Auto Roll',shop:'Auto Shop',replay:'Auto Replay',salvage:'Auto Salvage',potion:'Auto Potions'};
 const automationHelp = {
   roll:'Automatically roll hero skill and boss tactic dice',
   shop:'Automatically buy dungeon workshop boosts and continue',
   replay:'Automatically restart the same class, difficulty and region after defeat',
+  potion:'Automatically consume crafted potions when needed; manual use remains available',
   salvage:'Salvage gear up to the selected rarity when a run ends; equipped and enhanced gear is protected',
 };
 const automationButtons = Object.fromEntries(Object.keys(automationLabels).map(mode=>[
@@ -592,6 +595,7 @@ function setAutomation(mode,enabled) {
     byId('auto-runs').textContent='0';
   }
   run.autoRoll=automation.roll;
+  run.autoPotion=automation.potion;
   showAutomation();
   persist();
   syncAuto();
@@ -599,6 +603,7 @@ function setAutomation(mode,enabled) {
     clearTimeout(backgroundTimer);
     backgroundTimer=null;
   }
+  renderPotionBelt();
   invalidateScene();
 }
 for (const [mode,buttons] of Object.entries(automationButtons)) {
@@ -704,6 +709,29 @@ function updatePetTimer() {
   timer.title=petSkills[skill.id].name+' · '+petSkills[skill.id].cooldown+'s cooldown';
 }
 
+// Potions are always manual-accessible during active play, independently of auto-use.
+const potionIds=Object.keys(POTION_RECIPES);
+for (const id of potionIds) {
+  drawPotionIcon(byId('potion-art-'+id),id);
+  byId('potion-'+id).addEventListener('click',()=>{
+    if (!playingDungeon() || !consumePotion(run,id)) return;
+    persist();
+    render();
+    syncLiveActivity();
+  });
+}
+function renderPotionBelt() {
+  byId('potion-belt').hidden=screen!=='play';
+  for (const id of potionIds) {
+    const count=run.potionInventory?.[id]??0;
+    const button=byId('potion-'+id);
+    byId('potion-count-'+id).textContent=String(count);
+    button.disabled=screen!=='play' || !canConsumePotion(run,id);
+    button.title=POTION_RECIPES[id].effect+' · '+count+' remaining';
+    button.setAttribute('aria-label','Use '+POTION_RECIPES[id].name+' · '+count+' remaining');
+  }
+}
+
 function render(remaining = enemiesLeft(run)) {
   updatePetTimer();
   const depth=byId('depth-label');
@@ -749,6 +777,7 @@ function render(remaining = enemiesLeft(run)) {
   }
   renderSkillBanner();
   byId('auto-roll').hidden = screen !== 'play';
+  renderPotionBelt();
   invalidateScene();
   byId('floor').textContent = String(run.floor).padStart(2,'0');
   byId('health').textContent = `${run.hp} / ${run.maxHp}`;
@@ -828,6 +857,7 @@ function start(classId,automatic=false,startFloor=run.startFloor ?? 1) {
   const preparedPotions=preparePotions(profile);
   run = startRun(undefined,classId,profile,startFloor,preparedPotions);
   run.autoRoll = automation.roll;
+  run.autoPotion = automation.potion;
   record = floorRecord(record,run);
   screen = 'play';
   camera.x = run.hero.x*25;
@@ -930,7 +960,7 @@ function renderGarden() {
     return card;
   });
   byId('garden-recipes').replaceChildren(...recipes);
-  byId('garden-note').textContent='Chests earn Moonmint. Boss-floor chests earn Emberroot. Each crafted potion is one-use and activates automatically in combat.';
+  byId('garden-note').textContent='Chests earn Moonmint. Boss-floor chests earn Emberroot. Tap a potion on the dungeon belt to use it, or enable Auto Potions. Unused potions return to camp.';
 }
 byId('garden-recipes').addEventListener('click',event=>{
   if(event.target?.tagName==='BUTTON') event.preventDefault();
@@ -1055,6 +1085,7 @@ function returnToCamp(securedDrops=null) {
     // Detach the finished run before any camp edits or background saves.
     run = startRun(undefined,profile.lastClass ?? run.classId,profile);
     run.autoRoll = automation.roll;
+    run.autoPotion = automation.potion;
     screen = 'ready';
     simulationTime = 0;
     render();
@@ -1798,7 +1829,7 @@ function frame(time) {
     updatePetTimer();
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,run.potionInventory?.mend,run.potionInventory?.ward,run.potionInventory?.munchie,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);
@@ -1955,7 +1986,8 @@ byId('restart').addEventListener('click',() => {
   const secured=checkpoint.floor
     ? `Boss checkpoint: floor ${checkpoint.floor}. Keep ${checkpoint.gold} gold, ${checkpoint.drops} gear drops and ${kept.cleared} forge XP${kept.mastery ? ' plus '+kept.mastery+' mastery XP' : ''}. `
     : 'No boss defeated yet. ';
-  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. ${companions[profile.pet].name} keeps ${kept.cleared} pet XP and loses ${loss.forgeXp}. Materials and workshop upgrades reset.${recordLoss}`;
+  const ingredientLoss=Object.entries(loss.ingredients).filter(([,n])=>n).map(([id,n])=>n+' '+ingredientInfo[id].name).join(', ');
+  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. ${companions[profile.pet].name} keeps ${kept.cleared} pet XP and loses ${loss.forgeXp}. Materials and workshop upgrades reset.${ingredientLoss ? ' Lose '+ingredientLoss+' since the checkpoint.' : ''} Unused crafted potions return to camp.${recordLoss}`;
   reset.showModal();
 });
 byId('confirm').addEventListener('click',event => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {readProfile,craftPotion,preparePotions,bankIngredients,POTION_RECIPES} from '../dist/armory.mjs';
-import {startRun,snapshot,restore,tick,activateCraftedPotions,BOSS_INTERVAL,heroStats} from '../dist/game.mjs';
+import {readProfile,craftPotion,preparePotions,bankIngredients,POTION_RECIPES,forfeitRun,finishRun} from '../dist/armory.mjs';
+import {startRun,snapshot,restore,tick,activateCraftedPotions,consumePotion,BOSS_INTERVAL,heroStats} from '../dist/game.mjs';
 
 const profile=readProfile({gold:300,ingredients:{moonmint:4,emberroot:3}});
 assert(craftPotion(profile,'mend'));
@@ -41,11 +41,11 @@ const baseAttack=heroStats(snackRun).attack;
 assert(activateCraftedPotions(snackRun));
 assert.equal(snackRun.hp,snackHp+Math.ceil(snackRun.maxHp*.15));
 assert.equal(snackRun.munchieAttacks,5);
-assert.equal(heroStats(snackRun).attack,baseAttack+2);
+assert.equal(heroStats(snackRun).attack,baseAttack*1.1);
 assert.equal(snackRun.potionInventory.munchie,0);
 const snackResume=restore(JSON.parse(JSON.stringify(snapshot(snackRun))));
 assert.equal(snackResume.munchieAttacks,5);
-assert.equal(heroStats(snackResume).attack,baseAttack+2);
+assert.equal(heroStats(snackResume).attack,baseAttack*1.1);
 
 const chestRun=startRun(42,'knight');
 chestRun.floor=BOSS_INTERVAL;
@@ -72,3 +72,42 @@ assert(Object.hasOwn(POTION_RECIPES,'ward'));
 assert(Object.hasOwn(POTION_RECIPES,'munchie'));
 
 console.log('Greenhouse crafting, automatic potion timing and reload state passed');
+
+
+// Depleted-shield auto rule: never consume multiple wards while shield remains.
+const wardRun=startRun(4,'knight',null,1,{ward:3});
+assert(activateCraftedPotions(wardRun));
+assert.equal(wardRun.potionInventory.ward,2);
+assert(!activateCraftedPotions(wardRun));
+wardRun.defense=0;wardRun.hp=15;
+assert(activateCraftedPotions(wardRun));
+assert.equal(wardRun.potionInventory.ward,1);
+// With Auto Potions off, explicit use is independent of thresholds and survives reload.
+let manual=startRun(5,'knight',null,1,{mend:2,ward:2,munchie:2});
+manual.autoPotion=false;
+manual.hp=25;
+assert(!activateCraftedPotions(manual));
+assert(consumePotion(manual,'mend'));
+assert.equal(manual.hp,37);
+assert(consumePotion(manual,'ward'));
+assert(consumePotion(manual,'munchie'));
+manual=restore(JSON.parse(JSON.stringify(snapshot(manual))));
+assert.equal(manual.autoPotion,false);
+assert.equal(manual.munchieAttacks,5);
+assert.deepEqual(manual.potionInventory,{mend:1,ward:1,munchie:1});
+assert(!consumePotion(manual,'mend')); // full health
+manual.phase='shop';assert(!consumePotion(manual,'ward'));manual.phase='running';
+// Checkpoint settlement: only post-boss ingredients are discarded and unused potions return once.
+const wallet=readProfile({ingredients:{moonmint:10,emberroot:5}});
+manual.ingredients={earned:{moonmint:12,emberroot:3},banked:{moonmint:0,emberroot:0}};
+manual.checkpoint={floor:6,gold:0,drops:0,ingredients:{moonmint:8,emberroot:2}};
+manual.floor=8;bankIngredients(wallet,manual);
+assert(forfeitRun(wallet,manual));
+assert.deepEqual(wallet.ingredients,{moonmint:18,emberroot:7});
+assert.deepEqual(wallet.potions,{mend:1,ward:1,munchie:1});
+assert(!forfeitRun(wallet,manual));
+assert.deepEqual(wallet.potions,{mend:1,ward:1,munchie:1});
+const defeated=startRun(6,'knight',null,1,{ward:2});
+defeated.phase='lost';finishRun(wallet,defeated);finishRun(wallet,defeated);
+assert.equal(wallet.potions.ward,3);
+console.log('Auto potion toggle, manual consumption, shield depletion, checkpoint ingredients and unused potion refunds passed');

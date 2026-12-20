@@ -124,7 +124,7 @@ export function skillStats(id,perks = {}) {
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
   return {attack:run.power + attack * UPGRADES.attack.amount + (run.shoutAttacks > 0 ? 3+(run.perks?.shout ?? 0) : 0)
-      + (run.munchieAttacks > 0 ? 2 : 0)
+      + (run.munchieAttacks > 0 ? (run.power + attack * UPGRADES.attack.amount) * .10 : 0)
       + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
     defense:run.defense,maxDefense:Math.max(run.shieldCapacity ?? 0,defense * UPGRADES.defense.amount+(run.perks?.defense ?? 0))};
@@ -568,13 +568,13 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
 function markBossCheckpoint(run) {
-  run.checkpoint = {floor:run.floor,gold:run.gold,drops:run.drops?.length ?? 0};
+  run.checkpoint = {floor:run.floor,gold:run.gold,drops:run.drops?.length ?? 0,ingredients:{...run.ingredients?.earned}};
 }
 
 export function restore(data,random) {
@@ -621,6 +621,10 @@ export function restore(data,random) {
     const clearedHere = data.floor%BOSS_INTERVAL===0 && data.enemies.some(e=>e.kind==='boss' && e.hp<=0);
     const bossFloor = clearedHere ? data.floor : Math.floor((data.floor-1)/BOSS_INTERVAL)*BOSS_INTERVAL;
     restored.checkpoint = bossFloor ? {floor:bossFloor,gold:data.gold,drops:data.drops?.length ?? 0} : null;
+  }
+  // Existing checkpoints did not record ingredients. Preserve their already-accrued stock.
+  if (restored.checkpoint && !restored.checkpoint.ingredients) {
+    restored.checkpoint={...restored.checkpoint,ingredients:{...restored.ingredients.earned}};
   }
   if (data.shout > 0 && data.shoutAttacks == null) {
     restored.shoutAttacks = Math.min(SHOUT_ATTACKS,Math.ceil(data.shout));
@@ -2096,34 +2100,34 @@ export function simulateOffline(run,seconds,speed=1) {
   return {run,elapsed:elapsed/(60*speed)};
 }
 
-export function activateCraftedPotions(run) {
-  if (!run || run.phase!== 'running') return false;
-  run.potionInventory ??={mend:0,ward:0,munchie:0};
-  if (run.potionInventory.mend>0 && run.hp>0 && run.hp<=run.maxHp*.5) {
-    const amount=Math.min(run.maxHp-run.hp,Math.ceil(run.maxHp*.30));
-    run.hp+=amount;
-    run.potionInventory.mend--;
-    run.message=`Mellow Haze · +${amount} HP`;
-    gearCue(run,'potion',`Mellow Haze · +${amount} HP`,4);
-    return true;
-  }
-  if (run.potionInventory.ward>0 && run.hp===run.maxHp) {
+// Manual use bypasses automatic health thresholds, but never consumes a heal at full HP.
+export function canConsumePotion(run,id) {
+  return !!(run?.phase==='running' && run.hp>0 && run.potionInventory?.[id]>0 &&
+    (id==='ward' || id==='munchie' || (id==='mend' && run.hp<run.maxHp)));
+}
+export function consumePotion(run,id) {
+  if (!canConsumePotion(run,id)) return false;
+  if (id==='ward') {
     const amount=Math.ceil(run.maxHp*.25);
     grantShield(run,amount);
-    run.potionInventory.ward--;
     run.message=`Amber Ward · +${amount} shield`;
-    gearCue(run,'potion',`Draught · +${amount} shield`,4);
-    return true;
-  }
-  if (run.potionInventory.munchie>0 && run.hp>0 && run.hp<=run.maxHp*.65) {
-    const amount=Math.min(run.maxHp-run.hp,Math.ceil(run.maxHp*.15));
+  } else {
+    const amount=Math.min(run.maxHp-run.hp,Math.ceil(run.maxHp*(id==='mend'?.30:.15)));
     run.hp+=amount;
-    run.munchieAttacks=(run.munchieAttacks??0)+5;
-    run.potionInventory.munchie--;
-    run.message=`Munchie Mix · +${amount} HP · snack-fueled strength`;
-    gearCue(run,'potion',`Munchies · +${amount} HP`,4);
-    return true;
+    if (id==='munchie') {
+      run.munchieAttacks=(run.munchieAttacks??0)+5;
+      run.message=`Munchie Mix · +${amount} HP · +10% attack`;
+    } else run.message=`Mellow Haze · +${amount} HP`;
   }
+  run.potionInventory[id]--;
+  return true;
+}
+export function activateCraftedPotions(run) {
+  if (!run || run.phase!=='running' || run.autoPotion===false) return false;
+  if (run.hp<=run.maxHp*.5 && consumePotion(run,'mend')) return true;
+  // Wait until the existing shield is completely spent; don't empty a stack at entry.
+  if (run.defense<=0 && consumePotion(run,'ward')) return true;
+  if (run.hp<=run.maxHp*.65 && !(run.munchieAttacks>0) && consumePotion(run,'munchie')) return true;
   return false;
 }
 

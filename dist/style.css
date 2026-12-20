@@ -956,3 +956,26 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   #routes button {font-size:.77rem;grid-template-columns:34px 1fr auto;gap:4px}
   #routes canvas {width:34px;height:34px}
 }
+
+
+/* The potion belt lives below the dungeon, not over the map or dice controls. */
+.toolbar {flex-direction:column;align-items:stretch;gap:6px}
+.potion-belt:not([hidden]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.potion-slot {
+  position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;
+  min-height:48px;padding:4px 8px;text-transform:none;white-space:nowrap;
+  background:linear-gradient(#292b3b,#171b29);border-color:var(--potion-color);
+}
+.potion-slot[data-potion="mend"] {--potion-color:#bc91ec}
+.potion-slot[data-potion="ward"] {--potion-color:#ecb35e}
+.potion-slot[data-potion="munchie"] {--potion-color:#89d684}
+.potion-slot canvas {width:40px;height:40px;flex:none;image-rendering:pixelated}
+.potion-slot span {font-size:clamp(.7rem,1.6vw,.95rem);overflow:hidden;text-overflow:ellipsis}
+.potion-slot b {font-size:.9rem;color:var(--potion-color);padding:2px 4px;background:#101420;border:1px solid currentColor;min-width:22px;text-align:center}
+.potion-slot:disabled {opacity:.65}
+@media(max-width:600px) {
+  .potion-slot {flex-direction:column;gap:0;padding:3px 21px 3px 4px;min-height:60px}
+  .potion-slot canvas {width:32px;height:32px}
+  .potion-slot span {font-size:.68rem;max-width:100%}
+  .potion-slot b {position:absolute;top:5px;right:5px;font-size:.78rem;min-width:18px;padding:0 2px}
+}
