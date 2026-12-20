@@ -5,7 +5,7 @@ import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion } from './game.mjs';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
@@ -821,7 +821,7 @@ function nightmareUnlocked(classId) {
 
 function start(classId,automatic=false,startFloor=run.startFloor ?? 1) {
   // Also guard automatic retries from saves made before the class lock.
-  if (startFloor>60 && !nightmareUnlocked(classId)) startFloor-=60;
+  startFloor=unlockedRegion(startFloor,record.classBests[classId]??0);
   autoRuns = automatic ? autoRuns+1 : 0;
   simulationTime=last=0;
   recordBeforeRun = record;
@@ -1658,7 +1658,10 @@ const routes=regions.map((name,i)=>{
   drawEnemyPortrait(icon,bosses[i*2],true);
   const range=node('span');
   button.append(icon,node('strong',name),range);
-  button.addEventListener('click',()=>{selectedRegion=i;showRoute();});
+  button.addEventListener('click',()=>{
+    if(button.disabled)return;
+    selectedRegion=i;showRoute();
+  });
   byId('routes').append(button);
   return {button,range};
 });
@@ -1666,6 +1669,10 @@ const routes=regions.map((name,i)=>{
 function showRoute(){
   const locked=!nightmareUnlocked(selectedClass);
   if(locked) nightMode=false;
+  const best=record.classBests[selectedClass]??0;
+  const allowed=unlockedRegion(chosenFloor(),best);
+  selectedRegion=((allowed-1)%60)/12;
+  nightMode=allowed>60;
   byId('nightmare').disabled=locked;
   byId('nightmare').textContent=locked ? 'Nightmare · Locked' : 'Nightmare';
   byId('normal').setAttribute('aria-pressed',String(!nightMode));
@@ -1677,13 +1684,19 @@ function showRoute(){
     : 'A boss every 6 floors. Clear floor 60 to continue into Nightmare.';
   routes.forEach(({button,range},i)=>{
     const first=1+12*i+(nightMode?60:0);
-    range.textContent='Floors '+first+'–'+(first+11);
+    button.disabled=!regionUnlocked(first,best);
+    range.textContent=button.disabled?'Reach '+first:'Floors '+first+'–'+(first+11);
     button.setAttribute('aria-pressed',String(i===selectedRegion));
   });
   byId('route-start').textContent='Start floor '+chosenFloor();
+  const preview=startRun(0,selectedClass,profile,chosenFloor(),{});
+  const stats=heroStats(preview);
+  byId('route-prep').textContent=chosenFloor()===1
+    ? 'Start fresh · '+Math.round(stats.attack*10)/10+' ATK · '+preview.maxHp+' HP'
+    : 'Prepared · '+Math.round(stats.attack*10)/10+' ATK · '+preview.hp+'/'+preview.maxHp+' HP · '+preview.defense+' shield · '+preview.mats+' mats';
 }
 byId('normal').addEventListener('click',()=>{nightMode=false;showRoute();});
-byId('nightmare').addEventListener('click',()=>{nightMode=true;showRoute();});
+byId('nightmare').addEventListener('click',()=>{if(!nightmareUnlocked(selectedClass))return;nightMode=true;showRoute();});
 byId('route-back').addEventListener('click',()=>route.close());
 byId('descend').addEventListener('click',()=>{
   const first=run.startFloor ?? 1;
@@ -1693,6 +1706,7 @@ byId('descend').addEventListener('click',()=>{
   route.showModal();
 });
 byId('route-start').addEventListener('click',()=>{
+  if(!regionUnlocked(chosenFloor(),record.classBests[selectedClass]??0))return;
   route.close();
   classPicker.close();
   start(selectedClass,false,chosenFloor());

@@ -968,7 +968,10 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #routes span {color:#ffda95;white-space:nowrap;text-transform:none}
 #route button[aria-pressed=true] {color:#fff1c3;background:linear-gradient(110deg,#514039,#322c32);border-color:#ffcc73}
 #route #nightmare[aria-pressed=true] {background:#56293e;border-color:#ff9e92;color:#ffd1bc}
-#routes button:hover {border-color:#ffdd94}
+#routes button:not(:disabled):hover {border-color:#ffdd94}
+#routes button:disabled {opacity:.55;cursor:not-allowed}
+#routes button:disabled span {color:var(--muted)}
+#route-prep {color:#ffda95;background:#1b2029;border:1px solid #555067;padding:7px 9px;border-radius:6px;font-variant-numeric:tabular-nums}
 @media(max-width:375px){
   #routes button {font-size:.77rem;grid-template-columns:34px 1fr auto;gap:4px}
   #routes canvas {width:34px;height:34px}

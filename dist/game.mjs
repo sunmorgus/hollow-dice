@@ -531,6 +531,78 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
 // Run lifecycle, save migration, and workshop transitions.
 export const validStart = floor => Number.isInteger(floor) && floor>=1 && floor<=109 && (floor-1)%12===0;
 
+// A class can start only at a region it has actually reached. The UI owns
+// the record; this helper also normalizes old Auto Replay choices.
+export function regionUnlocked(floor,best=0) {
+  return validStart(floor) && (floor===1 || best>=floor);
+}
+
+export function unlockedRegion(floor,best=0) {
+  if (!validStart(floor)) return 1;
+  if (floor>60 && best<=60) floor-=60;
+  while (!regionUnlocked(floor,best)) floor-=12;
+  return floor;
+}
+
+// Replay the skipped dungeon economy, not the fights. A stable seed keeps
+// previews and Auto Replay identical for the same class/loadout. No combat
+// rolls, loot, ingredients, potion use, records or XP are credited.
+function prepareRegion(run,startFloor) {
+  if (startFloor===1) return run;
+  const startingDefense=run.defense;
+  const hero=heroClass(run.classId);
+  const prepSeed=304; // representative chest and charm totals across regions
+  for (let floor=1;floor<startFloor;floor++) {
+    run.floor=floor;
+    const world=generate(prepSeed,floor);
+    const stats=heroStats(run);
+    // Estimate exposure using encounter health, armor, swing cadence and
+    // range. Only a rough attrition estimate is needed for shop priorities.
+    let damage=0;
+    for (const enemy of world.enemies) {
+      const type=enemyType(enemy.index,enemy.kind);
+      const armor=Math.max(0,type.armor+(enemy.kind==='boss'?bossTier(floor):0)-(run.perks?.piercing??0));
+      const hit=Math.max(2,stats.attack+1-armor);
+      const duration=enemy.hp/hit*hero.interval/(stats.accuracy/100)/(1+(run.perks?.speed??0)/100);
+      const lead=hero.range && enemy.index!==ARCHER_INDEX ? .9 : .2;
+      const strike=(floor<=OPENING_DAMAGE_FLOORS?2.3:type.strike)+Math.floor((floor-1)/4)
+        +(enemy.kind==='boss'?bossTier(floor)*2-1:0);
+      damage+=Math.max(.12,(duration-lead)/type.interval)*strike*(enemy.kind==='boss'?.85:.55);
+    }
+    // Average attrition rises as rooms get more crowded, even when gear
+    // permits fast kills. Never make an already unlocked route fail in prep.
+    damage=Math.round(damage+world.enemies.length*Math.min(2,floor/16));
+    const shieldUsed=Math.min(run.defense,damage);
+    run.defense-=shieldUsed;
+    run.hp=Math.max(1,run.hp-(damage-shieldUsed));
+    for (const chest of world.chests) {
+      run.mats++;
+      if (chest.reward==='Iron charm') run.power++;
+      if(chest.reward==='Tonic'||chest.extraTonic){
+        const amount=Math.round(run.maxHp*(25+(run.perks?.tonic??0))/100);
+        if (run.hp===run.maxHp) grantShield(run,Math.min(amount,Math.max(0,run.maxHp*2-run.defense)));
+        else run.hp=Math.min(run.maxHp,run.hp+amount);
+      }
+    }
+    if (workshopType(floor)) {
+      run.phase='shop';
+      for (const stat of workshopPlan(run)) upgradeGear(run,stat);
+    }
+    run.power+=.25;
+    if (run.perks?.ward) grantShield(run,3);
+  }
+  // Successful full runs usually arrive healthy. Give a modest minimum
+  // supply reserve, while capping accumulated virtual tonics so skipping
+  // cannot provide an enormous shield advantage on deep routes.
+  run.hp=Math.max(run.hp,Math.ceil(run.maxHp*.8));
+  const cap=Math.max(startingDefense,Math.round(run.maxHp*(startFloor===13?1.5:1)));
+  run.defense=Math.min(cap,Math.max(startingDefense,Math.round(run.maxHp*.5),run.defense));
+  run.shieldCapacity=Math.max(run.defense,run.gear.defense*UPGRADES.defense.amount+(run.perks?.defense??0));
+  run.floor=startFloor;
+  run.phase='running';
+  return run;
+}
+
 export function startRun(seed = Math.floor(Math.random() * 4294967296), classId = 'knight', profile = null, startFloor = 1, preparedPotions = null) {
   if (!validStart(startFloor)) startFloor=1;
   classId = Object.hasOwn(HERO_CLASSES,classId) ? classId : 'knight';
@@ -554,10 +626,10 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     ward:Math.max(0,Number.isSafeInteger(profile?.potions?.ward)?profile.potions.ward:0),
     munchie:Math.max(0,Number.isSafeInteger(profile?.potions?.munchie)?profile.potions.munchie:0),
   };
-  return loadFloor({seed,classId,petSkill,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,munchieAttacks:0,
+  return loadFloor(prepareRegion({seed,classId,petSkill,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,munchieAttacks:0,
     ingredients:{earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}},
     startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
-    gear:{attack:0,health:0,accuracy:0,defense:0}});
+    gear:{attack:0,health:0,accuracy:0,defense:0}},startFloor));
 }
 
 function loadFloor(run,arenaLayout,roomLayout) {
