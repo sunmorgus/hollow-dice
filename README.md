@@ -115,6 +115,23 @@ Runs, pending dice choices, and rolled results save in your browser. The defeat 
 
 The game draws at up to 30 FPS with combat simulated at 60 steps per second. Sprites, lighting, and damage labels use cached images. Objects outside the view are skipped, and pathfinding reuses its working buffers. Paused screens draw only when needed. With Auto Roll enabled, active runs save a local progress checkpoint. If the browser suspends the game, it simulates elapsed time on return at the saved game speed, up to four hours. Catch-up stops at manual dice choices; Auto Shop and Auto Replay countdowns can also complete while away. This uses the same local save and simulation as normal play, not a server. The browser version still needs to load from its site; a packaged offline iOS app and Dynamic Island integration require a separate native-app phase.
 
+## iOS app and Live Activity
+
+The iOS target uses Capacitor to load the bundled `dist/` files directly; it does not require a game server or a network connection. Save data remains in `localStorage` on the device, and the existing offline catch-up restores up to four hours of Auto Roll progress.
+
+### Xcode setup
+
+1. Use macOS with Xcode 16 or newer and Node 22 or newer.
+2. Run `npm install`, then `npm run sync` to copy the web bundle and regenerate the iOS project.
+3. Open `ios/App/App.xcworkspace` in Xcode.
+4. Select the `App` target, set your development team, and enable **ActivityKit** through the target’s signing capabilities.
+5. Add the `HollowDiceWidget` target as a Widget Extension target if Xcode did not add it automatically. Keep both targets on the same bundle-ID prefix and include the `HollowDiceActivityAttributes.swift` model in both targets.
+6. Select an iPhone 16 or another supported iOS simulator/device and run the `App` scheme.
+
+The widget extension provides a compact Live Activity state, an expanded Dungeon battle presentation, and pause/potion controls where ActivityKit supports them. A live activity is created when a run starts and updated only at meaningful transitions, within iOS update limits. Boss, legendary-item, pause, resume, and defeat states are distinguished. Suspended runs do not receive continuous battle updates. When Live Activities or Dynamic Island are unavailable, the app keeps playing normally and shows the native Live Activity status in the menu.
+
+Native pause and potion actions use the `HollowDice://pause` and `HollowDice://potion` URLs. Pause invokes the normal game pause menu. The potion action opens the app; potion use is available only in game states that expose a tonic, and remains disabled otherwise. Activity state never replaces or duplicates the WebView save; the WebView remains authoritative.
+
 ## Tests
 
 Run `node tests/progression.mjs` from the repository root to check purchases, class restrictions, saves, skill effects and workshop resets.

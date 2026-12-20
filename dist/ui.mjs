@@ -139,6 +139,7 @@ function persist() {
   } catch {
     storageFailed = true;
   }
+  syncLiveActivity();
 }
 
 setupBackups(byId,key,()=>{
@@ -146,6 +147,78 @@ setupBackups(byId,key,()=>{
   if (storageFailed) throw Error('Local save unavailable.');
   return localStorage.getItem(key);
 },()=>{ importing=true; });
+
+const liveActivity = {
+  plugin:()=>globalThis.Capacitor?.Plugins?.HollowDiceActivity ?? null,
+  started:false,
+  signature:'',
+};
+function liveActivityState() {
+  const heroName=heroClass(run.classId).name;
+  const enemy=run.enemies?.find(candidate=>candidate.hp>0 && (candidate.kind==='boss')) ??
+    run.enemies?.find(candidate=>candidate.hp>0);
+  const enemyName=enemy ? enemyType(enemy.index,enemy.kind).name : 'Dungeon';
+  const legendary=run.dropNotice?.tier==='Legendary' ||
+    run.drops?.some(drop=>catalog[drop.id]?.tier==='Legendary');
+  let phase='running';
+  if (screen==='lost' || run.phase==='lost') phase='defeat';
+  else if (legendary) phase='legendary';
+  else if (enemy?.kind==='boss') phase='boss';
+  else if (screen==='ready') phase='ready';
+  else if (menu.open) phase='paused';
+  return {
+    heroClass:heroName,
+    heroHp:Math.max(0,Math.round(run.hp ?? 0)),
+    heroMaxHp:Math.max(1,Math.round(run.maxHp ?? 1)),
+    enemyName,
+    enemyHp:Math.max(0,Math.round(enemy?.hp ?? 0)),
+    enemyMaxHp:Math.max(1,Math.round(enemy?.maxHp ?? 1)),
+    floor:Math.max(1,Math.round(run.floor ?? 1)),
+    phase,
+    paused:phase==='paused',
+    potionAvailable:false,
+  };
+}
+let liveActivityTimer=null;
+function syncLiveActivity(force=false) {
+  const plugin=liveActivity.plugin();
+  if (!plugin) return;
+  const state=liveActivityState();
+  const signature=JSON.stringify(state);
+  if (!force && signature===liveActivity.signature) return;
+  liveActivity.signature=signature;
+  if (liveActivityTimer) clearTimeout(liveActivityTimer);
+  liveActivityTimer=setTimeout(()=>{
+    liveActivityTimer=null;
+    if (screen==='lost' || run.phase==='lost' || screen==='ready') {
+      if (liveActivity.started) plugin.end({text:'Run ended'});
+      liveActivity.started=false;
+    } else if (!liveActivity.started) {
+      plugin.start(state).then(result=>{
+        liveActivity.started=result?.started===true;
+      }).catch(()=>{liveActivity.started=false;});
+    } else {
+      plugin.update(state).catch(()=>{});
+    }
+  }, force ? 0 : 750);
+}
+const liveActivityPlugin=liveActivity.plugin();
+if (liveActivityPlugin?.addListener) {
+  liveActivityPlugin.addListener('activityAction',action=>{
+    if (action?.action==='pause') openMenu();
+    if (action?.action==='potion') {
+      // Tonics are applied by opening chests; no player-held potion exists in
+      // the game, so the native action safely resumes the normal app UI.
+      openMenu();
+      byId('menu-status')?.replaceChildren(document.createTextNode('No potion in inventory.'));
+    }
+  });
+  liveActivityPlugin.status().then(result=>{
+    if (result?.supported===false) {
+      byId('menu-status')?.replaceChildren(document.createTextNode('Live Activities unavailable.'));
+    }
+  }).catch(()=>{});
+}
 
 const companionLines = {
   ready: ["I'm Thteve. Like Steve with a lisp. I also answer to cheese."],

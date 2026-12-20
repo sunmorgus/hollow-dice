@@ -1,0 +1,127 @@
+import Foundation
+import ActivityKit
+import Capacitor
+
+@objc(HollowDiceActivityPlugin)
+public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "HollowDiceActivityPlugin"
+    public let jsName = "HollowDiceActivity"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc override public func load() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(activityAction(_:)),
+            name: NSNotification.Name("HollowDiceActivityAction"),
+            object: nil
+        )
+    }
+
+    private func contentState(from call: CAPPluginCall) -> HollowDiceActivityAttributes.ContentState? {
+        guard let heroClass = call.getString("heroClass"),
+              let enemyName = call.getString("enemyName"),
+              let phase = call.getString("phase") else {
+            call.reject("Missing Live Activity state.")
+            return nil
+        }
+        return HollowDiceActivityAttributes.ContentState(
+            heroClass: heroClass,
+            heroHp: call.getInt("heroHp") ?? 0,
+            heroMaxHp: max(1, call.getInt("heroMaxHp") ?? 1),
+            enemyName: enemyName,
+            enemyHp: call.getInt("enemyHp") ?? 0,
+            enemyMaxHp: max(1, call.getInt("enemyMaxHp") ?? 1),
+            floor: call.getInt("floor") ?? 1,
+            phase: phase,
+            paused: call.getBool("paused") ?? false,
+            potionAvailable: call.getBool("potionAvailable") ?? false
+        )
+    }
+
+    @objc func start(_ call: CAPPluginCall) {
+        guard #available(iOS 16.1, *) else {
+            call.resolve(["started": false, "supported": false])
+            return
+        }
+        guard let state = contentState(from: call) else { return }
+        let authorization = ActivityAuthorizationInfo()
+        guard authorization.areActivitiesEnabled else {
+            call.resolve(["started": false, "supported": false])
+            return
+        }
+        let attributes = HollowDiceActivityAttributes(runName: "Hollow Dice")
+        Task {
+            do {
+                let activity = try await Activity.request(
+                    attributes: attributes,
+                    content: .init(state: state, staleDate: nil),
+                    pushType: nil
+                )
+                call.resolve(["started": true, "supported": true, "id": activity.id])
+            } catch {
+                call.resolve(["started": false, "supported": true])
+            }
+        }
+    }
+
+    @objc func update(_ call: CAPPluginCall) {
+        guard #available(iOS 16.1, *) else {
+            call.resolve(["updated": false])
+            return
+        }
+        guard let state = contentState(from: call) else { return }
+        Task {
+            if let activity = Activity<HollowDiceActivityAttributes>.activities.first {
+                await activity.update(ActivityContent(state: state, staleDate: nil))
+                call.resolve(["updated": true])
+            } else {
+                call.resolve(["updated": false])
+            }
+        }
+    }
+
+    @objc func end(_ call: CAPPluginCall) {
+        guard #available(iOS 16.1, *) else {
+            call.resolve(["ended": false])
+            return
+        }
+        Task {
+            for activity in Activity<HollowDiceActivityAttributes>.activities {
+                await activity.end(
+                    ActivityContent(state: activity.content.state, staleDate: nil),
+                    dismissalPolicy: .default
+                )
+            }
+            call.resolve(["ended": true])
+        }
+    }
+
+    @objc func status(_ call: CAPPluginCall) {
+        guard #available(iOS 16.1, *) else {
+            call.resolve(["supported": false, "enabled": false])
+            return
+        }
+        let authorization = ActivityAuthorizationInfo()
+        call.resolve([
+            "supported": true,
+            "enabled": authorization.areActivitiesEnabled,
+            "active": Activity<HollowDiceActivityAttributes>.activities.count > 0
+        ])
+    }
+
+    @objc private func activityAction(_ notification: Notification) {
+        guard let action = notification.object as? String else { return }
+        notifyListeners("activityAction", data: ["action": action])
+    }
+}
+
+class HollowDiceBridgeViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(HollowDiceActivityPlugin())
+    }
+}
