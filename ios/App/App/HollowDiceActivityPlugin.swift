@@ -22,6 +22,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         )
     }
 
+    @available(iOS 16.1, *)
     private func contentState(from call: CAPPluginCall) -> HollowDiceActivityAttributes.ContentState? {
         guard let heroClass = call.getString("heroClass"),
               let enemyName = call.getString("enemyName"),
@@ -44,7 +45,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func start(_ call: CAPPluginCall) {
-        guard #available(iOS 16.1, *) else {
+        guard #available(iOS 16.2, *) else {
             call.resolve(["started": false, "supported": false])
             return
         }
@@ -70,7 +71,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func update(_ call: CAPPluginCall) {
-        guard #available(iOS 16.1, *) else {
+        guard #available(iOS 16.2, *) else {
             call.resolve(["updated": false])
             return
         }
@@ -86,7 +87,7 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func end(_ call: CAPPluginCall) {
-        guard #available(iOS 16.1, *) else {
+        guard #available(iOS 16.2, *) else {
             call.resolve(["ended": false])
             return
         }
