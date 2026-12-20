@@ -530,7 +530,9 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
   const ranks=masteryRanks(classId,profile?.mastery?.[classId]?.ranks);
   const perks=classBonuses(classId,loadout,enhancements,ranks);
   const {attack,accuracy,health,defense} = startingStats(classId,perks);
-  return loadFloor({seed,classId,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,
+  const id=profile?.pet ?? 'husky';
+  const petSkill={id,rank:profile?.training?.[id]?.rank ?? 0,used:false};
+  return loadFloor({seed,classId,petSkill,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,
     floor:1,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}});
 }
@@ -545,8 +547,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled} = run;
-  return {seed,rollState,classId,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled};
+  const {seed,rollState,classId,petSkill,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled} = run;
+  return {seed,rollState,classId,petSkill,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,fireArrows,shieldCapacity,autoRoll,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -612,6 +614,7 @@ function descend(run) {
   // Include the arena chests and any remaining guards when leaving the boss floor.
   if (run.floor%BOSS_INTERVAL===0) markBossCheckpoint(run);
   const next = loadFloor({...run,floor:run.floor+1,power:run.power+.25});
+  if (next.petSkill) next.petSkill={...next.petSkill,used:false};
   if (run.perks?.ward) {
     grantShield(next,3);
     gearCue(next,'ward','+3 shield',4);
@@ -924,6 +927,55 @@ function canPursueOutsideRoom(enemy) {
   return enemy.kind !== 'boss' && enemy.kind !== 'bossMinion' && !isGravecaller(enemy) && enemy.index !== ARCHER_INDEX;
 }
 
+// A single activation per floor. Target by hero position so visual pet
+// interpolation and the animation frame rate never change the simulation.
+function advancePet(run,room,dt,random) {
+  const skill=run.petSkill;
+  if (!skill?.rank) return;
+  const gary=skill.id==='demon';
+  if (skill.used) {
+    if (!gary) return;
+    const target=run.enemies[skill.target];
+    if (!target?.hp || !target.poisonTicks) return;
+    target.poisonTimer-=dt;
+    if (target.poisonTimer<=0) {
+      target.poisonTimer+=1;
+      target.poisonTicks--;
+      hitEnemy(run,target,{damage:skill.rank+1,poison:true},random);
+    }
+    return;
+  }
+  if (!room) return;
+  let nearest=null, distance=gary ? 5 : 2.4;
+  for (const e of run.enemies) {
+    if (!e.hp || e.seated || e.rising || !inRoom(e,room) || (!gary && e.kind==='boss')) continue;
+    const d=gap(e,run.hero);
+    if (d>distance) continue;
+    if (gary) { nearest=e; distance=d; }
+    else {
+      nearest=e;
+      e.scared=.55;
+      e.reposition=null;
+    }
+  }
+  if (!nearest) return;
+  skill.used=true;
+  const pose=huskyFor(run).pose;
+  if (gary) {
+    skill.target=run.enemies.indexOf(nearest);
+    nearest.poisonTicks=3;
+    nearest.poisonTimer=.4;
+    flash(run,pose,'Royal Poop!','#bcec78');
+  } else if (skill.id==='husky') {
+    grantShield(run,skill.rank);
+    flash(run,pose,'Woof! +'+skill.rank+' shield','#96e4ff');
+  } else {
+    run.gold+=2*skill.rank;
+    flash(run,pose,'Awoo! +'+(2*skill.rank)+' gold','#ffdc79');
+  }
+  run.petPulse=.8;
+}
+
 function pursue(run,room,dt) {
   const hero = run.hero;
   const pack = [];
@@ -934,8 +986,19 @@ function pursue(run,room,dt) {
     enemy.rising = Math.max(0,(enemy.rising ?? 0)-dt);
     enemy.walking = false;
     const evasive = isGravecaller(enemy) || enemy.index === ARCHER_INDEX;
-    if (evasive) enemy.fleeing = false;
+    enemy.fleeing = false;
     if (!enemy.hp || enemy.rising || enemy.seated) continue;
+    if (enemy.scared>0) {
+      const step=Math.min(dt,enemy.scared);
+      enemy.scared-=step;
+      if (inRoom(enemy,room)) {
+        const angle=Math.atan2(enemy.y-hero.y,enemy.x-hero.x);
+        enemy.x=Math.max(room.left+.35,Math.min(room.left+room.width-.35,enemy.x+Math.cos(angle)*step*3));
+        enemy.y=Math.max(room.top+.35,Math.min(room.top+room.height-.35,enemy.y+Math.sin(angle)*step*3));
+        enemy.fleeing=enemy.walking=true;
+        continue;
+      }
+    }
     if (!inRoom(enemy,room)) {
       if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt)) ready.push(enemy);
       continue;
@@ -1159,15 +1222,16 @@ function advanceAlly(run,room,dt,random) {
   }
 }
 
-function hitEnemy(run,enemy,{damage,critical,assisted,pierced,bonusCrit},random) {
+function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit},random) {
   if (bonusCrit) gearCue(run,'critChance','Bonus critical hit',3);
   else if (critical && run.perks?.crit) gearCue(run,'crit','+'+run.perks.crit+' crit damage',3);
   else if (assisted) gearCue(run,'accuracy','Miss turned into a hit',3);
   else if (pierced) gearCue(run,'piercing',pierced+' armor bypassed',2);
   enemy.hp = Math.max(0,enemy.hp - damage);
   enemy.hit = .18;
-  flash(run,enemy,critical ? `CRIT ${damage}!` : pierced ? `PIERCE ${damage}` : String(damage),critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
+  flash(run,enemy,poison ? '-'+damage : critical ? `CRIT ${damage}!` : pierced ? `PIERCE ${damage}` : String(damage),poison ? '#bcec78' : critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
   if (!enemy.hp) {
+    enemy.poisonTicks=enemy.scared=0;
     if (!enemy.raised) {
       tryCorpse(run,enemy,random);
       run.kills++;
@@ -1796,6 +1860,9 @@ function advanceRun(run,dt,random) {
   const protectionBeforeCombat = run.hp + run.defense;
   advanceArrows(run,room,dt);
   if (run.phase === 'lost') return run;
+  if (run.petPulse>0) run.petPulse-=dt;
+  advancePet(run,room,dt,random);
+  if (run.phase!=='running') return run;
   advanceAlly(run,room,dt,random);
   if (run.phase === 'skill') return run;
   advanceHeroShots(run,room,dt,random);

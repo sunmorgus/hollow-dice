@@ -1443,6 +1443,23 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         ctx.globalAlpha *= 1-.45*mist;
       }
       sprite(item,pet,pet==='demon' ? garyScale : 5/3,trot,item.facing);
+      if (run.petPulse>0) {
+        const [x,y]=coordinates(item);
+        if (pet==='demon') {
+          const px=x-16*item.facing;
+          box(px-8,y-5,16,6,'#472538');
+          box(px-6,y-7,12,6,'#a05932');
+          box(px-4,y-10,7,4,'#ca8442');
+          box(px-1,y-13,4,4,'#e6a45a');
+          for (let i=-1;i<=1;i++) box(px+i*6,y-16-(reducedMotion?0:(time*19+i*5)%10),3,3,'#beef69');
+        } else {
+          const radius=reducedMotion ? 26 : 15+Math.floor((.8-run.petPulse)*28);
+          const color=pet==='husky'?'#96e4ff':'#ffdc79';
+          for (const side of [-1,1]) for (let i=-3;i<=3;i++) {
+            box(x+side*(radius-Math.abs(i)*2),y-15+i*4,3,4,color);
+          }
+        }
+      }
       if (mist) {
         const [x,y]=coordinates(item);
         ctx.globalAlpha=mist*.85;
@@ -1488,6 +1505,9 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
           const crown = item.enraged ? '#ff9576' : '#ffc578';
           box(pos.x-5,pos.y-12,10,2,crown);
           for (const dx of [-5,-1,3]) box(pos.x+dx,pos.y-15,2,3,crown);
+        }
+        if (item.poisonTicks) {
+          for(let i=0;i<item.poisonTicks;i++) box(pos.x-8+i*6,pos.y-(boss?21:14),4,4,'#bcec78');
         }
         if (item.fleeing) {
           const x = pos.x + (boss ? 19 : 0);

@@ -5,6 +5,32 @@ export const companions = {
   beagle:{name:'Hummer',portrait:'beagleFace'},
   demon:{name:'Lord Gary',portrait:'demonFace'},
 };
+export const petGoals=[0,12,36];
+export const petSkills={
+  husky:{name:'Guard Bark',effect:n=>'Scatter nearby enemies and gain '+n+' shield.'},
+  beagle:{name:'Treasure Howl',effect:n=>'Scatter nearby enemies and shake loose '+(2*n)+' gold.'},
+  demon:{name:'Royal Poop',effect:n=>'Poison one enemy for '+(n+1)+' damage per second for 3 seconds.'}
+};
+export function petProgress(saved) {
+  const result={};
+  for (const id of Object.keys(companions)) {
+    const entry=saved?.[id];
+    const xp=Number.isSafeInteger(entry?.xp) && entry.xp>=0 ? entry.xp : 0;
+    const rank=Number.isInteger(entry?.rank) && entry.rank>0 && xp>=petGoals[entry.rank-1] ? entry.rank : 0;
+    result[id]={xp,rank};
+  }
+  return result;
+}
+export function trainPet(profile) {
+  const pet=profile.training[profile.pet];
+  if (!(pet.xp>=petGoals[pet.rank])) return false;
+  pet.rank++;
+  return true;
+}
+function earnPetXp(profile,run,cleared) {
+  const pet=profile.training?.[run.petSkill?.id ?? profile.pet];
+  if (pet) pet.xp+=cleared;
+}
 const classes = ['knight','amazon','barbarian','necromancer'];
 // Branch order is part of the save format. Each class earns its own XP.
 export const masteryCosts=[10,25,50];
@@ -474,6 +500,7 @@ export function finishRun(profile,run,random = Math.random) {
   collectDrops(profile,run);
   const cleared=Math.max(0,run.floor-1,run.checkpoint?.floor ?? 0);
   profile.forgeXp += cleared;
+  earnPetXp(profile,run,cleared);
   if (run.phase==='lost' && classes.includes(run.classId)) {
     run.masteryEarned=masteryGain(cleared+1);
     profile.mastery[run.classId].xp+=run.masteryEarned;
@@ -505,6 +532,7 @@ export function forfeitRun(profile,run) {
   if (checkpoint.floor) {
     collectDrops(profile,{...run,drops});
     profile.forgeXp+=checkpoint.floor;
+    earnPetXp(profile,run,checkpoint.floor);
     if (classes.includes(run.classId)) profile.mastery[run.classId].xp+=masteryGain(checkpoint.floor+1);
   }
   run.forfeitSettled=true;
@@ -549,7 +577,7 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const {xp,ranks}=saved?.mastery?.[owner]??{};
     mastery[owner]={xp:Number.isSafeInteger(xp) && xp>=0 ? xp : 0,ranks:masteryRanks(owner,ranks)};
   }
-  const profile = {version:3,mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
+  const profile = {version:3,training:petProgress(saved?.training),mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   // The old claim flag was also set for legitimate owners. Never delete on load.
   if (copies['karl-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {
     profile.canReturnKarl=true;

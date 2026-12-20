@@ -1,4 +1,4 @@
-import {catalog,readProfile} from './armory.mjs';
+import {catalog,readProfile,petProgress} from './armory.mjs';
 import {enemyType,HERO_CLASSES,BOSS_INTERVAL,floorRecord,restore,snapshot} from './game.mjs';
 
 export const sizeLimit=2*1024*1024;
@@ -33,11 +33,17 @@ function validate(data) {
   inspect(data);
   validateRecord(data);
   const p=data.profile;
+  // Backups exported before kennel training have no pet XP.
+  if (p.training===undefined) p.training=petProgress();
   check(p.version===3 && same(p,readProfile(p)));
   check([data.camp,data.autoRoll,data.autoShop,data.autoReplay,data.autoSalvage].every(v=>typeof v==='boolean'));
   check([1,1.5,2].includes(data.speed) && count(data.autoRuns) && [0,1,2,3].includes(data.autoSalvageTier));
   const r=data.run;
   if (r===null) return;
+  if (r.petSkill) {
+    const {id,rank,used}=r.petSkill;
+    check(id===p.pet && rank===p.training[id].rank && typeof used==='boolean');
+  }
   check(!data.camp && hero(r.classId) && count(r.floor) && r.floor>0 && r.floor<=10000);
   check(['running','lost','shop','encounter','skill'].includes(r.phase));
   check(Number.isSafeInteger(r.seed) && position(r.hero) && typeof r.message==='string');

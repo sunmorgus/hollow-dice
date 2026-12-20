@@ -1,6 +1,6 @@
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
-import { returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, classBonuses, masteryCosts, masteryPaths, masteryGain, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene } from './art.mjs';
@@ -49,6 +49,8 @@ const profile = readProfile(stored?.profile,Math.random,floorRecord(stored ?? {}
 if (!profile.lastClass && stored?.run && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
   profile.lastClass = stored.run.classId;
 }
+// Runs saved before kennel training keep their companion without gaining a free cast.
+run.petSkill ??= {id:profile.pet,rank:0,used:false};
 let storageFailed = false;
 bank(profile,run);
 // Preserve existing players’ coupled automation choices when migrating older saves.
@@ -623,6 +625,11 @@ function render(remaining = enemiesLeft(run)) {
     byId('overlay-copy').textContent = `${run.kills} defeated · ${run.loot} chests · +${run.gold} gold · ${profile.gold} in wallet`;
     const rank=forgeRank(profile);
     byId('overlay-copy').append(node('br'),`Forge ${rank.level} · +${Math.max(run.floor-1,run.checkpoint?.floor ?? 0)} XP`+(rank.goal ? ` · ${profile.forgeXp}/${rank.goal}` : ' · Max rank'));
+    const earned=Math.max(run.floor-1,run.checkpoint?.floor ?? 0);
+    if (earned && run.petSkill) {
+      const pet=profile.training[profile.pet];
+      byId('overlay-copy').append(node('br'),companions[profile.pet].name+' +'+earned+' XP'+(pet.xp>=petGoals[pet.rank]?' · Train at kennel':''));
+    }
     if(run.masteryEarned) byId('overlay-copy').append(node('br'),'+'+run.masteryEarned+' '+heroClass(run.classId).name+' mastery XP');
     if (run.autoSalvaged?.count) {
       const {count,gold,scrap}=run.autoSalvaged;
@@ -778,6 +785,8 @@ function visitCamp(room,itemId=null) {
   if (hub) {
     const {ranks,xp}=profile.mastery[selectedClass];
     byId('training-ready').textContent=ranks.some(n=>xp>=masteryCosts[n]) ? 'Train now' : '';
+    const training=profile.training[profile.pet];
+    byId('pet-ready').textContent=training.xp>=petGoals[training.rank] ? 'Train now' : '';
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
     byId('party').textContent=name+' · '+companions[profile.pet].name;
   } else if (room==='skills') {
@@ -867,11 +876,36 @@ for (const [choice,lines] of Object.entries(coleReplies)) {
   });
 }
 
+byId('pet-train').addEventListener('click',()=>{
+  if (!trainPet(profile)) return;
+  persist();
+  renderPet();
+  byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' :
+    companions[profile.pet].name+' learned '+petSkills[profile.pet].name+' '+profile.training[profile.pet].rank+'!';
+});
+
 function renderPet() {
+  const {xp,rank}=profile.training[profile.pet];
+  const skill=petSkills[profile.pet];
+  const goal=petGoals[rank];
+  const max=rank===petGoals.length;
+  byId('pet-skill').textContent=skill.name;
+  byId('pet-rank').textContent=rank ? 'Rank '+rank+' / 3' : 'Untrained';
+  byId('pet-effect').textContent=skill.effect(rank || 1);
+  byId('pet-fill').style.width=(goal ? Math.min(100,100*xp/goal) : 100)+'%';
+  byId('pet-xp').textContent=xp+(goal?' / '+goal:'')+' XP'+(max?' · Max rank':'');
+  byId('pet-next').textContent=rank && !max ? 'Next rank · '+skill.effect(rank+1) : '';
+  const train=byId('pet-train');
+  train.hidden=max;
+  train.disabled=xp<goal;
+  train.textContent=!rank ? 'Teach for free' : xp<goal ? (goal-xp)+' XP to rank '+(rank+1) : 'Train rank '+(rank+1);
+
   const scene = byId('camp-view');
   drawCamp(scene,selectedClass,profile.pet);
   scene.setAttribute('aria-label','Your hero and '+companions[profile.pet].name+' by the campfire');
   for (const button of byId('pets').children) {
+    const pet=profile.training[button.dataset.pet];
+    button.lastChild.textContent='Rank '+pet.rank+(pet.xp>=petGoals[pet.rank]?' · Ready':'');
     button.setAttribute('aria-pressed',String(button.dataset.pet===profile.pet));
   }
 }
@@ -883,7 +917,7 @@ for (const [id,pet] of Object.entries(companions)) {
   face.width = face.height = 112;
   face.setAttribute('aria-hidden','true');
   drawClassPortrait(face,pet.portrait);
-  button.append(face,node('span',pet.name));
+  button.append(face,node('span',pet.name),node('small'));
   button.addEventListener('click',()=>{
     if (profile.pet===id) return;
     profile.pet = id;
@@ -1586,7 +1620,7 @@ byId('restart').addEventListener('click',() => {
   const secured=checkpoint.floor
     ? `Boss checkpoint: floor ${checkpoint.floor}. Keep ${checkpoint.gold} gold, ${checkpoint.drops} gear drops and ${checkpoint.floor} forge XP${masteryGain(checkpoint.floor+1) ? ' plus '+masteryGain(checkpoint.floor+1)+' mastery XP' : ''}. `
     : 'No boss defeated yet. ';
-  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. Materials and workshop upgrades reset.${recordLoss}`;
+  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. ${companions[profile.pet].name} keeps ${checkpoint.floor} pet XP and loses ${loss.forgeXp}. Materials and workshop upgrades reset.${recordLoss}`;
   reset.showModal();
 });
 byId('confirm').addEventListener('click',event => {

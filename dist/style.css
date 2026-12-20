@@ -858,3 +858,18 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #backup-items li {padding:4px 0}
 #backup-status {color:#ffd69a}
 #backup-status:empty {display:none}
+
+#pet-ready {color:#9ff3cc}
+#pet-ready:empty,#pet-next:empty {display:none}
+#pets small {color:var(--muted);font-size:.75rem}
+#pets button[aria-pressed=true] small {color:#a6eac4}
+#pet-training {padding:12px;border:2px solid #906849;background:linear-gradient(#302838,#211e2c);line-height:1.4;font-size:.875rem;text-align:left}
+.pet-heading {display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap;color:var(--muted)}
+#pet-skill {color:var(--gold);font-size:1rem}
+#pet-rank,#pet-xp {color:#a6eac4}
+#pet-progress {height:8px;margin:9px 0 4px}
+#pet-fill {background:linear-gradient(#a5e7bf 0 40%,#56a78b 40%)}
+#pet-effect,#pet-next,#pet-training small {display:block;margin-top:7px}
+#pet-next,#pet-training small {color:var(--muted)}
+#pet-training small {font-size:.8125rem}
+#pet-train {width:100%;margin-top:10px}
