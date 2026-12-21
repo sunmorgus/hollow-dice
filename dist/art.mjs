@@ -1231,6 +1231,31 @@ function effectImage(text,color) {
   return image;
 }
 
+// Combat labels share the same floating-text layer. Reserve a rectangle for
+// each label so simultaneous damage, elemental effects and nearby hits remain legible.
+export function combatTextPlacement(occupied,x,y,w,h,width,height) {
+  const scale=Math.min(1,(width-4)/w,(height-4)/h);
+  if (!(scale>0)) return null;
+  w=Math.max(1,Math.floor(w*scale));
+  h=Math.max(1,Math.floor(h*scale));
+  const gap=2;
+  const clampX=n=>Math.max(gap,Math.min(width-w-gap,Math.round(n)));
+  const clampY=n=>Math.max(gap,Math.min(height-h-gap,Math.round(n)));
+  const left=clampX(x-w/2),top=clampY(y);
+  const fits=r=>!occupied.some(o=>r.x<o.x+o.w+gap && r.x+r.w+gap>o.x &&
+    r.y<o.y+o.h+gap && r.y+r.h+gap>o.y);
+  const ys=[...new Set([top,...occupied.flatMap(o=>[clampY(o.y-h-gap),clampY(o.y+o.h+gap)])])]
+    .sort((a,b)=>Math.abs(a-top)-Math.abs(b-top)||a-b);
+  const xs=[...new Set([left,...occupied.flatMap(o=>[clampX(o.x-w-gap),clampX(o.x+o.w+gap)])])]
+    .sort((a,b)=>Math.abs(a-left)-Math.abs(b-left)||a-b);
+  // Keep text horizontally centered above its subject whenever possible.
+  for (const px of xs) for (const py of ys) {
+    const rect={x:px,y:py,w,h};
+    if (fits(rect)) {occupied.push(rect);return rect;}
+  }
+  return null; // Extremely crowded frames cannot fit another readable label.
+}
+
 function lightingLayer(canvas,shade) {
   const radius = Math.ceil(Math.max(canvas.width,canvas.height)*.64);
   const cached = lightingLayers.get(canvas);
@@ -1694,6 +1719,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       } else prop(ctx,'soul',x,y-13);
     }
   }
+  const combatLabels=[];
   for (const effect of run.effects) {
     if (!visible(effect)) continue;
     const [x,y] = coordinates(effect);
@@ -1710,7 +1736,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     if (!image) continue;
     ctx.globalAlpha = Math.min(1,effect.time*4);
     const top = y-41-(.72-effect.time)*27;
-    ctx.drawImage(image,Math.round(x-image.width/2),Math.round(top-18));
+    const rect=combatTextPlacement(combatLabels,x,top-18,image.width,image.height,width,height);
+    if (rect) ctx.drawImage(image,rect.x,rect.y,rect.w,rect.h);
   }
   ctx.globalAlpha = 1;
 }
