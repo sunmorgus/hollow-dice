@@ -6,7 +6,7 @@ function frame(time) {
   const ctx={fillStyle:'',clearRect:(...r)=>calls.push(['clear',...r]),
     fillRect(...r){calls.push([this.fillStyle,...r])}};
   drawCampAmbient(ctx,time);
-  assert.deepEqual(calls[0],['clear',0,0,240,290]);
+  assert.deepEqual(calls[0],['clear',0,0,240,352]);
   assert(calls.slice(1).every(([,x,y,w,h])=>[x,y,w,h].every(Number.isInteger)&&w>0&&h>0));
   return calls.slice(1);
 }
@@ -16,7 +16,7 @@ assert.notDeepEqual(first,next);
 const region=(paint,x1,y1,x2,y2)=>paint.filter(([,x,y,w,h])=>x+w>x1&&x<x2&&y+h>y1&&y<y2);
 for(const [name,bounds] of [
   ['hero flag',[120,12,138,25]],['skills flag',[48,190,67,205]],
-  ['chimney',[20,34,58,79]],['lantern',[78,93,91,113]],['campfire',[105,145,135,184]]
+  ['chimney',[20,34,58,79]],['lantern',[78,93,91,113]],['campfire',[105,145,135,184]],['cabin chimney',[144,240,164,267]],['cabin lantern',[85,305,98,322]]
 ]) {
   assert.notDeepEqual(region(first,...bounds),region(next,...bounds),name+' must animate');
 }
@@ -24,5 +24,5 @@ const clouds=paint=>paint.filter(([color])=>color==='#51445fba');
 assert.equal(clouds(first).length,0);
 assert(clouds(frame(12)).length>0);
 assert.equal(clouds(frame(40)).length,0);
-assert(first.length<800,'ambient layer should be much cheaper than repainting the full map');
+assert(first.length<1000,'ambient layer should be much cheaper than repainting the full map');
 console.log('Pixel-aligned camp flags, chimney smoke, lanterns, fire and intermittent cloud passed');

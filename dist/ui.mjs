@@ -7,7 +7,7 @@ import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
-import {drawCampAmbient,drawGamblerTent} from './camp.mjs';
+import {drawCampAmbient} from './camp.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs';
 import {startGamble,gamblerRoll,gamblerStand} from './gambler.mjs';
 
@@ -1220,7 +1220,7 @@ function visitCamp(room,itemId=null) {
   classPicker.classList.toggle('in-tent',room==='hero');
   const hub=room==='hub', hero=room==='hero', smith=room==='smith';
   const name=heroClass(selectedClass).name;
-  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : room==='gambler' ? "Nathan’s Gambling Tent" : "Cole's Kennel";
+  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : room==='gambler' ? "Nathan’s Gambling Cabin" : "Cole's Kennel";
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-menu-button').hidden=!hub;
@@ -1244,7 +1244,6 @@ function visitCamp(room,itemId=null) {
     const training=profile.training[profile.pet];
     byId('pet-ready').textContent=training.xp>=petGoals[training.rank] ? 'Train now' : '';
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
-    drawGamblerTent(byId('gambler-tent-icon').getContext('2d'));
     syncCampAnimation(true);
     byId('party').textContent=name+' · '+companions[profile.pet].name;
   } else if (room==='skills') {

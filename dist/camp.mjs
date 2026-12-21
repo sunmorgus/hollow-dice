@@ -40,7 +40,7 @@ export function drawClearing(ctx,hero,pet) {
     }
   }
   // Dusk skyline and the wooded perimeter.
-  box(0,0,240,290,'#23383c');
+  box(0,0,240,352,'#23383c');
   ['#18182f','#2d2444','#493358','#79415d','#ae5856','#e5865c'].forEach((c,i)=>box(0,7*i,240,7,c));
   for(let i=0;i<74;i++) box(rand(240),rand(29),1,1,i%3?sun:cream);
   oval(181,18,11,11,sun);oval(177,14,10,10,'#493358');
@@ -49,13 +49,13 @@ export function drawClearing(ctx,hero,pet) {
     box(x,y,1,53-y,'#392d49');
   }
   for(let x=-5;x<250;x+=6) pine(x,60+rand(12),27+rand(16));
-  for(let y=60;y<291;y+=9) for(const x of [rand(23),239-rand(23)]) pine(x,y,32+rand(22));
+  for(let y=60;y<353;y+=9) for(const x of [rand(23),239-rand(23)]) pine(x,y,32+rand(22));
   for(let i=0;i<1850;i++) {
-    const x=rand(240),y=58+rand(232);
+    const x=rand(240),y=58+rand(294);
     box(x,y,1+rand(4),1,['#365348','#192738','#293f48','#406050'][rand(4)]);
   }
   // Well-worn paths meet in a ring of flagstones.
-  for(const [u,v] of [[120,65],[48,134],[193,134],[48,247],[193,247],[120,296]]) {
+  for(const [u,v] of [[120,65],[48,134],[193,134],[48,247],[193,247],[120,348]]) {
     for(let i=0;i<=100;i++) {
       const x=120+(u-120)*i/100,y=178+(v-178)*i/100;
       oval(x,y,9+rand(4),6,'#45343f');
@@ -184,14 +184,63 @@ export function drawClearing(ctx,hero,pet) {
     box(x-3,y-38,7,9,cream);oval(x,y-27,7,7,cream);oval(x,y-26,5,4,'#9e55ab');
     box(x-4,y-39,9,2,oak);lantern(x-15,y-15);
   }
+  // Nathan's log cabin sits at the south end of the central path.
+  function gamblingCabin(x,y) {
+    oval(x,y,39,7,ink);
+    // Stone foundation, stacked horizontal logs, and pale cut log ends.
+    box(x-31,y-33,63,34,ink);
+    box(x-30,y-4,61,5,'#68606b');
+    for(let i=0;i<7;i++) {
+      const v=y-33+i*4;
+      box(x-30,v,61,3,i%2?'#8b5540':'#ac7149');
+      box(x-28,v,57,1,'#d49560');
+      for(const side of [-1,1]) {
+        const u=x+side*30;
+        box(u-2,v,5,4,'#5b3535');box(u-1,v,3,3,'#e1a56c');
+        box(u,v+1,1,1,'#9c6448');
+      }
+      box(x-17+(i%3)*10,v+2,7,1,'#82503b');
+    }
+    // Tall masonry chimney, a gabled shingle roof, and a broad eave.
+    box(x+22,y-58,11,26,ink);box(x+24,y-56,7,23,'#75606c');
+    for(let i=0;i<5;i++) box(x+23,y-55+i*4,9,1,'#493c4b');
+    box(x+20,y-59,15,4,'#413847');box(x+21,y-59,13,1,'#a08788');
+    for(let i=0;i<=24;i++) {
+      const w=2+Math.floor(i*1.4),v=y-55+i;
+      box(x-w-2,v,w*2+5,3,ink);
+      box(x-w,v,w*2+1,1,i%5===0?'#826b91':'#523b64');
+      box(x-w,v,3,1,'#b18baf');box(x+w-2,v,3,1,'#3c294e');
+      for(let j=-w+5+(i%5===0?0:3);j<w;j+=8) box(x+j,v,1,1,'#6a537c');
+    }
+    box(x-36,y-31,73,3,ink);box(x-34,y-31,69,1,'#c38a67');
+    // Ivory dice sign on the blue-purple gable.
+    box(x-12,y-46,25,12,ink);box(x-11,y-45,23,10,'#733f4d');
+    for(const [u,face] of [[x-8,2],[x+2,3]]) {
+      box(u,y-44,7,7,'#ecd5a5');box(u+1,y-43,1,1,ink);box(u+5,y-39,1,1,ink);
+      if(face===3) box(u+3,y-41,1,1,ink);
+    }
+    // Warm windows, a planked door, and entrance steps.
+    for(const side of [-1,1]) {
+      const u=x+side*19;
+      box(u-6,y-25,13,16,ink);box(u-4,y-23,9,11,sun);
+      box(u,y-23,1,11,wood);box(u-4,y-18,9,1,wood);
+      box(u-7,y-10,15,2,'#d49b65');glow(u,y-17,11);
+    }
+    box(x-9,y-26,19,27,ink);box(x-7,y-24,15,23,'#58384a');
+    for(let i=0;i<3;i++) box(x-6+i*5,y-23,1,21,'#8c5f68');
+    box(x-7,y-5,15,1,'#ae805d');box(x+4,y-12,2,2,sun);
+    box(x-11,y,23,3,'#795748');box(x-14,y+3,29,3,'#ac7956');
+    lantern(x-29,y-11);lantern(x+29,y-11);
+  }
   tent(120,68,false);
   lodge(48,135,false);lodge(192,135,true);
   tent(48,247,true);greenhouse(192,247);
+  gamblingCabin(120,324);
   for(const x of [83,157]) {
     box(x,104,3,17,wood);lantern(x+1,103);
     box(x,226,3,17,wood);lantern(x+1,225);
   }
-  for(const x of [0,17,33,207,223,239]) pine(x,298,25+rand(14));
+  for(const x of [0,17,33,207,223,239]) pine(x,360,25+rand(14));
   // Ring of stones around the fire, flanked by the current party.
   glow(120,179,34);
   for(let i=0;i<12;i++) {
@@ -214,7 +263,7 @@ export function drawClearing(ctx,hero,pet) {
 export function drawCampAmbient(ctx,elapsed=0) {
   // Let the campsite breathe: keep the paint cadence but slow ambient motion.
   const t=elapsed*.7;
-  ctx.clearRect(0,0,240,290);
+  ctx.clearRect(0,0,240,352);
   ctx.imageSmoothingEnabled=false;
   const box=(x,y,w,h,c)=>{
     if (w<=0 || h<=0) return;
@@ -262,10 +311,18 @@ export function drawCampAmbient(ctx,elapsed=0) {
     if (p<.7) box(x-Math.floor(r/2),y-1,r,1,'#e0c6cd'+opacity);
   }
 
+  // Nathan's chimney smoke rises above his cabin.
+  for (let i=0;i<5;i++) {
+    const p=(t*.33+i/5)%1;
+    const x=147+p*12+Math.sin(p*6+i)*2,y=263-p*22;
+    const r=2+Math.floor(p*4);
+    const opacity=Math.round((1-p)*132).toString(16).padStart(2,'0');
+    oval(x,y,r,Math.max(1,Math.floor(r*.58)),'#c3a4b5'+opacity);
+  }
   // Warm, staggered pulses from the lanterns and lodge windows.
   const lamps=[[93,61],[147,61],[21,240],[75,240],[177,232],
-    [84,103],[158,103],[84,225],[158,225]];
-  const windows=[[24,120],[72,120],[168,120],[216,120]];
+    [84,103],[158,103],[84,225],[158,225],[91,313],[149,313]];
+  const windows=[[24,120],[72,120],[168,120],[216,120],[101,307],[139,307]];
   for (const [i,[x,y]] of [...lamps,...windows].entries()) {
     const pulse=(Math.sin(t*2.6+i*1.79)+1)/2;
     const r=5+Math.round(pulse*4);
@@ -297,24 +354,4 @@ export function drawCampAmbient(ctx,elapsed=0) {
     const opacity=Math.round((1-p)*220).toString(16).padStart(2,'0');
     box(x,y,1,p<.4?2:1,'#ffd17b'+opacity);
   }
-}
-
-// Small pixel-art entrance in the camp's destination row.
-export function drawGamblerTent(ctx) {
-  const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
-  ctx.clearRect(0,0,64,44);
-  box(3,39,58,4,'#151326');box(8,37,48,3,'#33243b');
-  box(31,3,2,11,'#d0a169');box(33,4,11,6,'#b5659a');box(36,5,5,2,'#f9c87d');
-  for(let y=10;y<=37;y++){
-    const w=Math.floor((y-10)*.9);
-    const x=32-w;
-    box(x-2,y,w*2+5,1,'#181522');
-    box(x,y,w*2+1,1,'#57315f');box(x,y,w,1,'#99517b');
-    for(const k of [-2,-1,1,2]) box(32+Math.round(w*k/3),y,Math.max(1,Math.floor(w/7)),1,'#dba36a');
-    if(y>=22){const d=Math.floor((y-22)*.54);box(32-d-2,y,2*d+5,1,'#f0c17b');box(32-d,y,2*d+1,1,'#211b29')}
-  }
-  for(const x of [17,47]){
-    box(x-2,30,5,7,'#372432');box(x-1,31,3,4,'#f8d383');box(x-3,36,7,1,'#d78b56');
-  }
-  box(28,15,8,8,'#3f2d43');box(29,16,6,6,'#efd5a2');box(30,17,1,1,'#604150');box(33,20,1,1,'#604150');box(31,18,1,1,'#604150');
 }

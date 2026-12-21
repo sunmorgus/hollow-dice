@@ -670,14 +670,14 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #camp-back {position:sticky;top:0;z-index:3;margin-bottom:9px;font-size:.85rem}
 #party {text-align:center;color:var(--ink);margin:8px 0;font-size:.92rem}
 .camp-map {
-  position:relative;width:min(100%,calc((var(--safe-height) - 188px) * .8276));min-width:min(100%,286px);
-  margin:auto;aspect-ratio:240/290;container-type:inline-size;
+  position:relative;width:min(100%,calc((var(--safe-height) - 160px) * .6818));min-width:min(100%,286px);
+  margin:auto;aspect-ratio:240/352;container-type:inline-size;
   box-shadow:0 0 0 2px #131421,0 0 0 3px #5f5a54;overflow:hidden;
 }
 #clearing,#camp-ambient {position:absolute;inset:0;pointer-events:none}
 #camp-hub .camp-map .place {
   position:absolute;display:flex;align-items:flex-end;justify-content:center;
-  width:41%;height:27%;padding:0;border:none;box-shadow:none;background:transparent;
+  width:41%;height:22.24%;padding:0;border:none;box-shadow:none;background:transparent;
   font-size:clamp(.72rem,3.6cqi,1rem);opacity:1;
 }
 .place span {
@@ -690,15 +690,6 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .place small {display:block;font-size:.8em;color:#acaec3;margin-top:2px}
 .place:is(:hover,:focus-visible):enabled span {border-color:#fff5bb;color:#fff7ca;transform:translateY(-2px)}
 .place:enabled:active span {transform:translateY(1px)}
-.camp-destination {
-  display:flex;align-items:center;justify-content:flex-start;gap:10px;width:min(100%,340px);margin:9px auto 0;
-  min-height:58px;padding:5px 10px;background:#302533;border:2px solid #b38b68;color:#f4e4ff;
-  box-shadow:0 2px 0 #161525,inset 0 0 0 2px #1d1928;text-align:left;
-}
-.camp-destination canvas {width:64px;height:44px;flex:none;image-rendering:pixelated}
-.camp-destination span {flex:1;color:#ffe0a2;font-weight:700;font-size:.9rem;line-height:1.25}
-.camp-destination small {display:block;color:#c5b6cb;font-weight:400;font-size:.73rem;margin-top:3px}
-.camp-destination b {color:#e7b679;font-size:1.4rem}
 .gambler-card {display:grid;grid-template-columns:min(40%,144px) 1fr;gap:10px;align-items:center;padding:8px;margin-bottom:8px;border:2px solid #9271ae;background:#171729;line-height:1.35}
 .gambler-card img {display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;image-rendering:pixelated;border:2px solid #a27758}
 .gambler-card strong {display:block;color:#ffce79;font-size:1.15rem}
@@ -724,11 +715,12 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .gambler-payouts {margin-top:10px;padding:9px;border:1px solid #62554a;background:#171729;color:var(--muted);font-size:.82rem;line-height:1.35}
 .gambler-payouts summary {color:var(--gold);cursor:pointer}
 .gambler-payouts p {margin:6px 0 0}
-#visit-hero {top:3%;left:29.5%}
-#visit-smith,#visit-kennel {top:27%}
+#visit-hero {top:2.47%;left:29.5%}
+#visit-smith,#visit-kennel {top:22.24%}
 #visit-smith,#visit-skills {left:1%}
 #visit-kennel,#visit-garden {right:1%}
-#visit-skills,#visit-garden {bottom:4%}
+#visit-skills,#visit-garden {top:56.85%}
+#camp-hub .camp-map #visit-gambler {top:76%;left:32%;width:36%;height:22%;z-index:1}
 #back-classes,.forge-link {margin-top:6px;font-size:.8rem}
 #kennel-room #pets button {flex-direction:column;font-size:.8rem}
 #kennel-room #pets canvas {width:min(64px,90%);height:auto}
@@ -1113,7 +1105,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .tent-info .item-title canvas {width:42px;height:42px}
 .in-tent #compare :is(.item-controls button,.forge-link) {font-size:.8rem;min-height:44px;white-space:normal}
 .in-tent #camp-status {font-size:.8rem}
-.camp-map {width:min(100%,calc((var(--safe-height) - 222px) * .8276))}
+.camp-map {width:min(100%,calc((var(--safe-height) - 178px) * .6818))}
 #camp .place span {overflow-wrap:anywhere}
 #equipment :is(dt,dd),#shop :is(dt,dd),#equipment .found-gear {overflow-wrap:anywhere;min-width:0}
 #menu-close,#leave-shop,#camp-menu-close {width:100%}

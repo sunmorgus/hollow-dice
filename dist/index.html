@@ -133,7 +133,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 174</small>
+    <small class="build-version">Web · 175</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -324,18 +324,15 @@
       <div id="camp-content">
       <div id="camp-hub">
         <div class="camp-map">
-          <canvas id="clearing" width="240" height="290" aria-hidden="true"></canvas>
-          <canvas id="camp-ambient" width="240" height="290" aria-hidden="true"></canvas>
+          <canvas id="clearing" width="240" height="352" aria-hidden="true"></canvas>
+          <canvas id="camp-ambient" width="240" height="352" aria-hidden="true"></canvas>
           <button class="place" id="visit-hero"><span>Hero’s tent</span></button>
           <button class="place" id="visit-smith"><span>Aiden’s forge</span></button>
           <button class="place" id="visit-kennel"><span>Cole's Kennel<small id="pet-ready"></small></span></button>
           <button class="place" id="visit-skills"><span>Riley's Skill Mastery<small id="training-ready"></small></span></button>
           <button class="place" id="visit-garden"><span>Natalie's Greenhouse</span></button>
+          <button class="place" id="visit-gambler" type="button"><span>Nathan’s Cabin</span></button>
         </div>
-        <button class="camp-destination" id="visit-gambler" type="button">
-          <canvas id="gambler-tent-icon" width="64" height="44" aria-hidden="true"></canvas>
-          <span>Nathan’s Gambling Tent<small>Dice blackjack · 21</small></span><b aria-hidden="true">›</b>
-        </button>
         <div id="party"></div>
       </div>
       <div id="gambler-room" hidden>
@@ -502,7 +499,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 174</small>
+    <small class="build-version">Web · 175</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
