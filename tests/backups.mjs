@@ -17,7 +17,7 @@ const run=startRun(123,'amazon',profile);
 Object.assign(run,{gold:32,drops:['iron','wind'],autoRoll:true});
 bank(profile,run);
 function save(r) {
-  return JSON.stringify({...camp,run:snapshot(r),camp:false,autoRuns:7,recordBeforeRun:record});
+  return JSON.stringify({...camp,run:snapshot(r),camp:false,autoRuns:7,lastRunFloor:6,recordBeforeRun:record});
 }
 const active=save(run);
 const file=await encodeBackup(active);
@@ -40,6 +40,7 @@ for (let i=0;i<2;i++) {
   bank(data.profile,resumed);
   assert.equal(data.profile.gold,132);
   assert.equal(data.autoRuns,7);
+  assert.equal(data.lastRunFloor,6);
   assert.deepEqual(data.classBests,{knight:7,amazon:5});
   assert.deepEqual(data.run,JSON.parse(active).run);
   resumed.phase='lost';

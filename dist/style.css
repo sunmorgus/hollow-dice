@@ -151,6 +151,7 @@ button:disabled {opacity:.48;cursor:default}
 }
 .floor .auto-count {grid-column:1 / -1;font-size:.75rem;line-height:1.1;overflow-wrap:anywhere}
 .auto-count b {color:var(--gold)}
+#last-run-stat[hidden] {display:none}
 .life strong {color:var(--ink)}
 .defense strong {color:#a3cde4}
 .defense .meter {border-color:#668aa0}
@@ -485,15 +486,14 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 
 .dungeon-controls {
   position:absolute;bottom:8px;left:8px;right:8px;
-  display:flex;align-items:center;gap:5px;pointer-events:none;
+  display:flex;justify-content:center;align-items:center;pointer-events:none;
 }
 .dungeon-controls button {pointer-events:auto}
-#auto-roll {position:static;flex:none;font-size:.8rem;white-space:nowrap}
 .auto-roll[aria-pressed="false"] {border-color:var(--gold);color:var(--gold)}
+.dungeon-top {position:absolute;top:9px;left:9px;right:9px;display:flex;align-items:flex-start;gap:6px;pointer-events:none}
 #skill-banner:not([hidden]) {
-  position:absolute;top:10px;left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:12px;pointer-events:none;
-  width:max-content;max-width:calc(100% - 20px);padding:7px 16px;
+  display:flex;align-items:center;gap:8px;pointer-events:none;
+  width:max-content;max-width:54%;padding:6px 10px;min-width:0;overflow-wrap:anywhere;
   background:linear-gradient(#292e42,#131724);border:2px solid var(--skill);
   box-shadow:inset 0 0 0 3px #101521,0 4px #080913aa;
   clip-path:var(--cut);line-height:1.35;text-shadow:2px 2px #090d17;
@@ -504,7 +504,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #skill-die span {width:5px;height:5px}
 @media (prefers-reduced-motion:no-preference) {
   #skill-banner:not([hidden]) {animation:skill-in .2s ease-out}
-  @keyframes skill-in {from {top:-12px;opacity:0}}
+  @keyframes skill-in {from {transform:translateY(-12px);opacity:0}}
 }
 
 #camp-view {height:auto;margin:8px 0;border:2px solid #9a7053}
@@ -939,7 +939,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #pack-list [data-restricted=true] {opacity:.55;filter:grayscale(.85)}
 
 #depth-label:not([hidden]){
-  position:absolute;bottom:9px;right:9px;max-width:calc(100% - 154px);
+  margin-left:auto;max-width:44%;min-width:0;overflow-wrap:anywhere;
   pointer-events:none;text-align:right;background:#0b0b18df;color:#f6d290;
   padding:5px 9px;border-right:3px solid currentColor;line-height:1.24;
   font-size:clamp(.68rem,2.8vw,.84rem)
@@ -988,7 +988,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 
 
 /* Centered potion belt over the dungeon, independent of Auto Roll. */
-.potion-belt:not([hidden]) {position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;gap:4px;align-items:center}
+.potion-belt:not([hidden]) {display:flex;gap:4px;align-items:center}
 .potion-slot {
   position:relative;display:grid;place-items:center;flex:none;
   width:48px;height:44px;min-height:44px;padding:2px 5px;text-transform:none;
@@ -1005,18 +1005,14 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   border:1px solid currentColor;min-width:17px;text-align:center
 }
 .potion-slot:disabled {opacity:.65}
-#depth-label:not([hidden]) {max-width:calc(50% - 90px)}
 @media(max-width:600px) {
-  #depth-label:not([hidden]) {bottom:58px;max-width:calc(100% - 18px)}
-  #auto-roll {font-size:.72rem;padding-inline:6px}
-  .dungeon-controls {gap:4px}
+  #skill-banner:not([hidden]) {font-size:.72rem;gap:5px;padding:5px 6px}
+  #skill-name {font-size:.82rem}
+  #skill-die {width:30px;height:30px;padding:4px;gap:1px}
+  #skill-die span {width:4px;height:4px}
   .potion-belt:not([hidden]) {gap:3px}
   .potion-slot {width:44px;min-width:44px;padding:2px}
 }
 
-@media(max-width:420px) {
-  #auto-roll {transform:translateY(-50px)}
-  #depth-label:not([hidden]) {max-width:calc(100% - 130px)}
-}
 
 .build-version {display:block;margin-top:8px;text-align:center;color:#c7ac77;font:0.75rem/1.25 var(--pixel)}

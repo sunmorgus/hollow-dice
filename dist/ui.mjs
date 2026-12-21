@@ -82,6 +82,7 @@ let screen = run.phase === 'lost' ? 'lost' : stored?.run ? 'play' : 'ready';
 let offlineAt = Number.isSafeInteger(stored?.offlineAt) ? stored.offlineAt : null;
 let autoRuns = automation.replay && stored?.run && Number.isSafeInteger(stored.autoRuns)
   ? Math.max(0,stored.autoRuns) : 0;
+let lastRunFloor = automation.replay && stored?.run && Number.isSafeInteger(stored.lastRunFloor) && stored.lastRunFloor>0 ? stored.lastRunFloor : null;
 let record = floorRecord(stored ?? {});
 if (!stored?.classBests && stored?.run && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
   record = floorRecord(record,stored.run);
@@ -145,7 +146,7 @@ function persist() {
     offlineAt = offlineEligible() ? Date.now() : null;
     localStorage.setItem(key,JSON.stringify({
       importId:stored?.importId,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
-      autoPotion:automation.potion,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
+      autoPotion:automation.potion,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,lastRunFloor,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       offlineAt,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
@@ -539,7 +540,7 @@ const automationHelp = {
 };
 const automationButtons = Object.fromEntries(Object.keys(automationLabels).map(mode=>[
   mode, [byId('menu-auto-'+mode),byId('camp-auto-'+mode),
-    ...(mode==='roll' ? [byId('auto-roll'),byId('class-auto-roll')] : [])],
+    ...(mode==='roll' ? [byId('class-auto-roll')] : [])],
 ]));
 const salvageSelectors=[byId('menu-salvage-tier'),byId('camp-salvage-tier')];
 byId('camp-menu-button').addEventListener('click',()=>{
@@ -567,11 +568,12 @@ function setAutomation(mode,enabled) {
   automation[mode]=enabled;
   if (mode==='replay' && !enabled) {
     autoRuns=0;
-    byId('auto-runs').textContent='0';
+    lastRunFloor=null;
   }
   run.autoRoll=automation.roll;
   run.autoPotion=automation.potion;
   showAutomation();
+  renderAutoHud();
   persist();
   syncAuto();
   if (!backgroundPlay() && backgroundTimer!==null) {
@@ -707,6 +709,12 @@ function renderPotionBelt() {
   }
 }
 
+function renderAutoHud() {
+  byId('auto-runs').textContent=String(autoRuns);
+  byId('last-run-stat').hidden=screen==='ready' || !automation.replay;
+  byId('last-run-floor').textContent=lastRunFloor===null?'—':String(lastRunFloor);
+}
+
 function render(remaining = enemiesLeft(run)) {
   updatePetTimer();
   const depth=byId('depth-label');
@@ -751,7 +759,6 @@ function render(remaining = enemiesLeft(run)) {
     }
   }
   renderSkillBanner();
-  byId('auto-roll').hidden = screen !== 'play';
   renderPotionBelt();
   invalidateScene();
   byId('floor').textContent = String(run.floor).padStart(2,'0');
@@ -777,7 +784,7 @@ function render(remaining = enemiesLeft(run)) {
   byId('enemies-left').textContent = remaining;
   const activeClass = screen==='ready' ? profile.lastClass ?? run.classId : run.classId;
   byId('best').textContent = (record.classBests[activeClass] ?? '—')+' · '+HERO_CLASSES[activeClass].name;
-  byId('auto-runs').textContent = String(autoRuns);
+  renderAutoHud();
   byId('reset-best-button').disabled = record.best === 0;
   byId('activity').textContent = screen === 'play' ? (run.stopAfterBoss?'Safe stop: floor '+run.stopAfterBoss+' · ':'')+(run.revival?.text ?? run.message)
     : screen === 'ready' ? 'Ready to descend' : screen === 'lost' ? run.message : 'Run paused';
@@ -831,6 +838,7 @@ function nightmareUnlocked(classId) {
 function start(classId,automatic=false,startFloor=run.startFloor ?? 1) {
   // Also guard automatic retries from saves made before the class lock.
   startFloor=unlockedRegion(startFloor,record.classBests[classId]??0);
+  lastRunFloor = automatic ? run.floor : null;
   autoRuns = automatic ? autoRuns+1 : 0;
   simulationTime=last=0;
   recordBeforeRun = record;
@@ -1067,6 +1075,7 @@ classPicker.addEventListener('cancel',event=>{
 
 function returnToCamp(securedDrops=null) {
   autoRuns=0;
+  lastRunFloor=null;
   const drops = run.phase==='lost' ? run.drops : Array.isArray(securedDrops) ? securedDrops : null;
   if (screen==='lost') persist();
   if (screen!=='ready') {
