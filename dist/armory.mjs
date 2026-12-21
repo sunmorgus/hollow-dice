@@ -44,7 +44,8 @@ function earnPetXp(profile,run,cleared) {
 }
 const classes = ['knight','amazon','barbarian','necromancer','druid'];
 // Branch order is part of the save format. Each class earns its own XP.
-export const masteryCosts=[10,10,10];
+export const masteryCosts=[10,25,50];
+export const masterSkillCost=10;
 export const masteryPaths={
   knight:[['Bulwark','defense',5,'starting shield'],['Sanctuary','prayerShield',1,'shield per Prayer']],
   amazon:[['Split shot','multishot',4,'% multishot chance'],['Wildfire','fire',1,'fire arrow damage']],
@@ -59,8 +60,20 @@ export const advancedSkills={
   necromancer:{name:'Poison Nova',description:'Expanding wave reaches 6 tiles, passing through enemies and poisoning for 3 ticks of 75% ATK.'},
   druid:{name:'Bear Form',description:'8s of melee claws · +5 ATK · 25% damage reduction'}
 };
-export function advancedUnlocked(owner,ranks) {
+export function masteryComplete(owner,ranks) {
   return masteryRanks(owner,ranks).every(rank=>rank===masteryCosts.length);
+}
+// Missing flag indicates a legacy save where maxing both branches unlocked the skill.
+export function advancedUnlocked(owner,ranks,masterSkill) {
+  return masteryComplete(owner,ranks) && (masterSkill===true || masterSkill===undefined);
+}
+export function trainMasterSkill(profile,owner) {
+  if (!classes.includes(owner)) return false;
+  const skill=profile.mastery[owner];
+  if (!masteryComplete(owner,skill.ranks) || advancedUnlocked(owner,skill.ranks,skill.masterSkill) || skill.xp<masterSkillCost) return false;
+  skill.xp-=masterSkillCost;
+  skill.masterSkill=true;
+  return true;
 }
 export function masteryRanks(owner,ranks) {
   return masteryPaths[owner].map((_,i)=>{
@@ -80,14 +93,14 @@ export function train(profile,owner,branch) {
   skill.ranks[branch]++;
   return true;
 }
-export function classBonuses(owner,loadout,levels,ranks) {
+export function classBonuses(owner,loadout,levels,ranks,masterSkill) {
   const perks=bonuses(loadout,levels);
   if (owner==='barbarian' && catalog[loadout?.Secondary]?.slot==='Weapon') perks.dual=1;
   masteryRanks(owner,ranks).forEach((rank,i)=>{
     const [,key,amount]=masteryPaths[owner][i];
     if (rank) perks[key]=(perks[key]??0)+rank*amount;
   });
-  if (advancedUnlocked(owner,ranks)) {
+  if (advancedUnlocked(owner,ranks,masterSkill)) {
     if (owner==='druid') perks.bearForm=1;
     else perks.special=owner;
   }
@@ -790,8 +803,8 @@ export function readProfile(saved,random = Math.random,best = 0) {
   }
   const mastery={};
   for (const owner of classes) {
-    const {xp,ranks}=saved?.mastery?.[owner]??{};
-    mastery[owner]={xp:Number.isSafeInteger(xp) && xp>=0 ? xp : 0,ranks:masteryRanks(owner,ranks)};
+    const {xp,ranks,masterSkill}=saved?.mastery?.[owner]??{};
+    mastery[owner]={xp:Number.isSafeInteger(xp) && xp>=0 ? xp : 0,ranks:masteryRanks(owner,ranks),masterSkill:advancedUnlocked(owner,ranks,masterSkill)};
   }
   const profile = {version:3,training:petProgress(saved?.training),mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts};
   // The old claim flag was also set for legitimate owners. Never delete on load.

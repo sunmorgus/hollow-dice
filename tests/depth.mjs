@@ -18,7 +18,7 @@ const build=scenario==='offense' ? [owner==='knight'?'dawn':owner+'-iron','silk'
 const owned=tier ? build.map(base=>base+'-'+tier) : [];
 const p=readProfile({owned,enhancements:Object.fromEntries(build.map(base=>[base,level]))},()=>.4);
 for(const id of owned) if(!equip(p,owner,id)) throw Error(id);
-if(scenario==='master') p.mastery[owner].ranks=[3,3];
+if(scenario==='master') {p.mastery[owner].ranks=[3,3]; p.mastery[owner].masterSkill=true;}
 const results=[];
 for(let seed=+first;seed<+first+Number(count);seed++){
   let r=startRun(seed,owner,p);

@@ -1,4 +1,4 @@
-import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs} from './armory.mjs';
+import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs';
 import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs';
 
 export const sizeLimit=2*1024*1024;
@@ -42,6 +42,10 @@ function validate(data) {
     p.loadouts.druid=normalized.loadouts.druid;
     p.mastery.druid=normalized.mastery.druid;
   }
+  // Older backups automatically unlocked the capstone when both paths were maxed.
+  for (const [owner,skill] of Object.entries(p.mastery??{})) {
+    if (skill && skill.masterSkill===undefined && normalized.mastery[owner]) skill.masterSkill=normalized.mastery[owner].masterSkill;
+  }
   if ([20,28].includes(p.stock?.length) && same(p.stock,normalized.stock.slice(0,p.stock.length))) p.stock=normalized.stock;
   check(p.version===3 && same(p,normalized));
   check([data.camp,data.autoRoll,data.autoShop,data.autoReplay,data.autoSalvage].every(v=>typeof v==='boolean'));
@@ -56,7 +60,8 @@ function validate(data) {
     if (cooldown!==undefined) check(Number.isFinite(cooldown) && cooldown>=0 && cooldown<=petSkills[id].cooldown);
   }
   check(!data.camp && hero(r.classId) && count(r.floor) && r.floor>0 && r.floor<=10000);
-  check(r.bearTime===undefined || (r.classId==='druid' && Number.isFinite(r.bearTime) && r.bearTime>=0 && r.bearTime<=BEAR_SECONDS));
+  check(r.masterSkill===undefined || (typeof r.masterSkill==='boolean' && (!r.masterSkill || advancedUnlocked(r.classId,r.ranks,true))));
+  check(r.bearTime===undefined || (r.classId==='druid' && advancedUnlocked(r.classId,r.ranks,r.masterSkill) && Number.isFinite(r.bearTime) && r.bearTime>=0 && r.bearTime<=BEAR_SECONDS));
   check(validAdvancedState(r));
   check(r.weaponSurgeTime===undefined || (Number.isFinite(r.weaponSurgeTime) && r.weaponSurgeTime>=0 && r.weaponSurgeTime<=equipmentProcs.Weapon.duration));
   check(['running','lost','shop','encounter','skill'].includes(r.phase));
@@ -65,7 +70,7 @@ function validate(data) {
   check([r.gold,r.kills,r.mats,r.loot].every(count) && (r.banked??0)===r.gold);
   check(['health','accuracy','attack','defense'].every(k=>count(r.gear[k])));
   check(r.enemies.every(e=>position(e) && Number.isFinite(e.hp) && Number.isInteger(e.index) && enemyType(e.index,e.kind)));
-  check(r.enemies.every(e=>e.novaPoison===undefined || (r.classId==='necromancer' && r.ranks?.every(v=>v===3) && count(e.novaPoison.ticks) && e.novaPoison.ticks>0 && e.novaPoison.ticks<=3 && Number.isFinite(e.novaPoison.time) && e.novaPoison.time>0 && e.novaPoison.time<=1 && count(e.novaPoison.damage) && e.novaPoison.damage>0)));
+  check(r.enemies.every(e=>e.novaPoison===undefined || (r.classId==='necromancer' && advancedUnlocked(r.classId,r.ranks,r.masterSkill) && count(e.novaPoison.ticks) && e.novaPoison.ticks>0 && e.novaPoison.ticks<=3 && Number.isFinite(e.novaPoison.time) && e.novaPoison.time>0 && e.novaPoison.time<=1 && count(e.novaPoison.damage) && e.novaPoison.damage>0)));
   check(r.chests.every(position) && [r.arrows,r.shots,r.corpses].every(Array.isArray));
   const drops=r.drops??[];
   check(drops.every(item) && Object.entries(r.loadout).every(([slot,id])=>

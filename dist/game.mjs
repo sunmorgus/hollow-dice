@@ -1,6 +1,6 @@
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop } from './armory.mjs';
+import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop } from './armory.mjs';
 // Core combat rules, character stats, and simulation constants.
 const GRID = 3;
 const CELL = 12;
@@ -624,7 +624,8 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     if (profile?.enhancements?.[base]) enhancements[base]=profile.enhancements[base];
   }
   const ranks=masteryRanks(classId,profile?.mastery?.[classId]?.ranks);
-  const perks=classBonuses(classId,loadout,enhancements,ranks);
+  const masterSkill=advancedUnlocked(classId,ranks,profile?.mastery?.[classId]?.masterSkill);
+  const perks=classBonuses(classId,loadout,enhancements,ranks,masterSkill);
   const {attack,accuracy,health,defense} = startingStats(classId,perks);
   const id=profile?.pet ?? 'husky';
   const petSkill={id,rank:profile?.training?.[id]?.rank ?? 0,used:false,cooldown:0};
@@ -637,7 +638,7 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     ward:Math.max(0,Number.isSafeInteger(profile?.potions?.ward)?profile.potions.ward:0),
     munchie:Math.max(0,Number.isSafeInteger(profile?.potions?.munchie)?profile.potions.munchie:0),
   };
-  return loadFloor(prepareRegion({seed,classId,petSkill,ranks,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,munchieAttacks:0,
+  return loadFloor(prepareRegion({seed,classId,petSkill,ranks,masterSkill,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,munchieAttacks:0,
     ingredients:{earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}},
     startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}},startFloor));
@@ -653,8 +654,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -676,10 +677,13 @@ export function restore(data,random) {
   // Older saves used 94% base accuracy before it became a saved stat.
   const classId=Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight';
   const ranks=masteryRanks(classId,data.ranks);
-  const restored = {...world,...data,classId,ranks,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
-    gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks),hero:{...data.hero,walking:false},
+  const masterSkill=advancedUnlocked(classId,ranks,data.masterSkill);
+  const restored = {...world,...data,classId,ranks,masterSkill,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
+    gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks,masterSkill),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
   if(!validAdvancedState(restored))delete restored.special;
+  if(!restored.perks.bearForm)delete restored.bearTime;
+  if(!restored.perks.special) for(const enemy of restored.enemies)delete enemy.novaPoison;
   if(restored.weaponSurgeTime!==undefined && (!Number.isFinite(restored.weaponSurgeTime)||restored.weaponSurgeTime<0||restored.weaponSurgeTime>equipmentProcs.Weapon.duration||!restored.perks.weaponSurge))delete restored.weaponSurgeTime;
   restored.potionInventory={
     mend:Math.max(0,Number.isSafeInteger(data.potionInventory?.mend)?data.potionInventory.mend:0),
@@ -1489,7 +1493,7 @@ export const SPECIAL_RULES={
 export function validAdvancedState(run) {
   const s=run.special;
   if(s===undefined)return true;
-  if(!s || !Object.hasOwn(SPECIAL_RULES,s.kind) || s.kind!==run.classId || !masteryRanks(run.classId,run.ranks).every(v=>v===3))return false;
+  if(!s || !Object.hasOwn(SPECIAL_RULES,s.kind) || s.kind!==run.classId || !advancedUnlocked(run.classId,run.ranks,run.masterSkill))return false;
   if(s.phase==='armed')return true;
   if(s.phase!=='active')return false;
   const rule=SPECIAL_RULES[s.kind],pos=o=>Number.isFinite(o?.x)&&Number.isFinite(o?.y);

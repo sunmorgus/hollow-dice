@@ -3,7 +3,7 @@ import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
-import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
@@ -892,7 +892,7 @@ function chooseClass() {
   classPicker.setAttribute('aria-labelledby','class-title');
   for (const [id,{stats,action,depth}] of Object.entries(classCards)) {
     depth.textContent = 'Deepest floor '+(record.classBests[id] ?? '—');
-    const perks = classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks);
+    const perks = classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks,profile.mastery[id].masterSkill);
     const base = startingStats(id,perks);
     const skill = skillStats(id,perks);
     stats.textContent = `${base.attack} ATK · ${base.health} HP · ${base.accuracy}% ACC`;
@@ -961,14 +961,14 @@ byId('garden-recipes').addEventListener('click',event=>{
   if(event.target?.tagName==='BUTTON') event.preventDefault();
 });
 function masterySummary() {
-  const {xp,ranks}=profile.mastery[selectedClass];
+  const {xp,ranks,masterSkill}=profile.mastery[selectedClass];
   return xp+' XP · '+masteryPaths[selectedClass].map(([name],i)=>{
     const cost=masteryCosts[ranks[i]];
     return name+' '+ranks[i]+(cost ? ' → '+cost+' XP' : ' MAX');
-  }).join(' · ');
+  }).join(' · ')+(masteryComplete(selectedClass,ranks)?(masterSkill?' · Master skill unlocked':' · Master skill → '+masterSkillCost+' XP'):'');
 }
 function renderSkills() {
-  const {xp,ranks}=profile.mastery[selectedClass];
+  const {xp,ranks,masterSkill}=profile.mastery[selectedClass];
   byId('skill-owner').textContent=heroClass(selectedClass).name;
   byId('skill-xp').textContent=xp+' mastery XP';
   drawClassPortrait(byId('skill-portrait'),selectedClass);
@@ -993,12 +993,27 @@ function renderSkills() {
     return card;
   });
   const special=advancedSkills[selectedClass];
-  const unlocked=advancedUnlocked(selectedClass,ranks);
+  const complete=masteryComplete(selectedClass,ranks);
+  const unlocked=advancedUnlocked(selectedClass,ranks,masterSkill);
+  const ready=complete && !unlocked && xp>=masterSkillCost;
   const card=node('section');card.className='mastery-capstone';card.dataset.unlocked=String(unlocked);
   card.append(node('strong',special.name+' · '+(unlocked?'Unlocked':'Locked')),
     node('div',masteryPaths[selectedClass].map(([name],i)=>name+' '+ranks[i]+'/3').join(' · ')),
-    node('small',unlocked?(selectedClass==='druid'?'Successful Howl transforms the Druid.':'Successful corpse rolls charge the skill; it activates automatically in range of enemies.'):'Max both mastery paths to unlock.'),
+    node('small',unlocked?(selectedClass==='druid'?'Successful Howl transforms the Druid.':'Successful corpse rolls charge the skill; it activates automatically in range of enemies.'):complete?(ready?'Ready to unlock.':'Need '+(masterSkillCost-xp)+' more XP.'):'Max both mastery paths first.'),
     node('small',special.description));
+  if (!unlocked) {
+    const action=node('button','Unlock · '+masterSkillCost+' XP');
+    action.disabled=!ready;
+    action.className=ready?'primary':'quiet';
+    action.setAttribute('aria-label',special.name+' · '+action.textContent);
+    action.addEventListener('click',()=>{
+      if(campRoom!=='skills' || !trainMasterSkill(profile,selectedClass)) return;
+      persist();
+      renderSkills();
+      byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' : special.name+' unlocked!';
+    });
+    card.append(action);
+  }
   paths.push(card);
   byId('skill-paths').replaceChildren(...paths);
 }
@@ -1051,8 +1066,8 @@ function visitCamp(room,itemId=null) {
   byId('smith-room').hidden=!smith;
   byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' : '';
   if (hub) {
-    const {ranks,xp}=profile.mastery[selectedClass];
-    byId('training-ready').textContent=ranks.some(n=>xp>=masteryCosts[n]) ? 'Train now' : '';
+    const {ranks,xp,masterSkill}=profile.mastery[selectedClass];
+    byId('training-ready').textContent=(ranks.some(n=>xp>=masteryCosts[n]) || (masteryComplete(selectedClass,ranks) && !masterSkill && xp>=masterSkillCost)) ? 'Train now' : '';
     const training=profile.training[profile.pet];
     byId('pet-ready').textContent=training.xp>=petGoals[training.rank] ? 'Train now' : '';
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
@@ -1365,7 +1380,7 @@ function gearFilter() {
 }
 function renderArmory(message = '') {
   const loadout = profile.loadouts[selectedClass];
-  const perks = classBonuses(selectedClass,loadout,profile.enhancements,profile.mastery[selectedClass].ranks);
+  const perks = classBonuses(selectedClass,loadout,profile.enhancements,profile.mastery[selectedClass].ranks,profile.mastery[selectedClass].masterSkill);
   const stats = startingStats(selectedClass,perks);
   const skill = skillStats(selectedClass,perks);
   byId('scrap').textContent=profile.scrap+' scrap';

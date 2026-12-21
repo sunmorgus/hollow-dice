@@ -95,3 +95,19 @@ pendingStop.stopAfterBoss=18;
 const savedStop=(await decodeBackup(await encodeBackup(save(pendingStop)))).data.run;
 assert.equal(restore(savedStop).stopAfterBoss,18);
 await assert.rejects(encodeBackup(save({...pendingStop,stopAfterBoss:19})));
+
+// Legacy backups grandfather an already-unlocked capstone; new locked max ranks stay locked.
+const legacyMastery=structuredClone(camp);
+legacyMastery.profile.mastery.amazon={ranks:[3,3],xp:12};
+const migratedMastery=(await decodeBackup(await encodeBackup(JSON.stringify(legacyMastery)))).data.profile.mastery.amazon;
+assert.deepEqual(migratedMastery,{ranks:[3,3],xp:12,masterSkill:true});
+const lockedMastery=structuredClone(camp);
+lockedMastery.profile.mastery.amazon={ranks:[3,3],xp:10,masterSkill:false};
+const lockedRun=startRun(42,'amazon',lockedMastery.profile);
+assert(!lockedRun.perks.special);
+const lockedSave={...lockedMastery,run:snapshot(lockedRun),camp:false,recordBeforeRun:record};
+const decodedLocked=(await decodeBackup(await encodeBackup(JSON.stringify(lockedSave)))).data;
+assert.equal(decodedLocked.profile.mastery.amazon.masterSkill,false);
+assert.equal(restore(decodedLocked.run).masterSkill,false);
+assert(!restore(decodedLocked.run).perks.special);
+console.log('Master skill purchase flag, legacy backup migration and locked run round trip passed');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readProfile,advancedSkills,advancedUnlocked,bank,petSkills} from '../dist/armory.mjs';
+import {readProfile,advancedSkills,advancedUnlocked,trainMasterSkill,bank,petSkills} from '../dist/armory.mjs';
 import {startRun,tick,rollSkill,finishSkill,snapshot,restore,SPECIAL_RULES,whirlwindActive,validAdvancedState} from '../dist/game.mjs';
 import {encodeBackup,decodeBackup} from '../dist/backups.mjs';
 
@@ -22,9 +22,13 @@ function arena(owner,offsets,ranks=[3,3]){
 }
 for(const owner of Object.keys(advancedSkills)){
   const p=readProfile({mastery:{[owner]:{ranks:[3,2],xp:0}}});
-  assert(!advancedUnlocked(owner,p.mastery[owner].ranks));
+  assert(!advancedUnlocked(owner,p.mastery[owner].ranks,p.mastery[owner].masterSkill));
   let r=startRun(1,owner,p);corpse(r);assert(!r.special&&!r.bearTime);
-  p.mastery[owner].ranks=[3,3];assert(advancedUnlocked(owner,p.mastery[owner].ranks));
+  p.mastery[owner].ranks=[3,3];
+  assert(!advancedUnlocked(owner,p.mastery[owner].ranks,p.mastery[owner].masterSkill));
+  r=startRun(1,owner,p);corpse(r);assert(!r.special&&!r.bearTime);
+  p.mastery[owner].xp=10;assert(trainMasterSkill(p,owner));
+  assert(advancedUnlocked(owner,p.mastery[owner].ranks,p.mastery[owner].masterSkill));
   r=startRun(1,owner,p);corpse(r,0);assert(!r.special&&!r.bearTime);
   corpse(r);
   if(owner==='druid')assert(r.bearTime>0);

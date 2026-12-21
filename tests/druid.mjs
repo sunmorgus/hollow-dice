@@ -12,6 +12,7 @@ const shield=novice.defense;
 corpse(novice,0);assert.equal(novice.defense,shield);
 corpse(novice);assert.equal(novice.defense,shield+5);assert(!bearActive(novice));
 p.mastery.druid.ranks=[3,3];
+p.mastery.druid.masterSkill=true;
 let r=startRun(1,'druid',p);
 const base=heroStats(r).attack,def=r.defense;
 corpse(r);

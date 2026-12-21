@@ -12,7 +12,7 @@ for (const build of scenario==='both'?['bare','master']:[scenario]) {
     const p=readProfile({owned,pet,training:{[pet]:{rank:3,xp:36}}},()=>.4);
     for (const id of owned) if(!equip(p,owner,id)) throw Error(id);
     if(build==='master'){
-      p.mastery[owner].ranks=[3,3];
+      p.mastery[owner].ranks=[3,3]; p.mastery[owner].masterSkill=true;
       for(const base of items) p.enhancements[base]=10;
     }
     for(let seed=1;seed<=+n;seed++){

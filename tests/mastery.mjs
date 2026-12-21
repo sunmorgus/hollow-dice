@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {readProfile,train,masteryPaths,masteryGain,finishRun} from '../dist/armory.mjs';
+import {readProfile,train,trainMasterSkill,advancedUnlocked,masteryPaths,masteryGain,finishRun} from '../dist/armory.mjs';
 import {startRun,snapshot,restore,skillStats} from '../dist/game.mjs';
 const copy=v=>JSON.parse(JSON.stringify(v));
 const p=readProfile({gold:100});
-assert.deepEqual(p.mastery.knight,{xp:0,ranks:[0,0]});
+assert.deepEqual(p.mastery.knight,{xp:0,ranks:[0,0],masterSkill:false});
 assert.deepEqual(readProfile({mastery:{knight:{xp:-1,ranks:[4,'1']}}}).mastery.knight,p.mastery.knight);
 assert(!train(p,'knight',0));
 assert.deepEqual([9,10,11,18].map(masteryGain),[0,0,1,8]);
@@ -21,16 +21,33 @@ assert.equal(startRun(2,'knight',p).perks.multishot,undefined);
 assert.equal(restore(copy(snapshot(old))).perks.multishot,undefined);
 for(const owner of Object.keys(masteryPaths)){
   const profile=readProfile({});
-  profile.mastery[owner].xp=60;
+  profile.mastery[owner].xp=180;
+  assert(!trainMasterSkill(profile,owner));
   for(const i of [0,1]){
     for(let n=0;n<3;n++) {
       const before=profile.mastery[owner].xp;
       assert(train(profile,owner,i));
-      assert.equal(profile.mastery[owner].xp,before-10);
+      assert.equal(profile.mastery[owner].xp,before-[10,25,50][n]);
     }
     assert(!train(profile,owner,i));
   }
+  assert.equal(profile.mastery[owner].xp,10);
+  assert(!profile.mastery[owner].masterSkill);
+  assert.equal(restore(copy(snapshot(startRun(2,owner,profile)))).masterSkill,false);
+  assert(!readProfile(copy(profile)).mastery[owner].masterSkill);
+  profile.mastery[owner].xp=9;
+  assert(!trainMasterSkill(profile,owner));
+  profile.mastery[owner].xp=10;
+  assert(trainMasterSkill(profile,owner));
+  assert(!trainMasterSkill(profile,owner));
   assert.equal(profile.mastery[owner].xp,0);
+  assert(readProfile(copy(profile)).mastery[owner].masterSkill);
+  const legacy=readProfile({mastery:{[owner]:{ranks:[3,3],xp:7}}});
+  assert.equal(legacy.mastery[owner].xp,7);
+  assert(legacy.mastery[owner].masterSkill);
+  const legacyRun=snapshot(startRun(2,owner,legacy));
+  delete legacyRun.masterSkill;
+  assert(restore(copy(legacyRun)).masterSkill);
   const r=startRun(2,owner,readProfile(copy(profile)));
   assert.deepEqual(restore(copy(snapshot(r))).perks,r.perks);
   const skill=skillStats(owner,r.perks);
