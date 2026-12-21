@@ -1111,3 +1111,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #item-detail .item-title strong {font-size:1.05rem;overflow-wrap:anywhere}
 #item-detail-status {font-size:.85rem;color:var(--gold)}
 #item-detail-status:empty {display:none}
+
+
+/* Compact bulk salvage controls above the forge inventory. */
+#forge-quick-salvage:not([hidden]) {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:5px 8px;align-items:center;padding:8px;margin:6px 0;
+  border:1px solid #887255;background:var(--night);
+}
+#forge-quick-salvage label {grid-column:1/-1;color:var(--muted);font-size:.78rem}
+#forge-bulk-tier,#forge-bulk-salvage {min-width:0;min-height:44px;font:inherit;font-size:.82rem}
+#forge-bulk-tier {color:var(--gold);background:#202537;border:1px solid #887255;padding:6px}
+#forge-bulk-salvage {padding:5px;white-space:normal;color:var(--gold)}
+#forge-bulk-yield {grid-column:1/-1;color:var(--gold);font-size:.78rem;text-align:center}

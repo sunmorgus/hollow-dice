@@ -133,7 +133,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 170</small>
+    <small class="build-version">Web · 171</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -209,7 +209,7 @@
       <p>Each boss has a 1 in 1,000 chance (3 in 1,000 in Nightmare) to drop a Super Legendary. K.A.R.L. only drops this way. At forge rank 5, select a compatible +10 Legendary under Upgrade to see its Super Legendary form. Forging consumes one copy, 100,000 gold and 2,500 scrap. Success is guaranteed.</p>
       <p>After defeat you keep your gold and drops, and Aiden earns 1 forge XP per cleared floor. Each defeated boss secures your cumulative gold, gear and forge/mastery XP. End run forfeits only the rewards since the last boss checkpoint; all rewards are lost if you have not defeated a boss. All classes share the forge. A gold chevron marks upgrades you can afford now. At 10, 30 and 65 XP, tap Upgrade at Aiden’s forge and select an item to forge an Uncommon, Rare or Epic version for gold. Upgrade consumes one original and keeps the new version equipped on every class that wore it. Unequipped gear stays in inventory. At 30 XP every slot has a Rare or better offer. At 120 XP each slot has an Epic.</p>
       <p>At Aiden’s forge, select Enhance to spend gold and scrap. All rarities go to +10. Higher rarities get more from each level. Forging preserves your enhancement and recalculates its bonuses. Extra bonuses unlock at +3, +6 and +10. Each upgrade applies to every rarity of that item across classes and keeps your current loadout. Scrap stays in camp between runs.</p>
-      <p>Salvage unwanted gear at Aiden’s forge or in the hero’s tent for gold and scrap. Common gear yields 1 scrap, Uncommon 2, Rare 4, Epic 7 and Legendary 12. Aiden protects your last copy of equipped or enhanced gear.</p>
+      <p>Salvage unwanted gear at Aiden’s forge or in the hero’s tent for gold and scrap. Common gear yields 1 scrap, Uncommon 2, Rare 4, Epic 7 and Legendary 12. Aiden protects your last copy of equipped or enhanced gear. In the forge’s Salvage tab, choose a rarity up to Epic to salvage eligible gear in bulk. Legendary and Super Legendary gear are excluded from bulk salvage.</p>
       <p>Every chest contains 1 material. Workshops open after floors 3 and 5, then 9 and 11, repeating every six floors. Auto Shop favors attack and accuracy midway, with emergency healing at half HP or less. Before each boss it favors healing when hurt and shields at full HP. Unspent materials carry over during the run.</p>
       <button class="primary">Back to menu</button>
     </form>
@@ -385,6 +385,12 @@
           </details>
           <button class="quiet" id="return-project" hidden></button>
           <div id="forge-result" role="status"></div>
+          <div id="forge-quick-salvage" hidden>
+            <label for="forge-bulk-tier">Salvage up to</label>
+            <select id="forge-bulk-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
+            <button id="forge-bulk-salvage" class="quiet" type="button" aria-haspopup="dialog" aria-describedby="forge-bulk-yield">Salvage 0 items</button>
+            <span id="forge-bulk-yield" role="status"></span>
+          </div>
         </div>
         <div id="slots" aria-label="Equipped gear and slot filters"></div>
         <div id="gear-browser">
@@ -442,7 +448,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 170</small>
+    <small class="build-version">Web · 171</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">

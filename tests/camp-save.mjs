@@ -1021,3 +1021,67 @@ ui=await reload();
 assert.deepEqual(saved.run,JSON.parse(JSON.stringify(snapshot(restore(paused)))));
 assert(ui['game-menu'].open);
 console.log('Partial countdown and explicit manual pause preserved across reload');
+
+// Forge bulk salvage: inclusive rarity, accurate preview, protected copies,
+// independent automation preference, and no Legendary/Super Legendary loss.
+const bulkProfile=readProfile({lastClass:'amazon',gold:100,scrap:0,
+  owned:['iron','steel','wind-1','wind-2','wind-3','wind-4','karl-5','precision-1'],
+  copies:{iron:2,steel:1,'wind-1':2,'wind-2':1,'wind-3':1,'wind-4':1,'karl-5':1,'precision-1':1},
+  loadouts:{amazon:{Armor:'iron',Weapon:'wind-1'}},enhancements:{'precision':1}});
+saved={camp:true,profile:bulkProfile,autoSalvage:false,autoSalvageTier:1};
+pending.clear();
+ui=await reload();
+ui['visit-smith'].click();
+assert(ui['forge-quick-salvage'].hidden);
+ui['salvage-gear'].click();
+assert(!ui['forge-quick-salvage'].hidden);
+assert.equal(ui['forge-bulk-tier'].value,'0');
+assert.equal(ui['forge-bulk-salvage'].textContent,'Salvage 2 items');
+assert.equal(ui['forge-bulk-yield'].textContent,'+30 gold · +2 scrap');
+ui['forge-bulk-tier'].value='2';
+ui['forge-bulk-tier'].changeHandler();
+assert.equal(ui['forge-bulk-salvage'].textContent,'Salvage 4 items');
+assert.equal(ui['forge-bulk-yield'].textContent,'+115 gold · +8 scrap');
+ui['forge-bulk-salvage'].click();
+assert.equal(ui['salvage-title'].textContent,'Salvage up to Rare?');
+assert.equal(ui['salvage-summary'].textContent,'4 items · +115 gold · +8 scrap');
+assert.equal(saved.profile.gold,100);
+ui['salvage-dialog'].close();
+assert.equal(saved.profile.gold,100);
+ui['forge-bulk-salvage'].click();
+ui['confirm-salvage'].click();
+assert.equal(saved.profile.gold,215);
+assert.equal(saved.profile.scrap,8);
+assert.deepEqual(saved.profile.copies,{iron:1,'wind-1':1,'wind-3':1,'wind-4':1,'karl-5':1,'precision-1':1});
+assert(ui['forge-bulk-salvage'].disabled);
+assert.equal(saved.autoSalvage,false);
+assert.equal(saved.autoSalvageTier,1);
+ui['forge-bulk-tier'].value='3';
+ui['forge-bulk-tier'].changeHandler();
+ui['forge-bulk-salvage'].click();
+ui['confirm-salvage'].click();
+assert.equal(saved.profile.gold,310);
+assert.equal(saved.profile.scrap,15);
+assert.equal(saved.profile.copies['wind-4'],1);
+assert.equal(saved.profile.copies['karl-5'],1);
+assert(ui['forge-bulk-salvage'].disabled);
+ui=await reload();
+assert.equal(saved.profile.gold,310);
+assert.equal(saved.profile.scrap,15);
+
+// A detour from enhancement must protect the current project, even unequipped.
+saved={camp:true,profile:readProfile({lastClass:'knight',gold:100,owned:['iron','steel'],copies:{iron:2,steel:1}})};
+ui=await reload();
+ui['visit-smith'].click();
+ui['enhance-gear'].click();
+ui.stock.children.find(el=>el.title.includes('Iron Breastplate')).click();
+findButton(ui.compare,'Find gear to salvage').click();
+assert.equal(ui['forge-bulk-salvage'].textContent,'Salvage 2 items');
+ui['forge-bulk-salvage'].click();
+ui['confirm-salvage'].click();
+assert.deepEqual(saved.profile.copies,{iron:1});
+assert.equal(saved.profile.scrap,2);
+assert(ui['forge-bulk-salvage'].disabled);
+ui['return-project'].click();
+assert(ui.stock.children.some(el=>el.title.includes('Iron Breastplate')));
+console.log('Forge bulk salvage preview, confirmation, protected gear, project, rarity and reload passed');

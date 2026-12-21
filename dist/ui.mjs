@@ -3,7 +3,7 @@ import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
-import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
@@ -1346,16 +1346,18 @@ byId('sort-rarity').addEventListener('click',()=>{
   renderArmory();
 });
 
-let salvageId=null;
-function showSalvage(id=null) {
+let salvageId=null, salvageBulk=null, forgeSalvageTier=0;
+function showSalvage(id=null,bulkTier=0) {
   salvageId=id;
   const item=catalog[id];
-  const sale=item ? {items:[{id,quantity:1}],count:1,gold:salvageValue(item)} : commonSalvage(profile,gearFilter());
-  const {items,count,gold}=sale;
+  salvageBulk=item ? null : {tier:bulkTier,slot:gearFilter(),project:forgeProject?.id ?? null};
+  const sale=item ? {items:[{id,quantity:1}],count:1,gold:salvageValue(item),scrap:scrapValue(item)}
+    : salvagePreview(profile,bulkTier,salvageBulk.slot,salvageBulk.project);
+  const {items,count,gold,scrap}=sale;
   if (!count) return;
-  const scrap=item ? scrapValue(item) : count;
-  byId('salvage-title').textContent=item ? (profile.copies[id]>1 ? 'Salvage one extra?' : 'Salvage last copy?') : 'Salvage Commons?';
-  byId('salvage-summary').textContent=(item ? tiers[item.tier].name : count+' Common')+' · +'+gold+' gold · +'+scrap+' scrap';
+  byId('salvage-title').textContent=item ? (profile.copies[id]>1 ? 'Salvage one extra?' : 'Salvage last copy?')
+    : bulkTier===0 ? 'Salvage Commons?' : 'Salvage up to '+tiers[bulkTier].name+'?';
+  byId('salvage-summary').textContent=(item ? tiers[item.tier].name : count+' item'+(count===1?'':'s'))+' · +'+gold+' gold · +'+scrap+' scrap';
 
   byId('salvage-list').replaceChildren(...items.map(({id,quantity})=>{
     const row=node('li',tiers[catalog[id].tier].name+' '+gearDetails(catalog[id],profile.enhancements).name);
@@ -1367,16 +1369,33 @@ function showSalvage(id=null) {
   salvageDialog.showModal();
 }
 byId('sell-commons').addEventListener('click',()=>showSalvage());
+function renderQuickSalvage() {
+  const button=byId('forge-bulk-salvage');
+  const {count,gold,scrap}=salvagePreview(profile,forgeSalvageTier,gearFilter(),forgeProject?.id);
+  button.disabled=!count;
+  button.textContent='Salvage '+count+' item'+(count===1?'':'s');
+  byId('forge-bulk-yield').textContent=count ? '+'+gold+' gold · +'+scrap+' scrap' : 'No eligible gear';
+}
+byId('forge-bulk-tier').addEventListener('change',()=>{
+  const tier=Number(byId('forge-bulk-tier').value);
+  if (!Number.isInteger(tier) || tier<0 || tier>3) return;
+  forgeSalvageTier=tier;
+  renderQuickSalvage();
+});
+byId('forge-bulk-salvage').addEventListener('click',()=>{
+  if (tab==='salvage') showSalvage(null,forgeSalvageTier);
+});
 
 byId('confirm-salvage').addEventListener('click',()=>{
   if (!salvageDialog.open) return;
   const item=catalog[salvageId];
-  const sale=item ? {count:1,gold:salvageValue(item)} : salvageCommons(profile,gearFilter());
+  const sale=item ? {count:1,gold:salvageValue(item),scrap:scrapValue(item)}
+    : salvageThroughTier(profile,salvageBulk.tier,salvageBulk.slot,salvageBulk.project);
   if (item && !salvage(profile,item.id,true)) return;
-  const {count,gold}=sale;
+  const {count,gold,scrap}=sale;
   salvageDialog.close();
   persist();
-  renderArmory('Salvaged '+count+' · +'+gold+' gold · +'+(item ? scrapValue(item) : count)+' scrap');
+  renderArmory('Salvaged '+count+' · +'+gold+' gold · +'+scrap+' scrap');
 });
 
 byId('confirm-return-karl').addEventListener('click',()=>{
@@ -1418,6 +1437,11 @@ function renderArmory(message = '') {
   const recycling=tab==='salvage';
   const stash=tab!=='shop';
   byId('slots').hidden=recycling;
+  byId('forge-quick-salvage').hidden=!recycling;
+  if (recycling) {
+    byId('forge-bulk-tier').value=String(forgeSalvageTier);
+    renderQuickSalvage();
+  }
   for (const [mode,id] of Object.entries(forgeTabs)) {
     byId(id).setAttribute('aria-pressed',String(tab===mode));
   }

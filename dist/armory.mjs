@@ -482,52 +482,52 @@ function matchesSlot(item,slot) {
   return !slot || item.slot===slot;
 }
 
-export function commonSalvage(profile,slot=null) {
-  const items = [];
-  let count=0, gold=0;
+// One preview drives manual bulk salvage and automatic salvage, so gold,
+// scrap and protected-copy counts cannot diverge from the confirmation.
+export function salvagePreview(profile,maxTier=0,slot=null,projectId=null) {
+  const items=[];
+  let count=0, gold=0, scrap=0;
+  if (!Number.isInteger(maxTier) || maxTier<0 || maxTier>3) return {items,count,gold,scrap};
   for (const id of profile.owned) {
     const item=catalog[id];
-    if (item.tier!==0 || !matchesSlot(item,slot)) continue;
-    const quantity=profile.copies[id]-protectedCopies(profile,id);
+    if (item.tier>maxTier || !matchesSlot(item,slot)) continue;
+    const quantity=profile.copies[id]-Math.max(protectedCopies(profile,id),Number(id===projectId));
     if (quantity<1) continue;
     items.push({id,quantity});
     count+=quantity;
     gold+=quantity*salvageValue(item);
+    scrap+=quantity*scrapValue(item);
   }
-  return {items,count,gold};
+  return {items,count,gold,scrap};
 }
 
-export function salvageCommons(profile,slot=null) {
-  const sale=commonSalvage(profile,slot);
+function executeSalvage(profile,sale) {
   for (const {id,quantity} of sale.items) {
     profile.copies[id]-=quantity;
     if (!profile.copies[id]) delete profile.copies[id];
   }
   profile.owned=profile.owned.filter(id=>profile.copies[id]);
   profile.gold+=sale.gold;
-  profile.scrap+=sale.count;
-  return sale;
+  profile.scrap+=sale.scrap;
 }
 
-// Automatic and manual salvage share the worn/enhanced last-copy protection.
-// Legendary and Super Legendary items are never eligible for automation.
-export function salvageThroughTier(profile,maxTier=0) {
-  if (!Number.isInteger(maxTier) || maxTier<0 || maxTier>3) return {count:0,gold:0,scrap:0};
-  let count=0, gold=0, scrap=0;
-  for (const id of profile.owned) {
-    const item=catalog[id];
-    if (item.tier>maxTier) continue;
-    const quantity=profile.copies[id]-protectedCopies(profile,id);
-    if (quantity<1) continue;
-    profile.copies[id]-=quantity;
-    if (!profile.copies[id]) delete profile.copies[id];
-    count+=quantity;
-    gold+=quantity*salvageValue(item);
-    scrap+=quantity*scrapValue(item);
-  }
-  profile.owned=profile.owned.filter(id=>profile.copies[id]);
-  profile.gold+=gold;
-  profile.scrap+=scrap;
+export function commonSalvage(profile,slot=null) {
+  const {items,count,gold}=salvagePreview(profile,0,slot);
+  return {items,count,gold};
+}
+
+export function salvageCommons(profile,slot=null) {
+  const sale=salvagePreview(profile,0,slot);
+  executeSalvage(profile,sale);
+  const {items,count,gold}=sale;
+  return {items,count,gold};
+}
+
+// Legendary and Super Legendary items are never eligible for bulk salvage.
+export function salvageThroughTier(profile,maxTier=0,slot=null,projectId=null) {
+  const sale=salvagePreview(profile,maxTier,slot,projectId);
+  executeSalvage(profile,sale);
+  const {count,gold,scrap}=sale;
   return {count,gold,scrap};
 }
 
