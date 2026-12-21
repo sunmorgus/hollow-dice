@@ -1502,7 +1502,7 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,b
   if (blast) enemy.blastMarked=true;
   enemy.hp = Math.max(0,enemy.hp - damage);
   enemy.hit = .18;
-  flash(run,enemy,poison ? '-'+damage : critical ? `CRIT ${damage}!` : pierced ? `PIERCE ${damage}` : String(damage),poison ? '#bcec78' : critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
+  flash(run,enemy,poison ? '-'+damage : critical ? `CRIT · Total DMG ${damage}` : pierced ? `PIERCE · Total DMG ${damage}` : `Total DMG ${damage}`,poison ? '#bcec78' : critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
   if (!enemy.hp) {
     enemy.poisonTicks=enemy.scared=0;
     delete enemy.venom;

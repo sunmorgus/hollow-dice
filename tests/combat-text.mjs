@@ -6,7 +6,7 @@ import {startRun,tick} from '../dist/game.mjs';
 function verifyLayout(labels,x,y,w=300,h=400) {
   const occupied=[];
   for (const width of labels) {
-    const box=combatTextPlacement(occupied,x,y,width,26,w,h);
+    const box=combatTextPlacement(occupied,x,y,width,18,w,h);
     assert(box,'Every label should remain visible');
     assert(box.x>=2 && box.y>=2 && box.x+box.w<=w-2 && box.y+box.h<=h-2);
   }
@@ -16,7 +16,8 @@ function verifyLayout(labels,x,y,w=300,h=400) {
   }
   return occupied;
 }
-verifyLayout([70,24],150,90); // "Fire +3" and damage, same position and frame.
+const [fireRect,totalRect]=verifyLayout([70,110],150,90); // "Fire +3" and labeled damage, same position and frame.
+assert.equal(Math.abs(totalRect.y-fireRect.y),19); // One pixel gap, not the former 28px spacing.
 verifyLayout([70,24,40,32],4,-10); // edge of screen, overlapping effects
 verifyLayout([70,24,24,70,24],295,384); // mobile corner and repeated hits
 verifyLayout([600,24],150,100); // long notification fits screen
@@ -34,10 +35,10 @@ for (const [id,secondary] of [['druid','focus-ignite'],['amazon','quiver-ignite'
   for(let n=0;n<10;n++)tick(run,1/60,()=>.5);
   assert.equal(run.enemies[0].hp,100-damage);
   const fire=run.effects.find(e=>e.text==='Fire +3');
-  const hit=run.effects.find(e=>e.text===String(damage));
+  const hit=run.effects.find(e=>e.text===`Total DMG ${damage}`);
   assert(fire && hit);
   assert.equal(fire.x,hit.x);
   assert.equal(fire.y,hit.y);
-  verifyLayout([70,24],150,90);
+  verifyLayout([70,110],150,90);
 }
 console.log('Combat labels fit without overlap, including fire bonus and total damage for all elemental heroes');

@@ -1217,15 +1217,21 @@ function effectImage(text,color) {
   const image = document.createElement('canvas');
   const ctx = image.getContext('2d');
   ctx.font = combatFont;
-  image.width = Math.ceil(ctx.measureText(text).width)+8;
-  image.height = 26;
+  ctx.textAlign = 'center';
+  const metrics=ctx.measureText(text);
+  // Size the cached bitmap to the actual glyph ink plus the 3px outline.
+  const ascent=Math.ceil(metrics.actualBoundingBoxAscent ?? 12);
+  const descent=Math.ceil(metrics.actualBoundingBoxDescent ?? 4);
+  image.width=Math.ceil(Math.max(metrics.width,2*(metrics.actualBoundingBoxLeft??0),2*(metrics.actualBoundingBoxRight??0)))+4;
+  image.height=Math.max(4,ascent+descent+4);
+  image.combatBaseline=ascent+2;
   ctx.font = combatFont;
   ctx.textAlign = 'center';
   ctx.strokeStyle = '#10191b';
   ctx.lineWidth = 3;
   ctx.fillStyle = color;
-  ctx.strokeText(text,image.width/2,18);
-  ctx.fillText(text,image.width/2,18);
+  ctx.strokeText(text,image.width/2,image.combatBaseline);
+  ctx.fillText(text,image.width/2,image.combatBaseline);
   if (effectImages.size >= 96) effectImages.delete(effectImages.keys().next().value);
   effectImages.set(key,image);
   return image;
@@ -1238,9 +1244,9 @@ export function combatTextPlacement(occupied,x,y,w,h,width,height) {
   if (!(scale>0)) return null;
   w=Math.max(1,Math.floor(w*scale));
   h=Math.max(1,Math.floor(h*scale));
-  const gap=2;
-  const clampX=n=>Math.max(gap,Math.min(width-w-gap,Math.round(n)));
-  const clampY=n=>Math.max(gap,Math.min(height-h-gap,Math.round(n)));
+  const gap=1,edge=2;
+  const clampX=n=>Math.max(edge,Math.min(width-w-edge,Math.round(n)));
+  const clampY=n=>Math.max(edge,Math.min(height-h-edge,Math.round(n)));
   const left=clampX(x-w/2),top=clampY(y);
   const fits=r=>!occupied.some(o=>r.x<o.x+o.w+gap && r.x+r.w+gap>o.x &&
     r.y<o.y+o.h+gap && r.y+r.h+gap>o.y);
@@ -1736,7 +1742,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     if (!image) continue;
     ctx.globalAlpha = Math.min(1,effect.time*4);
     const top = y-41-(.72-effect.time)*27;
-    const rect=combatTextPlacement(combatLabels,x,top-18,image.width,image.height,width,height);
+    const rect=combatTextPlacement(combatLabels,x,top-image.combatBaseline,image.width,image.height,width,height);
     if (rect) ctx.drawImage(image,rect.x,rect.y,rect.w,rect.h);
   }
   ctx.globalAlpha = 1;
