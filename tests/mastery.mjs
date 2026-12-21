@@ -33,6 +33,7 @@ for(const owner of Object.keys(masteryPaths)){
   if(owner==='knight') assert.deepEqual([r.defense,r.perks.prayerShield],[15,3]);
   if(owner==='amazon') assert.deepEqual([r.perks.multishot,skill.fire],[12,6]);
   if(owner==='barbarian') assert.deepEqual([skill.shout,skill.swings],[6,11]);
+  if(owner==='druid') assert.deepEqual([skill.bark,r.perks.bearForm,r.power],[11,1,10]);
   if(owner==='necromancer') assert.deepEqual([skill.minionHp,r.perks.minionDamage],[12,3]);
 }
 console.log('Mastery migration, class isolation, training costs, combat and settlement passed');

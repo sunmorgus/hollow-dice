@@ -13,7 +13,7 @@ const purchase = shopOffers(profile,'knight')[0];
 const missing = Object.keys(catalog).find(id=>!catalog[id].owner && !catalog[id].tier && !profile.stock.includes(id));
 assert(!equip(profile,'knight',missing));
 assert(equip(profile,'knight',purchase.id));
-assert.equal(new Set(readProfile({stock:Array(20).fill('bone')},rng).stock).size,28);
+assert.equal(new Set(readProfile({stock:Array(20).fill('bone')},rng).stock).size,34);
 let previous = new Set();
 for (let i=0;i<200;i++) {
   assert.equal(profile.rotation,i);
@@ -21,16 +21,16 @@ for (let i=0;i<200;i++) {
   assert.equal(profile.loadouts.necromancer.Helm,'bone');
   assert.equal(profile.loadouts.knight.Weapon,purchase.id);
   const bases = new Set(profile.stock.map(id=>catalog[id].base));
-  assert.equal(bases.size,28);
+  assert.equal(bases.size,34);
   for (const base of bases) {
     assert(!previous.has(base));
     seen.add(base);
   }
   previous = bases;
-  for (const owner of ['knight','amazon','barbarian','necromancer']) {
+  for (const owner of ['knight','amazon','barbarian','necromancer','druid']) {
     const offers = shopOffers(profile,owner);
     assert.equal(offers.length,10);
-    if (owner==='amazon'||owner==='necromancer') {
+    if (owner==='amazon'||owner==='necromancer'||owner==='druid') {
       const effects=offers.filter(i=>i.slot==='Secondary').map(i=>elements.find(key=>i.bonus[key]));
       assert.equal(new Set(effects).size,2);
     }
@@ -46,11 +46,11 @@ for (let i=0;i<200;i++) {
   finishRun(profile,restore(copy(snapshot(run))),noRoll);
   assert.equal(profile.copies.iron,i+1);
 }
-assert.equal(seen.size,336);
+assert.equal(seen.size,380);
 console.log('200 shop rotations passed');
 
 function checkStock(p,low,high) {
-  for(const owner of ['knight','amazon','barbarian','necromancer']) {
+  for(const owner of ['knight','amazon','barbarian','necromancer','druid']) {
     for(const slot of slots) {
       const items=shopOffers(p,owner).filter(item=>item.slot===slot);
       if (owner==='barbarian' && slot==='Secondary') continue;

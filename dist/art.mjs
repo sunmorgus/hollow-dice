@@ -2,7 +2,7 @@ import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
 import {drawClearing} from './camp.mjs';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats } from './game.mjs';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive } from './game.mjs';
 
 // Sprite palettes and pixel-art character data.
 const shades = {
@@ -23,6 +23,48 @@ function reflect(rows) {
 
 const sprites = {
   ...bestiary,
+  druid:[
+    '.....H.........H..........',
+    '....HHH.......HHH.........',
+    '....HoH..kkk..HoH.....j...',
+    '.....HHkkmgmkkHH.....jfj..',
+    '......kmgllggmk.....kfgfk.',
+    '.....kmgllllgmmk.....kfk..',
+    '.....kmlgSSSggmk......H...',
+    '.....kmgSSkSSgmk......H...',
+    '.....kmgSSSSgmmk......o...',
+    '....kkmgmSSgmmgkk.....H...',
+    '...kmgllmmmmmgllmk....H...',
+    '...kmgglmgwgmgggSSkkkHo...',
+    '..kmmgggmgwgmggmkSSSSHo...',
+    '..kmmgggmHHgmggmk.....H...',
+    '..kmmgmglyyggmgmk.....o...',
+    '..kmmggmgmmggmgmk.....H...',
+    '...kmmmgmmgmmgmk......H...',
+    '....kmmkHHkmmk........H...',
+    '......kHHokHok........H...',
+    '.....kHHHkkHHHk.......H...',
+    '.....kkkkkkkkkk.......k...',
+  ],
+  'druid-bear':[
+    '.....................kk.........',
+    '..........kkkkkkk...kHokk..kk...',
+    '.......kkkHHooooHkkkHootkkkHok..',
+    '.....kkHHHoooHHooHkHooHHooHok...',
+    '...kkHHHHHHooHHHHHHooHHHHHHkk...',
+    '..kHHHooHHoHHHHHoHHHooHoowHok...',
+    '..kHHooHHHHHooHHHHHHHoooHHHHkk..',
+    '.kHHooHHggHHooHHHHHoHHHHHoSSkkk.',
+    '.kHHooHgglgHHHHHHHHHHHoooHSSSSk.',
+    '.kHHHooHggHHHHHooHHHHHooHoooHk..',
+    '..kHHHHHHHHHHHHHHHooHHHHHHkk....',
+    '...kHHHHHHHHHHHHHHHHHHHHkk......',
+    '....kHHHkkHHHHHHHHkkHHHk........',
+    '....kHHo...kkkkkk..kHHo.........',
+    '....kHHo...........kHHo.........',
+    '...kHHok..........kHHHok........',
+    '...kwwkk..........kwwkk.........',
+  ],
   knight: [
     '..........kkkkkk..........',
     '.........kDqvvVuk.........',
@@ -1326,16 +1368,16 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         box(x+Math.cos(turn)*radius-1,y-3+Math.sin(turn)*radius*.48,3,3,
           i%2 ? '#62c38e' : '#c7fac1');
       }
-    } else if (['fireball','green-fire','bow'].includes(attack.kind)) {
+    } else if (['fireball','green-fire','bow','nature'].includes(attack.kind)) {
       const reach = (reducedMotion ? 8 : 5+progress*14)*size;
       for (let i=-1;i<=1;i++) {
         const spread = angle+i*.45;
         box(x+Math.cos(spread)*reach-1,y-13+Math.sin(spread)*reach-1,3,3,
           attack.kind === 'green-fire' ? (i === 0 ? '#d9ffaf' : '#60dc91')
-            : attack.kind === 'bow' ? '#e5d1a4' : i === 0 ? '#fff2ae' : '#f08040');
+            : attack.kind === 'nature' ? (i===0?'#e8ff95':'#86be50') : attack.kind === 'bow' ? '#e5d1a4' : i === 0 ? '#fff2ae' : '#f08040');
       }
     } else {
-      const slash = attack.kind === 'slash';
+      const slash = attack.kind === 'slash' || attack.kind === 'claw';
       const axe = attack.kind === 'axe';
       const sweep = reducedMotion ? 0 : (progress-.35)*1.5;
       const radius = (axe ? 23 : slash ? 20 : 15)*size;
@@ -1515,7 +1557,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         ctx.restore();
       }
     } else if (item === hero) {
-      const pos = sprite(hero,run.classId ?? 'knight',2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
+      const pos = sprite(hero,bearActive(run)?'druid-bear':(run.classId ?? 'knight'),2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
       const notice = run.corpseNotice;
       if (pos && notice?.roll >= 4 && notice.time > 3.4) {
@@ -1636,6 +1678,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       }
       if (tint) {
         box(x-5,y-18,10,10,tint);box(x-2,y-15,4,4,'#fffadb');
+      } else if (shot.kind==='nature') {
+        box(x-5,y-17,10,8,'#6fa448');box(x-3,y-19,6,10,'#a9de65');box(x-1,y-17,2,6,'#e4ffb2');
       } else prop(ctx,'soul',x,y-13);
     }
   }

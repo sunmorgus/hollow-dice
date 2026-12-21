@@ -140,9 +140,9 @@ export function specialTick(run,room,dt,{flash,hurtHero}){
       case 'mirror':
         zone(run,h,'ice',.8,1,0);break;
       case 'double':
-        if(d<=6 && ['necromancer','amazon'].includes(run.classId)){
+        if(d<=6 && ['necromancer','amazon','druid'].includes(run.classId)){
           hurtHero(run,Math.max(2,Math.ceil(run.power*.26)),e);
-          flash(run,e,run.classId==='amazon'?'Echo arrow':'Echo flame','#cdadff');
+          flash(run,e,run.classId==='amazon'?'Echo arrow':run.classId==='druid'?'Echo nature':'Echo flame','#cdadff');
         }else e.timer=.6;
         break;
       case 'twin':

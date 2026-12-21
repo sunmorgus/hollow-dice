@@ -1,5 +1,5 @@
 // Permanent IDs use the collection and pattern keys, independent of display text.
-export const secondaryTypes={knight:'Shield',amazon:'Quiver',barbarian:'Off-hand',necromancer:'Tome'};
+export const secondaryTypes={knight:'Shield',amazon:'Quiver',barbarian:'Off-hand',necromancer:'Tome',druid:'Focus'};
 export const elementColors={venom:'#a6f64a',freeze:'#8deaff',ignite:'#ff822e',blast:'#ff5a86'};
 export const elements=Object.keys(elementColors);
 
@@ -19,7 +19,9 @@ export function expandGear(design) {
     barbarian:['barbarian-iron','blood',[
       ['Bearded Axe',{speed:6}],['Headsman',{attack:1}],['Labrys',{crit:4}],['Broad Axe',{defense:6}],['Warhowl',{swings:1,shout:1}]]],
     necromancer:['necromancer-iron','fang',[
-      ['Sceptre',{attack:1}],['Crook',{minionHp:4}],['Bone Rod',{minionDamage:1}],['Soulstaff',{minionSpeed:18}],['Hex Wand',{crit:3,speed:4}]]]
+      ['Sceptre',{attack:1}],['Crook',{minionHp:4}],['Bone Rod',{minionDamage:1}],['Soulstaff',{minionSpeed:18}],['Hex Wand',{crit:3,speed:4}]]],
+    druid:['druid-iron','druid-iron',[
+      ['Branch',{attack:1}],['Rootstaff',{bark:2}],['Wildrod',{speed:8}],['Greenwood Crook',{health:4,defense:2}],['Grove Sceptre',{crit:3,accuracy:2}]]]
   };
   const merge=(a,b)=>{
     const stats={...a};
@@ -83,6 +85,8 @@ export function expandGear(design) {
     ['blast','Rupture','ruby',{critChance:4,crit:2},{piercing:1,crit:2}]
   ];
   for(const [effect,name,palette,bow,staff] of magic) {
+    design('focus-'+effect,'Secondary',name+' Focus',180,{bark:1,health:3,[effect]:1},'druid','focus',palette,'plain');
+    design('focus-'+effect+'-twin','Secondary',name+' Wildstone',225,{speed:5,accuracy:2,[effect]:1},'druid','focus',palette,'twin');
     for(const [owner,shape,stats] of [['amazon','quiver',bow],['necromancer','tome',staff]]) {
       const title=secondaryTypes[owner];
       design(shape+'-'+effect,'Secondary',name+' '+title,180,{...stats,[effect]:1},owner,shape,palette,'plain');

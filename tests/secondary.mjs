@@ -4,9 +4,9 @@ import {startRun,tick,snapshot,restore,floorRecord} from '../dist/game.mjs';
 import {encodeBackup,decodeBackup} from '../dist/backups.mjs';
 import {elements} from '../dist/equipment.mjs';
 const base=Object.values(catalog).filter(i=>!i.tier);
-assert.equal(new Set(base.map(i=>i.name)).size,337);
-assert.deepEqual(slots.map(slot=>base.filter(i=>i.slot===slot).length),[133,60,60,60,24]);
-assert.equal(new Set(base.map(i=>JSON.stringify([i.slot,i.owner,Object.entries(i.bonus).sort()]))).size,337);
+assert.equal(new Set(base.map(i=>i.name)).size,381);
+assert.deepEqual(slots.map(slot=>base.filter(i=>i.slot===slot).length),[163,62,62,62,32]);
+assert.equal(new Set(base.map(i=>JSON.stringify([i.slot,i.owner,Object.entries(i.bonus).sort()]))).size,381);
 for(const item of base.filter(i=>i.slot==='Secondary')) {
   const {id,owner}=item;
   const weapon=owner+'-iron';
@@ -19,13 +19,13 @@ for(const item of base.filter(i=>i.slot==='Secondary')) {
   assert(enhance(p,id));
   assert(forge(p,owner,id));
   assert.equal(readProfile(p).loadouts[owner].Secondary,id+'-1');
-  if(['amazon','necromancer'].includes(owner)) {
+  if(['amazon','necromancer','druid'].includes(owner)) {
     assert.equal(elements.filter(k=>item.bonus[k]).length,1);
     assert(Object.keys(item.bonus).length>=3);
   }
 }
 const old=readProfile({owned:['wind'],loadouts:{amazon:{Weapon:'wind'}}});
-old.stock=old.stock.filter((id,i)=>i>=16 || i%4<2);
+old.stock=old.stock.filter(id=>catalog[id].owner!=='druid').filter((id,i)=>i>=16 || i%4<2);
 const migrated=readProfile(old);
 assert.deepEqual(migrated.stock.slice(0,20),old.stock);
 assert.deepEqual(migrated.loadouts,old.loadouts);
@@ -53,7 +53,7 @@ assert(b.hero.followUp);
 b=reload(b);
 step(b,10);
 assert.equal(b.enemies[0].hp,first-Math.max(1,Math.round((100-first)*.35)));
-for(const [owner,type] of [['amazon','quiver'],['necromancer','tome']]) {
+for(const [owner,type] of [['amazon','quiver'],['necromancer','tome'],['druid','focus']]) {
   for(const element of elements) {
     let r=duel(owner,type+'-'+element);
     r.enemies.push({...r.enemies[0],x:r.hero.x+1.6},{...r.enemies[0],x:r.hero.x+8});

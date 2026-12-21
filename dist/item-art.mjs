@@ -11,7 +11,7 @@ const colors = {
   blood:['#702034','#dc3a40','#ffab79'],fang:['#265f51','#49e7a0','#befcc5'],
   vow:['#483585','#9b7deb','#ffdf89'],cinder:['#932e34','#e35926','#ffb85b'],
   war:['#79432f','#d18844','#ffe4a4'],bone:['#594498','#a885e4','#cfffc5'],
-  'amazon-iron':['#794129','#d48943','#ffdf8d'],'necromancer-iron':['#644994','#b891ec','#fcdeff']
+  'druid-iron':['#50743c','#8ac260','#e7ffb4'],'amazon-iron':['#794129','#d48943','#ffdf8d'],'necromancer-iron':['#644994','#b891ec','#fcdeff']
 };
 export function drawItem(canvas,id,art) {
   if (art) id = art.shape;
@@ -33,6 +33,17 @@ export function drawItem(canvas,id,art) {
       if(y>4 && w>3) rect(14-w,y,w-2,1,mid);
     }
     mirror(5,5,2,2,light);jewel(12,11,light);
+  } else if(id==='focus') {
+    for(let y=3;y<=20;y++){
+      const w=Math.max(2,7-Math.floor(Math.abs(11-y)*.65));
+      rect(11-w,y,2*w+2,1,ink);rect(12-w,y,2*w,1,dark);
+      if(y>4&&y<19)rect(12-w,y,w+1,1,mid);
+    }
+    jewel(11,9,light);if(art?.detail==='twin') jewel(15,15,light);
+  } else if(id==='druid-iron') {
+    for(let j=0;j<17;j++)bar(4+Math.floor(j*.65),20-j,2,2,wood);
+    bar(12,4,7,6,dark);jewel(15,6,light);
+    rect(10,3,3,4,mid);rect(18,1,3,6,mid);rect(19,2,2,3,light);
   } else if(id==='tome'||id==='quiver') {
     if(id==='tome') {
       bar(4,3,16,17,dark);bar(5,17,15,4,'#f5d5a0');

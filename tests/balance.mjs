@@ -12,6 +12,7 @@ const builds = {
   amazon:['wind','silk','quiver','haste'],
   barbarian:['hunger','bear','tusk','fury'],
   necromancer:['marrow','shroud','lich','pact'],
+  druid:['grovestaff','leafmail','antlers','groveband','focus-ignite'],
 };
 function simulate(owner,items,seed,level) {
   let state = seed;
@@ -47,6 +48,7 @@ for (const owner of process.argv[3] && process.argv[3]!=='all' ? [process.argv[3
     amazon:['amazon-iron','bastion','quiver','might'],
     barbarian:['hunger','bastion','tusk','might'],
     necromancer:['necromancer-iron','bastion','lich','might'],
+    druid:['druid-iron','leafmail','antlers','might'],
   }[owner];
   const options = maxed ? {10:common.map(id=>id+'-4')} : enhanced ? Object.fromEntries([0,5,10].map(level=>[level,common.map(id=>id+'-3')])) : process.argv[5]==='progression' ? {
     early:common.map((id,i)=>i===0 || i===3 ? id+'-1' : id),

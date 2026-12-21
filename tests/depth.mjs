@@ -8,7 +8,7 @@ const builds={
   knight:['thorn','bastion','relic','haste'],
   amazon:['wind','silk','quiver','haste'],
   barbarian:['hunger','bear','tusk','fury'],
-  necromancer:['marrow','shroud','lich','pact']
+  necromancer:['marrow','shroud','lich','pact'],druid:['grovestaff','leafmail','antlers','groveband','focus-ignite']
 };
 const [tier,level]=({
   bare:[0,0],epic:[3,0],mid:[3,5],high:[3,10],max:[4,10],

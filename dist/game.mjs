@@ -70,6 +70,7 @@ export const HERO_CLASSES = {
   amazon:{name:'Amazon',weapon:'Bow',attack:6,health:34,accuracy:88,interval:.60,range:5.5,animation:'bow'},
   barbarian:{name:'Barbarian',weapon:'Axe',attack:12,health:52,accuracy:65,interval:.56,animation:'axe'},
   necromancer:{name:'Necromancer',weapon:'Green fireball',attack:6,health:32,accuracy:82,interval:.52,range:6.5,animation:'green-fire'},
+  druid:{name:'Druid',weapon:'Nature bolt',attack:7,health:38,accuracy:82,interval:.58,range:5.5,animation:'nature'},
 };
 
 // A tie can fill in a missing class from an older save, but never replaces a known holder.
@@ -98,6 +99,13 @@ export function heroClass(id) {
 }
 
 export const FIRE_ATTACK = 3;
+export const BEAR_SECONDS=8;
+export const BEAR_ATTACK=5;
+export function bearActive(run) { return run.classId==='druid' && run.bearTime>0; }
+export function combatClass(run) {
+  const hero=heroClass(run.classId);
+  return bearActive(run) ? {...hero,weapon:'Bear claws',range:0,interval:.49,animation:'claw'} : hero;
+}
 const FIRE_ARROWS = 5;
 
 export function startingStats(id,perks) {
@@ -113,21 +121,23 @@ export function skillStats(id,perks = {}) {
   const arrows = FIRE_ARROWS+(perks.arrows ?? 0);
   const fire = FIRE_ATTACK+(perks.fire ?? 0);
   const minionHp = MINION_HP+(perks.minionHp ?? 0);
+  const bark=5+(perks.bark??0);
   const heal = 3+(perks.heal ?? 0);
   const reward = {
     knight:`+${heal} HP`+(perks.prayerShield ? ` · +${perks.prayerShield} shield` : ''),
     barbarian:`+${shout} ATK · ${swings} swings`,
     amazon:`${arrows} fire arrows · +${fire} ATK`,
     necromancer:`Minion · ${minionHp} HP · ${3+(perks.minionDamage ?? 0)} ATK`,
+    druid:`+${bark} shield`+(perks.bearForm?' · Bear Form':''),
   }[id];
-  return {name,reward,color,swings,shout,arrows,fire,minionHp,heal};
+  return {name,reward,color,swings,shout,arrows,fire,minionHp,heal,bark};
 }
 
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
   return {attack:run.power + attack * UPGRADES.attack.amount + (run.shoutAttacks > 0 ? 3+(run.perks?.shout ?? 0) : 0)
       + (run.munchieAttacks > 0 ? (run.power + attack * UPGRADES.attack.amount) * .10 : 0)
-      + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0), health:run.maxHp,
+      + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0) + (bearActive(run)?BEAR_ATTACK:0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
     defense:run.defense,maxDefense:Math.max(run.shieldCapacity ?? 0,defense * UPGRADES.defense.amount+(run.perks?.defense ?? 0))};
 }
@@ -642,8 +652,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -1274,7 +1284,7 @@ function strike(run,enemy,random,room) {
   emitHapticFeedback('attack');
   const stats = heroStats(run);
   const tactics = run.tactics;
-  const weapon = heroClass(run.classId);
+  const weapon = combatClass(run);
   run.cooldown += weapon.interval*(hero.chill>0?1.45:1)*(tactics?.quick ? .27/.43 : 1)/(1+(run.perks?.speed ?? 0)/100);
   animateAttack(hero,weapon.animation,enemy,.24);
   // Stats already include the bonus for this swing, even on the last charge.
@@ -1311,7 +1321,8 @@ function strike(run,enemy,random,room) {
     return;
   }
   const main=heroDamage(run,enemy,stats,tactics,random,assisted);
-  hitEnemy(run,enemy,main,random);
+  if(bearActive(run)) projectileHit(run,enemy,{hit:main,element:elements.find(k=>run.perks?.[k])},random);
+  else hitEnemy(run,enemy,main,random);
   if (run.perks?.dual && enemy.hp) {
     hero.followUp={target:run.enemies.indexOf(enemy),delay:.13,damage:Math.max(1,Math.round(main.damage*.35))};
   }
@@ -1337,6 +1348,7 @@ export const ACTIONS = {
   barbarian:['Shout','+3 ATK · 5 swings','#ff9276'],
   amazon:['Burn',`${FIRE_ARROWS} fire arrows · +${FIRE_ATTACK} ATK`,'#ffc16c'],
   necromancer:['Raise',`Minion · ${MINION_HP} HP`,'#88ffc0'],
+  druid:['Barkskin','+5 shield','#b7df78'],
 };
 
 function d6(random) {
@@ -1403,6 +1415,15 @@ function applySkill(run,body,random) {
         if (run.perks?.arrows) gearCue(run,'arrows','+'+run.perks.arrows+' fire arrows',3);
         else if (run.perks?.fire) gearCue(run,'fire','+'+run.perks.fire+' fire ATK',3);
         run.fireArrows = (run.fireArrows ?? 0) + skill.arrows;
+        break;
+      case 'druid':
+        grantShield(run,skill.bark);
+        if (run.perks?.bearForm) {
+          run.bearTime=BEAR_SECONDS;
+          run.hero.reposition=null;
+          run.goal=null;
+          run.path=[];
+        }
         break;
       case 'necromancer':
         if (run.ally) {
@@ -1599,6 +1620,7 @@ function enemyStrikes(run,attackers,dt,random) {
 }
 
 function hurtHero(run,damage,source) {
+  if(bearActive(run) && damage>1) damage=Math.max(1,damage-Math.round(damage*.25));
   if(run.classId==='knight' && run.loadout?.Secondary && damage>1){
     damage=Math.max(1,damage-Math.round(damage*(catalog[run.loadout.Secondary].tier>=4?.34:.2)));
   }
@@ -1838,7 +1860,7 @@ function footwork(run,room,nearby,ranged,tookDamage) {
   if(!arrow && swing) swing.aim={x:h.x,y:h.y,remaining:swing.cooldown};
   h.reposition=destination;
   h.stepSide=-side;
-  h.stepWait=({amazon:3.2,necromancer:3.45,knight:4.2,barbarian:3.85})[run.classId];
+  h.stepWait=({amazon:3.2,necromancer:3.45,knight:4.2,barbarian:3.85,druid:3.5})[run.classId];
   run.goal=null;
   run.path.length=0;
   attacks.delete(h);
@@ -2276,6 +2298,7 @@ export function activateCraftedPotions(run) {
 function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
+  if(run.bearTime>0)run.bearTime=Math.max(0,run.bearTime-dt);
   activateCraftedPotions(run);
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
   if (run.gearNotice && (run.gearNotice.time -= dt) <= 0) run.gearNotice = null;
@@ -2377,7 +2400,7 @@ function advanceRun(run,dt,random) {
   if (caster?.kind === 'boss') enrageBoss(run,caster);
   const priority = bossType(caster) ? run.enemies.find(e=>e.hp && inRoom(e,room) && (e.kind==='egg'||e.kind==='mirror'))
     : caster?.hasCast ? caster : firstMinion;
-  const range = heroClass(run.classId).range;
+  const range = combatClass(run).range;
   const ranged = range && !gettingTonic ? rangedEngagement(run,room,range,priority) : null;
   if (!gettingTonic && !hero.approach && !hero.reposition && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
   if (run.phase === 'skill') return run;

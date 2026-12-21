@@ -42,14 +42,15 @@ function earnPetXp(profile,run,cleared) {
   const pet=profile.training?.[run.petSkill?.id ?? profile.pet];
   if (pet) pet.xp+=cleared;
 }
-const classes = ['knight','amazon','barbarian','necromancer'];
+const classes = ['knight','amazon','barbarian','necromancer','druid'];
 // Branch order is part of the save format. Each class earns its own XP.
 export const masteryCosts=[10,25,50];
 export const masteryPaths={
   knight:[['Bulwark','defense',5,'starting shield'],['Sanctuary','prayerShield',1,'shield per Prayer']],
   amazon:[['Split shot','multishot',4,'% multishot chance'],['Wildfire','fire',1,'fire arrow damage']],
   barbarian:[['War cry','shout',1,'Shout attack'],['Echo','swings',2,'swings per Shout']],
-  necromancer:[['Bone armor','minionHp',3,'minion HP'],['Soul blade','minionDamage',1,'minion attack']]
+  necromancer:[['Bone armor','minionHp',3,'minion HP'],['Soul blade','minionDamage',1,'minion attack']],
+  druid:[['Oakheart','bark',2,'shield per Barkskin'],['Wild magic','attack',1,'attack']]
 };
 export function masteryRanks(owner,ranks) {
   return masteryPaths[owner].map((_,i)=>{
@@ -76,6 +77,7 @@ export function classBonuses(owner,loadout,levels,ranks) {
     const [,key,amount]=masteryPaths[owner][i];
     if (rank) perks[key]=(perks[key]??0)+rank*amount;
   });
+  if (owner==='druid' && masteryRanks(owner,ranks).every(rank=>rank===masteryCosts.length)) perks.bearForm=1;
   return perks;
 }
 
@@ -93,7 +95,7 @@ item('precision','Ring','Ring of Precision',90,'+5% accuracy',{accuracy:5});
 item('might','Ring','Ring of Might',160,'+1 attack',{attack:1});
 
 for (const [owner,name] of Object.entries({
-  knight:'Tempered Sword',amazon:'Yew Longbow',barbarian:'Iron Greataxe',necromancer:'Ash Staff',
+  knight:'Tempered Sword',amazon:'Yew Longbow',barbarian:'Iron Greataxe',necromancer:'Ash Staff',druid:'Oak Staff',
 })) item(owner+'-iron','Weapon',name,100,'+1 attack',{attack:1},owner);
 
 item('oath','Weapon','Oathkeeper',165,'+4 HP per Prayer',{heal:4},'knight');
@@ -162,6 +164,17 @@ design('spark','Ring','Sparkcoil',175,{fire:2,accuracy:2},'amazon','precision','
 design('fury','Ring','Fury Knot',175,{shout:2,crit:2},'barbarian','might','copper','fangs');
 design('pact','Ring','Pact Seal',180,{minionSpeed:20,minionHp:2},'necromancer','might','night','bone');
 
+design('grovestaff','Weapon','Verdant Staff',180,{bark:2,accuracy:3},'druid','druid-iron','jade','thorn');
+design('rootcaller','Weapon','Rootcaller',200,{attack:1,piercing:1,bark:1},'druid','druid-iron','bone','thorn');
+design('sunbranch','Weapon','Sunbranch',215,{speed:12,tonic:5},'druid','druid-iron','sun','cross');
+design('wildwood','Weapon','Wildwood',230,{bark:3,health:4},'druid','druid-iron','copper','thorn');
+design('leafmail','Armor','Living Leafmail',190,{bark:3,health:5},'druid','scale','jade','thorn');
+design('oakguard','Armor','Oakguard Vest',200,{defense:8,health:4},'druid','iron','copper','guard');
+design('antlers','Helm','Pelt of the Stag',185,{bark:2,defense:4},'druid','war','jade','thorn');
+design('mosshood','Helm','Mossweaver Hood',180,{speed:6,health:4},'druid','cinder','jade','thorn');
+design('groveband','Ring','Groveheart Band',180,{bark:3,tonic:5},'druid','precision','jade','thorn');
+design('amberroot','Ring','Amberroot Seal',195,{attack:1,health:4},'druid','might','sun','cross');
+
 expandGear((...args)=>{
   design(...args);
   const item=catalog[args[0]];
@@ -193,7 +206,7 @@ function describe(key,value) {
   const effects = {speed:'% attack speed',minionSpeed:'% minion attack speed',
     critChance:'% crit chance',multishot:'% Multishot chance',tonic:'% max HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
     heal:'HP per Prayer',arrows:'arrows per Burn',swings:'swings per Shout',minionDamage:'minion damage',
-    prayerShield:'shield per Prayer',fire:'fire arrow attack',shout:'Shout attack',minionHp:'minion HP',attack:'attack'};
+    prayerShield:'shield per Prayer',bark:'shield per Barkskin',fire:'fire arrow attack',shout:'Shout attack',minionHp:'minion HP',attack:'attack'};
   return '+'+value+(effects[key].startsWith('%')?'':' ')+effects[key];
 }
 
@@ -231,7 +244,8 @@ function temperStats(item,level){
     case 'Weapon': return {
       speed:level*2,attack:milestones,
       ...(item.owner==='barbarian' ? {accuracy:level} : {}),
-      ...(item.owner==='necromancer' ? {minionDamage:milestones, minionHp:milestones*3} : {})
+      ...(item.owner==='necromancer' ? {minionDamage:milestones, minionHp:milestones*3} : {}),
+      ...(item.owner==='druid' ? {bark:milestones} : {})
     };
     case 'Armor': return {health:level*2,defense:milestones*3};
     case 'Helm': return {defense:level*2,health:milestones*3};
@@ -541,7 +555,7 @@ function variant(profile,base,tier,minimum) {
   return ids.find(id=>!profile.owned.includes(id)) ?? ids[0];
 }
 
-// One stock list per visit. Shared offers are identical for all four classes.
+// One stock list per visit. Shared offers are identical for all five classes.
 function restock(profile,random) {
   const rank = forgeRank(profile);
   const old = new Set((profile.stock ?? []).map(id=>catalog[id]?.base));
@@ -719,9 +733,11 @@ export function readProfile(saved,random = Math.random,best = 0) {
   }
   const stock = saved?.stock;
   const oldStock=stock?.length===20;
-  if (Array.isArray(stock) && (oldStock || stock.length===28) && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
+  const legacyClassStock=oldStock||stock?.length===28;
+  const stockClasses=legacyClassStock?classes.filter(id=>id!=='druid'):classes;
+  if (Array.isArray(stock) && (legacyClassStock || stock.length===34) && stock.every(id=>typeof id==='string' && Object.hasOwn(catalog,id) && catalog[id].tier<4)
     && new Set(stock.map(id=>catalog[id].base)).size===stock.length
-    && classes.every(owner=>slots.every(slot=>stock.filter(id=> {
+    && stockClasses.every(owner=>slots.every(slot=>stock.filter(id=> {
       const item = catalog[id];
       return item.slot===slot && (!item.owner || item.owner===owner);
     }).length===(slot==='Secondary' && (oldStock || owner==='barbarian') ? 0 : !oldStock && owner==='barbarian' && slot==='Weapon' ? 4 : 2)))) {
@@ -740,10 +756,22 @@ export function readProfile(saved,random = Math.random,best = 0) {
     }
     if (oldStock) {
       const rank=forgeRank(profile);
-      for (const owner of classes) {
+      for (const owner of stockClasses) {
         const pool=choices(owner,'Secondary').filter(i=>i.owner===owner && !profile.stock.some(id=>catalog[id].base===i.id));
         for (const [i,tier] of [rank.low,rank.high].entries()) {
           profile.stock.push(variant(profile,pool[(rotation*2+i*3)%pool.length].id,tier,tier));
+        }
+      }
+    }
+    if (legacyClassStock) {
+      const rank=forgeRank(profile);
+      for (const slot of slots) {
+        const needed=slot==='Weapon'||slot==='Secondary'?2:2-profile.stock.filter(id=>catalog[id].slot===slot && !catalog[id].owner).length;
+        const pool=originals.filter(i=>i.owner==='druid' && i.slot===slot);
+        for(let i=0;i<needed;i++) {
+          const base=pool[(rotation+(slot==='Secondary'?2:1)*i)%pool.length];
+          const tier=i?rank.high:rank.low;
+          profile.stock.push(variant(profile,base.id,tier,tier));
         }
       }
     }

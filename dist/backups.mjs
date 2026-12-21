@@ -1,5 +1,5 @@
 import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills} from './armory.mjs';
-import {enemyType,HERO_CLASSES,BOSS_INTERVAL,floorRecord,restore,snapshot} from './game.mjs';
+import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,floorRecord,restore,snapshot} from './game.mjs';
 
 export const sizeLimit=2*1024*1024;
 const format='hollow-dice', version=1;
@@ -38,7 +38,11 @@ function validate(data) {
   const normalized=readProfile(p);
   if (p.ingredients===undefined) p.ingredients=normalized.ingredients;
   if (p.potions===undefined) p.potions=normalized.potions;
-  if (p.stock?.length===20 && same(p.stock,normalized.stock.slice(0,20))) p.stock=normalized.stock;
+  if (p.loadouts && p.mastery && p.loadouts.druid===undefined && p.mastery.druid===undefined) {
+    p.loadouts.druid=normalized.loadouts.druid;
+    p.mastery.druid=normalized.mastery.druid;
+  }
+  if ([20,28].includes(p.stock?.length) && same(p.stock,normalized.stock.slice(0,p.stock.length))) p.stock=normalized.stock;
   check(p.version===3 && same(p,normalized));
   check([data.camp,data.autoRoll,data.autoShop,data.autoReplay,data.autoSalvage].every(v=>typeof v==='boolean'));
   check(data.autoPotion===undefined || typeof data.autoPotion==='boolean');
@@ -51,6 +55,7 @@ function validate(data) {
     if (cooldown!==undefined) check(Number.isFinite(cooldown) && cooldown>=0 && cooldown<=petSkills[id].cooldown);
   }
   check(!data.camp && hero(r.classId) && count(r.floor) && r.floor>0 && r.floor<=10000);
+  check(r.bearTime===undefined || (r.classId==='druid' && Number.isFinite(r.bearTime) && r.bearTime>=0 && r.bearTime<=BEAR_SECONDS));
   check(['running','lost','shop','encounter','skill'].includes(r.phase));
   check(Number.isSafeInteger(r.seed) && position(r.hero) && typeof r.message==='string');
   check([r.hp,r.maxHp,r.power,r.defense,r.baseAccuracy,r.cooldown].every(Number.isFinite) && r.maxHp>0);

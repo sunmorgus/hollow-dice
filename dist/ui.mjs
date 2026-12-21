@@ -5,7 +5,7 @@ import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached } from './game.mjs';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
@@ -387,7 +387,7 @@ const shopRows = Object.entries(UPGRADES).map(([stat,upgrade]) => {
 
 // Keep the original Armor key in saved loadouts.
 const slotLabel = (slot,owner=selectedClass) => slot==='Secondary' ? secondaryTypes[owner] : slot==='Armor' ? 'Chest' : slot;
-const secondaryGhost={knight:'shield-rime',amazon:'quiver-venom',barbarian:'hatchet-rime',necromancer:'tome-venom'};
+const secondaryGhost={knight:'shield-rime',amazon:'quiver-venom',barbarian:'hatchet-rime',necromancer:'tome-venom',druid:'focus-venom'};
 
 function renderLoadout(id) {
   byId(id).replaceChildren(...slots.flatMap(slot => {
@@ -494,6 +494,7 @@ function renderEncounter() {
 }
 
 function activeSkill() {
+  if (bearActive(run)) return `Bear Form · ${Math.ceil(run.bearTime)}s`;
   if (run.ally) return `Minion · ${run.ally.hp}/${run.ally.maxHp} HP`;
   return run.shoutAttacks > 0 ? `+${skillStats(run.classId,run.perks).shout} ATK · ${run.shoutAttacks} swing${run.shoutAttacks === 1 ? '' : 's'}` : '';
 }
@@ -973,6 +974,14 @@ function renderSkills() {
     card.append(action);
     return card;
   });
+  if(selectedClass==='druid'){
+    const unlocked=ranks.every(rank=>rank===masteryCosts.length);
+    const card=node('section');
+    card.append(node('strong',unlocked?'Bear Form · Unlocked':'Bear Form · Locked'),
+      node('div',unlocked?'Successful Barkskin transforms the Druid':'Max both mastery paths to unlock'),
+      node('small',`${BEAR_SECONDS}s of melee claws · +${BEAR_ATTACK} ATK · 25% damage reduction`));
+    paths.push(card);
+  }
   byId('skill-paths').replaceChildren(...paths);
 }
 byId('open-skills').addEventListener('click',()=>visitCamp('skills'));
@@ -1918,7 +1927,7 @@ byId('gear').addEventListener('click',() => {
     return [label,value];
   });
   const perks = run.perks;
-  const interval = heroClass(run.classId).interval/(1+(perks.speed ?? 0)/100);
+  const interval = combatClass(run).interval/(1+(perks.speed ?? 0)/100);
   for (const [name,value] of [
     ['Attacks / sec',(1/interval).toFixed(2)],
     ['Crit chance',(100/6+(perks.critChance ?? 0)).toFixed(1)+'%'],
