@@ -949,12 +949,17 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .atlas{border:1px solid #73628a;background:#161325;padding:.75rem}
 .atlas summary,.atlas b{cursor:pointer;color:#f7cf8c}
 
-#boss-intro {width:min(390px,calc(100% - 24px));text-align:center;line-height:1.4}
+#boss-intro,#druid-intro {width:min(390px,calc(100% - 24px));text-align:center;line-height:1.4}
 .boss-lineup {display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
 .boss-lineup canvas {width:min(18vw,64px);height:auto;image-rendering:pixelated}
 #intro-king {width:min(22vw,80px)}
-#boss-intro strong {color:var(--gold)}
-#boss-intro button {width:100%;margin-top:6px}
+#boss-intro strong,#druid-intro strong {color:var(--gold)}
+#boss-intro button,#druid-intro button {width:100%;margin-top:6px}
+
+#druid-intro h2 {color:#b7df78}
+.druid-lineup {display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:8px}
+.druid-lineup canvas {width:min(28vw,100px);height:auto;image-rendering:pixelated}
+#intro-bear {width:min(34vw,120px)}
 
 #route {width:min(440px,calc(100% - 18px));text-align:center;overscroll-behavior:contain}
 #route h2 {margin:0 0 5px}

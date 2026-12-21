@@ -21,14 +21,15 @@ function element() {
   };
 }
 let saved, version=0;
-let introSeen=null;
+let introSeen=null,druidSeen=null;
 const introKey='hollow-dice-boss-intro-v1';
+const druidKey='hollow-dice-druid-intro-v1';
 const gameKey='hollow-dice-auto-v1';
 let recoverySaved=null;
 globalThis.localStorage={
-  getItem:k=>k===introKey?introSeen:k===gameKey?JSON.stringify(saved):k===gameKey+'-recovery'?recoverySaved:null,
-  setItem:(k,data)=>{if(k===introKey)introSeen=data;else if(k===gameKey+'-recovery')recoverySaved=data;else if(k===gameKey)saved=JSON.parse(data)},
-  removeItem:k=>{if(k===introKey)introSeen=null;else if(k===gameKey+'-recovery')recoverySaved=null;else if(k===gameKey)saved=null}
+  getItem:k=>k===introKey?introSeen:k===druidKey?druidSeen:k===gameKey?JSON.stringify(saved):k===gameKey+'-recovery'?recoverySaved:null,
+  setItem:(k,data)=>{if(k===introKey)introSeen=data;else if(k===druidKey)druidSeen=data;else if(k===gameKey+'-recovery')recoverySaved=data;else if(k===gameKey)saved=JSON.parse(data)},
+  removeItem:k=>{if(k===introKey)introSeen=null;else if(k===druidKey)druidSeen=null;else if(k===gameKey+'-recovery')recoverySaved=null;else if(k===gameKey)saved=null}
 };
 globalThis.ResizeObserver=class {observe(){}};
 globalThis.requestAnimationFrame=()=>1;
@@ -50,13 +51,23 @@ const before={best:3,bestClass:'knight'};
 saved={profile,run:snapshot(run),best:5,bestClass:'amazon',recordBeforeRun:before};
 let ui=await reload();
 assert(ui['boss-intro'].open && ui['game-menu'].open);
+assert(!ui['druid-intro'].open);
 assert.equal(introSeen,null);
+assert.equal(druidSeen,null);
 ui['boss-intro'].close();
 ui['boss-intro'].closeHandler();
 assert.equal(introSeen,'1');
+assert(ui['druid-intro'].open);
+assert.equal(druidSeen,null);
+// Reload as a returning player who has dismissed only the bosses notice.
+ui=await reload();
+assert(!ui['boss-intro'].open && ui['druid-intro'].open);
+ui['druid-intro'].close();
+ui['druid-intro'].closeHandler();
+assert.equal(druidSeen,'1');
 assert(ui['game-menu'].open);
 ui=await reload();
-assert(!ui['boss-intro'].open);
+assert(!ui['boss-intro'].open && !ui['druid-intro'].open);
 assert.equal(saved.run.floor,5);
 ui.restart.click();
 assert.match(ui.forfeit.textContent,/48 gold/);
@@ -723,7 +734,7 @@ assert.equal(saved.classBests.amazon,27);
 console.log('Region locks, class switching, prepared stats and entry passed');
 
 saved={profile:readProfile({lastClass:'knight',gold:444}),camp:true,autoRoll:false,autoShop:true,autoReplay:true,autoSalvage:true,best:50,bestClass:'knight'};
-introSeen='1';
+introSeen=druidSeen='1';
 recoverySaved='recovery-backup';
 ui=await reload();
 ui['camp-menu-button'].click();
@@ -737,6 +748,7 @@ ui['confirm-full-reset'].click();
 assert.equal(reloadCount,1);
 assert.equal(saved,null);
 assert.equal(introSeen,null);
+assert.equal(druidSeen,null);
 assert.equal(recoverySaved,null);
 console.log('Full reset confirmation clears local progress, preferences, recovery save and intro dismissal');
 
@@ -746,7 +758,7 @@ const manualProfile=readProfile({lastClass:'knight'});
 const manualRun=startRun(78,'knight',manualProfile,1,{mend:1,ward:2,munchie:1});
 manualRun.hp=25;
 saved={profile:manualProfile,run:snapshot(manualRun),autoRoll:true,autoShop:false,autoReplay:false,autoPotion:false};
-introSeen='1';
+introSeen=druidSeen='1';
 ui=await reload();
 assert(!ui['potion-belt'].hidden);
 assert.equal(ui['potion-count-ward'].textContent,'2');

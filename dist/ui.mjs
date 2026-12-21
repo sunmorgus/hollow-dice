@@ -21,6 +21,8 @@ const speedButtons = [...menu.querySelectorAll('[data-speed]')];
 const guide = byId('guide');
 const bossIntro = byId('boss-intro');
 const introKey = 'hollow-dice-boss-intro-v1';
+const druidIntro = byId('druid-intro');
+const druidIntroKey = 'hollow-dice-druid-intro-v1';
 const reset = byId('reset');
 const fullReset=byId('full-reset');
 const classPicker = byId('class-picker');
@@ -29,7 +31,7 @@ const returnDialog=byId('return-karl-dialog');
 const salvageDialog = byId('salvage-dialog');
 const resetBest = byId('reset-best');
 const fullResetStatus=byId('full-reset-status');
-const fullResetKeys=[key,key+'-recovery',introKey];
+const fullResetKeys=[key,key+'-recovery',introKey,druidIntroKey];
 const equipment = byId('equipment');
 const shop = byId('shop');
 const encounter = byId('encounter');
@@ -592,7 +594,7 @@ byId('auto-shop').addEventListener('click',()=>setAutomation('shop',false));
 byId('auto-retry').addEventListener('click',()=>setAutomation('replay',false));
 
 function autoPhase() {
-  if (bossIntro.open || menu.open || equipment.open || guide.open ||
+  if (bossIntro.open || druidIntro.open || menu.open || equipment.open || guide.open ||
       classPicker.open || reset.open || resetBest.open || encounter.open) return null;
   if (automation.replay && !run.stopAfterBoss && screen==='lost' && run.phase==='lost') return 'lost';
   if (automation.shop && screen==='play' && run.phase==='shop' && shop.open) return 'shop';
@@ -1777,12 +1779,12 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Fixed-step simulation and rendering loop.
 function playingDungeon() {
-  return screen==='play' && run.phase==='running' && !bossIntro.open && !menu.open && !guide.open &&
+  return screen==='play' && run.phase==='running' && !bossIntro.open && !druidIntro.open && !menu.open && !guide.open &&
     !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
 }
 const MAX_OFFLINE_SECONDS = 4*60*60;
 function offlineEligible() {
-  const blocked = bossIntro.open || menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
+  const blocked = bossIntro.open || druidIntro.open || menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
   if (screen!=='play' || blocked) return false;
   return (run.phase==='running' && automation.roll) ||
     (run.phase==='shop' && automation.shop) ||
@@ -2116,18 +2118,32 @@ render();
 if (screen === 'play' && run.phase === 'running' && !run.stopAfterBoss) openMenu();
 else if (screen==='ready' && stored?.camp && profile.lastClass) openCamp(profile.lastClass);
 
-// Keep this device's dismissal separate from progress and imported backups.
-let seenIntro=false;
-try { seenIntro=localStorage.getItem(introKey)==='1'; } catch {}
-if (!seenIntro) {
-  bossIntro.addEventListener('close',()=>{
-    try { localStorage.setItem(introKey,'1'); } catch {}
-    invalidateScene();
-    syncAuto();
-  });
-  drawEnemyPortrait(byId('intro-brood'),bosses[1],true);
-  drawEnemyPortrait(byId('intro-king'),bosses[0],true);
-  drawEnemyPortrait(byId('intro-queen'),bosses[6],true);
-  bossIntro.showModal();
+// Each announcement has an independent device-local dismissal. Queue them so
+// new players see both, while returning players see only what is new to them.
+const announcements=[
+  {dialog:bossIntro,key:introKey,draw(){
+    drawEnemyPortrait(byId('intro-brood'),bosses[1],true);
+    drawEnemyPortrait(byId('intro-king'),bosses[0],true);
+    drawEnemyPortrait(byId('intro-queen'),bosses[6],true);
+  }},
+  {dialog:druidIntro,key:druidIntroKey,draw(){
+    drawClassPortrait(byId('intro-druid'),'druid');
+    drawClassPortrait(byId('intro-bear'),'druid-bear');
+  }},
+].filter(item=>{
+  try { return localStorage.getItem(item.key)!=='1'; } catch { return true; }
+});
+function nextAnnouncement() {
+  const item=announcements.shift();
+  if (item) {
+    item.dialog.addEventListener('close',()=>{
+      try { localStorage.setItem(item.key,'1'); } catch {}
+      nextAnnouncement();
+    },{once:true});
+    item.draw();
+    item.dialog.showModal();
+  }
+  invalidateScene();
   syncAuto();
 }
+if (announcements.length) nextAnnouncement();

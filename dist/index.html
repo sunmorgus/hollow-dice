@@ -130,7 +130,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 150</small>
+    <small class="build-version">Web · 151</small>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
     <form method="dialog">
@@ -152,6 +152,21 @@
       <div id="boss-intro-copy">
         <p>Every sixth floor brings a new boss through floor 60. The Hollow King calls in guards. The Broodmother lays eggs that hatch into a swarm.</p>
         <p>Watch for a <strong>phase change</strong>. Roll a 5 to dodge or a 6 to counter. Auto Roll handles it for you.</p>
+      </div>
+      <button class="primary" autofocus>Got it</button>
+    </form>
+  </dialog>
+  <dialog id="druid-intro" aria-labelledby="druid-intro-title" aria-describedby="druid-intro-copy">
+    <form method="dialog">
+      <div class="druid-lineup" aria-hidden="true">
+        <canvas id="intro-druid" width="112" height="112"></canvas>
+        <canvas id="intro-bear" width="136" height="112"></canvas>
+      </div>
+      <h2 id="druid-intro-title">The Druid awakens</h2>
+      <div id="druid-intro-copy">
+        <p>Hollow Dice has a fifth hero! The Druid casts nature bolts from a distance and uses elemental focuses.</p>
+        <p>Roll a 4–6 on a corpse to activate <strong>Barkskin</strong> and gain 5 shield.</p>
+        <p>Max Oakheart and Wild Magic at Riley’s Skill Mastery to unlock <strong>Bear Form</strong>: 8 seconds of melee claws, +5 attack and 25% damage reduction.</p>
       </div>
       <button class="primary" autofocus>Got it</button>
     </form>
@@ -401,7 +416,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
       <button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button>
-    <small class="build-version">Web · 150</small>
+    <small class="build-version">Web · 151</small>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
     <form method="dialog">
