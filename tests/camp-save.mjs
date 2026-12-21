@@ -910,15 +910,17 @@ assert.equal(ui['potion-count-mend'].textContent,'1');
 console.log('Simultaneous skill, loot and potion HUD notices passed');
 
 // Two branch cards converge into one class-specific capstone card.
-const capstoneProfile=readProfile({lastClass:'barbarian',mastery:{barbarian:{ranks:[3,2],xp:50}}});
+const capstoneProfile=readProfile({lastClass:'barbarian',mastery:{barbarian:{ranks:[3,2],xp:10}}});
 saved={profile:capstoneProfile,run:null,camp:true};
 ui=await reload();
 ui['visit-skills'].click();
 assert.equal(ui['skill-paths'].children[0].dataset.maxed,'true');
 assert.equal(ui['skill-paths'].children[1].dataset.maxed,'false');
+assert.equal(ui['skill-paths'].children[1].lastChild.textContent,'Train · 10 XP');
 assert.match(ui['skill-paths'].children[2].children[0].textContent,/Whirlwind · Locked/);
 ui['skill-paths'].children[1].lastChild.click();
 assert.deepEqual(saved.profile.mastery.barbarian.ranks,[3,3]);
+assert.equal(saved.profile.mastery.barbarian.xp,0);
 assert.equal(ui['skill-paths'].children[2].dataset.unlocked,'true');
 assert.match(ui['skill-paths'].children[2].children[0].textContent,/Whirlwind · Unlocked/);
 ui=await reload();

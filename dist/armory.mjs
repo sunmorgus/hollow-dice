@@ -44,7 +44,7 @@ function earnPetXp(profile,run,cleared) {
 }
 const classes = ['knight','amazon','barbarian','necromancer','druid'];
 // Branch order is part of the save format. Each class earns its own XP.
-export const masteryCosts=[10,25,50];
+export const masteryCosts=[10,10,10];
 export const masteryPaths={
   knight:[['Bulwark','defense',5,'starting shield'],['Sanctuary','prayerShield',1,'shield per Prayer']],
   amazon:[['Split shot','multishot',4,'% multishot chance'],['Wildfire','fire',1,'fire arrow damage']],

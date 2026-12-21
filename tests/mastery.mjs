@@ -21,9 +21,13 @@ assert.equal(startRun(2,'knight',p).perks.multishot,undefined);
 assert.equal(restore(copy(snapshot(old))).perks.multishot,undefined);
 for(const owner of Object.keys(masteryPaths)){
   const profile=readProfile({});
-  profile.mastery[owner].xp=170;
+  profile.mastery[owner].xp=60;
   for(const i of [0,1]){
-    for(let n=0;n<3;n++) assert(train(profile,owner,i));
+    for(let n=0;n<3;n++) {
+      const before=profile.mastery[owner].xp;
+      assert(train(profile,owner,i));
+      assert.equal(profile.mastery[owner].xp,before-10);
+    }
     assert(!train(profile,owner,i));
   }
   assert.equal(profile.mastery[owner].xp,0);
