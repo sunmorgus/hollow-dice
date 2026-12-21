@@ -77,12 +77,14 @@ export function helper(run,kind,pos,hp,extra={}){
 function zone(run,pos,type,delay,radius,damage){
   (run.hero.zones??=[]).push({x:pos.x,y:pos.y,type,delay,radius,damage,life:delay+(type==='slam'?.22:3),tick:0});
 }
-export function specialTick(run,room,dt,{flash,hurtHero}){
+export function specialTick(run,room,dt,{flash,hurtHero,onDodge}){
   const h=run.hero;
   for(const key of ['sick','chill','stun']) if(h[key]>0) h[key]-=dt;
   if(h.zones?.length){
     for(const z of h.zones){
+      const wasWarning=z.delay>0;
       z.delay-=dt;z.life-=dt;z.tick-=dt;
+      if(wasWarning && z.delay<=0 && z.evaded && distance(h,z)>z.radius)onDodge?.();
       if(z.delay>0 || z.tick>0 || distance(h,z)>z.radius) continue;
       z.tick=1;
       if(z.type==='ice') h.chill=1.4;

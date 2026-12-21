@@ -141,7 +141,7 @@ design('hunger','Weapon','Wolfbite',210,{speed:10,critChance:4},'barbarian','bar
 design('roar','Weapon','Thunderhead',225,{shout:2,swings:1},'barbarian','blood','violet','bolt');
 design('cleaver','Weapon','Siege Cleaver',180,{piercing:2,health:4},'barbarian','barbarian-iron','jade','guard');
 
-design('wayfarer','Weapon','Wayfarer’s Edge',215,{attack:1,speed:6},null,'knight-iron','jade','bolt');
+design('wayfarer','Weapon','Wayfarer’s Edge',215,{attack:1,speed:6},'knight','knight-iron','jade','bolt');
 
 design('marrow','Weapon','Marrow Wand',195,{minionHp:3,minionDamage:1},'necromancer','fang','bone','fangs');
 design('hex','Weapon','Hexfire Staff',200,{speed:10,piercing:1},'necromancer','necromancer-iron','ruby','flame');
@@ -216,6 +216,9 @@ function describe(key,value) {
     freeze:'Freeze · stop non-boss enemies for 0.6s, once every 3s per target',
     ignite:'Fire · 3 extra damage on hit',blast:'Corpse Explosion · marked enemies explode on death for 6 nearby damage; chains'};
   if (unique[key]) return unique[key];
+  if(key==='weaponSurge')return value+'% on weapon hit: +15% base ATK for 3s';
+  if(key==='dodgeWard')return value+'% on dodge: gain 8% max HP as shield';
+  if(key==='dodgeMend')return value+'% on dodge: restore 5% max HP';
   const effects = {speed:'% attack speed',minionSpeed:'% minion attack speed',
     critChance:'% crit chance',multishot:'% Multishot chance',tonic:'% max HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
     heal:'HP per Prayer',arrows:'arrows per Burn',swings:'swings per Shout',minionDamage:'minion damage',
@@ -308,11 +311,14 @@ export function bonusSources(loadout,key,levels) {
 export function passiveBonuses(loadout,levels) {
   const totals = bonuses(loadout,levels);
   const stats = ['attack','speed','health','defense','accuracy','critChance','crit','piercing','multishot',
-    'minionSpeed','minionDamage','minionHp'];
-  return stats.filter(key=>totals[key]).map(key=>({
+    'minionSpeed','minionDamage','minionHp','dodgeWard','dodgeMend'];
+  return [...stats.filter(key=>totals[key]).map(key=>({
     text:describe(key,totals[key]),
     sources:bonusSources(loadout,key,levels).map(id=>gearDetails(catalog[id],levels).name)
-  }));
+  })),...Object.entries(loadout??{}).filter(([,id])=>catalog[id]?.bonus.weaponSurge).map(([slot,id])=>({
+    text:describe('weaponSurge',catalog[id].bonus.weaponSurge)+' · '+(slot==='Secondary'?'Off-hand':'Weapon'),
+    sources:[gearDetails(catalog[id],levels,slot).name]
+  }))];
 }
 
 // Base IDs stay unchanged so existing purchases, saves and loadouts remain valid.
@@ -380,6 +386,20 @@ Object.assign(karl,{base:'karl',tier:5});
 karl.bonus.siphon=1;
 karl.description+=' · '+traits.Weapon[1];
 supers.push(karl.id);
+
+// Slot-specific affixes are deterministic by rarity, including existing owned designs.
+export const equipmentProcs={
+  Weapon:{key:'weaponSurge',chance:[5,7,9,11,13,15],amount:.15,duration:3},
+  Armor:{key:'dodgeWard',chance:[10,12,14,16,18,20],amount:.08},
+  Ring:{key:'dodgeMend',chance:[10,12,14,16,18,20],amount:.05},
+};
+for(const gear of Object.values(catalog)){
+  const effect=equipmentProcs[gear.slot];
+  if(!effect)continue;
+  const value=effect.chance[gear.tier];
+  gear.bonus[effect.key]=value;
+  gear.description+=' · '+describe(effect.key,value);
+}
 
 // Dungeon drops, owned copies, and salvage.
 const dropPools=slots.map(slot=>originals.filter(i=>i.slot===slot));
@@ -668,13 +688,13 @@ export function shopOffers(profile,owner) {
 }
 
 export function fitsSlot(owner,item,slot) {
-  return !!item && (!item.owner || item.owner===owner) &&
+  return !!item && (item.slot==='Weapon' ? (item.id==='karl-5' || item.owner===owner) : (!item.owner || item.owner===owner)) &&
     (item.slot===slot || (owner==='barbarian' && slot==='Secondary' && item.slot==='Weapon'));
 }
 
-// A universal replacement preserves every class loadout, including shared weapons.
+// Legacy lower-tier K.A.R.L. becomes Wayfarer's Edge; owned copies stay intact.
 const replaceLegacy=id=>typeof id==='string' ? id.replace(/^karl(?=$|-[1-4]$)/,'wayfarer') : id;
-export function migrateGear(data) {
+function migrateLegacyGear(data) {
   if (!data) return data;
   const owned=Array.isArray(data.owned)?data.owned:[];
   const sets=data.loadouts ? Object.values(data.loadouts) : [data.loadout];
@@ -699,6 +719,40 @@ export function migrateGear(data) {
   if (result.enhancements?.karl && [...owned,...Object.values(data.loadout??{})].some(id=>replaceLegacy(id)!==id)) {
     result.enhancements.wayfarer=Math.max(result.enhancements.wayfarer??0,result.enhancements.karl);
     if (!ids.includes('karl-5')) delete result.enhancements.karl;
+  }
+  return result;
+}
+
+// Earlier builds allowed Wayfarer's Edge in every class. K.A.R.L. remains universal.
+// Remove incompatible equipped legacy weapons, not owned copies or enhancements.
+export function migrateGear(input) {
+  const data=migrateLegacyGear(input);
+  if(!data)return data;
+  const incompatible=(owner,id)=>owner!=='knight' && catalog[id]?.base==='wayfarer';
+  const sets=data.loadouts ? Object.entries(data.loadouts) : [[data.classId,data.loadout]];
+  if(!sets.some(([owner,set])=>owner&&Object.values(set??{}).some(id=>incompatible(owner,id))))return data;
+  const result=structuredClone(data);
+  if(result.loadouts){
+    for(const [owner,set] of Object.entries(result.loadouts))
+      for(const [slot,id] of Object.entries(set??{}))if(incompatible(owner,id))delete set[slot];
+  } else if(result.loadout && classes.includes(result.classId)){
+    const before=bonuses(result.loadout,result.enhancements);
+    for(const [slot,id] of Object.entries(result.loadout))if(incompatible(result.classId,id))delete result.loadout[slot];
+    const after=bonuses(result.loadout,result.enhancements);
+    const removed=key=>(before[key]??0)-(after[key]??0);
+    if(Number.isFinite(result.power))result.power=Math.max(1,result.power-removed('attack'));
+    if(Number.isFinite(result.maxHp)){
+      result.maxHp=Math.max(1,result.maxHp-removed('health'));
+      result.hp=Math.min(result.hp,result.maxHp);
+    }
+    if(Number.isFinite(result.defense))result.defense=Math.max(0,result.defense-removed('defense'));
+    if(Number.isFinite(result.shieldCapacity))result.shieldCapacity=Math.max(result.defense??0,result.shieldCapacity-removed('defense'));
+    if(Number.isFinite(result.baseAccuracy)){
+      const defaultAccuracy={knight:75,amazon:88,barbarian:65,necromancer:82,druid:82}[result.classId];
+      result.baseAccuracy=Math.min(100,defaultAccuracy+(after.accuracy??0));
+    }
+    if(result.hero?.followUp && !result.loadout.Secondary)delete result.hero.followUp;
+    if(!after.weaponSurge)delete result.weaponSurgeTime;
   }
   return result;
 }

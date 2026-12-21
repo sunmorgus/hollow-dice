@@ -498,6 +498,10 @@ function renderEncounter() {
 }
 
 function activeSkill() {
+  const surge=run.weaponSurgeTime>0?'ATK +15% ('+Math.ceil(run.weaponSurgeTime)+'s)':'';
+  return [primarySkill(),surge].filter(Boolean).join(' · ');
+}
+function primarySkill() {
   if(run.special?.phase==='armed')return advancedSkills[run.classId].name+' · Ready';
   if(run.special?.phase==='active')return advancedSkills[run.classId].name+(run.special.kind==='amazon'?' · '+run.special.hits+' hits left':'');
   if (bearActive(run)) return `Bear Form · ${Math.ceil(run.bearTime)}s`;
@@ -528,7 +532,7 @@ function renderSkillBanner() {
   banner.style.setProperty('--skill',missed ? '#ccbdba' : color);
   byId('skill-die').hidden = !notice?.roll;
   if (notice?.roll) showPips(notice.roll,bannerPips);
-  byId('skill-name').textContent = name+(notice?.roll ? ' · Rolled '+notice.roll : '');
+  byId('skill-name').textContent = !notice?.roll && !primarySkill() && run.weaponSurgeTime>0 ? 'Attack surge' : name+(notice?.roll ? ' · Rolled '+notice.roll : '');
   byId('skill-detail').textContent = missed ? 'No effect'+(active ? ' · '+active : '') : active || notice.result;
 }
 

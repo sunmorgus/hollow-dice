@@ -1,6 +1,6 @@
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedSkills, bonusSources, rollDrop } from './armory.mjs';
+import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop } from './armory.mjs';
 // Core combat rules, character stats, and simulation constants.
 const GRID = 3;
 const CELL = 12;
@@ -136,6 +136,7 @@ export function skillStats(id,perks = {}) {
 export function heroStats(run) {
   const {attack,accuracy,defense} = run.gear;
   return {attack:run.power + attack * UPGRADES.attack.amount + (run.shoutAttacks > 0 ? 3+(run.perks?.shout ?? 0) : 0)
+      + (run.weaponSurgeTime > 0 ? (run.power + attack * UPGRADES.attack.amount) * equipmentProcs.Weapon.amount : 0)
       + (run.munchieAttacks > 0 ? (run.power + attack * UPGRADES.attack.amount) * .10 : 0)
       + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0) + (bearActive(run)?BEAR_ATTACK:0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
@@ -616,7 +617,7 @@ function prepareRegion(run,startFloor) {
 export function startRun(seed = Math.floor(Math.random() * 4294967296), classId = 'knight', profile = null, startFloor = 1, preparedPotions = null) {
   if (!validStart(startFloor)) startFloor=1;
   classId = Object.hasOwn(HERO_CLASSES,classId) ? classId : 'knight';
-  const loadout = {...profile?.loadouts[classId]};
+  const loadout = Object.fromEntries(Object.entries(profile?.loadouts?.[classId]??{}).filter(([slot,id])=>fitsSlot(classId,catalog[id],slot)));
   const enhancements={};
   for (const id of Object.values(loadout)) {
     const base=catalog[id]?.base;
@@ -652,8 +653,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -679,6 +680,7 @@ export function restore(data,random) {
     gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
   if(!validAdvancedState(restored))delete restored.special;
+  if(restored.weaponSurgeTime!==undefined && (!Number.isFinite(restored.weaponSurgeTime)||restored.weaponSurgeTime<0||restored.weaponSurgeTime>equipmentProcs.Weapon.duration||!restored.perks.weaponSurge))delete restored.weaponSurgeTime;
   restored.potionInventory={
     mend:Math.max(0,Number.isSafeInteger(data.potionInventory?.mend)?data.potionInventory.mend:0),
     ward:Math.max(0,Number.isSafeInteger(data.potionInventory?.ward)?data.potionInventory.ward:0),
@@ -1277,6 +1279,30 @@ function gearCue(run,key,text,priority) {
   run.gearNotice = {ids,text,priority,time:2.2};
 }
 
+// Procs use the existing seeded run RNG. Only landed direct weapon attacks roll.
+function weaponHitProc(run,slot,random) {
+  const chance=catalog[run.loadout?.[slot]]?.bonus.weaponSurge??0;
+  if(!chance || run.weaponSurgeTime>0 || random()*100>=chance)return;
+  run.weaponSurgeTime=equipmentProcs.Weapon.duration;
+  gearCue(run,'weaponSurge','Attack surge · +15% base ATK · 3s',5);
+  flash(run,run.hero,'ATK +15%','#ffcb83');
+}
+function dodgeProc(run,random) {
+  const ward=run.perks?.dodgeWard??0,mend=run.perks?.dodgeMend??0;
+  const shield=Math.min(Math.ceil(run.maxHp*equipmentProcs.Armor.amount),Math.max(0,run.maxHp*2-run.defense));
+  if(ward && shield>0 && random()*100<ward){
+    grantShield(run,shield);
+    gearCue(run,'dodgeWard','Dodge · +'+shield+' shield',5);
+    flash(run,run.hero,'+'+shield+' shield','#91d6ff');
+  }
+  const heal=Math.min(Math.ceil(run.maxHp*equipmentProcs.Ring.amount),run.maxHp-run.hp);
+  if(mend && heal>0 && random()*100<mend){
+    run.hp+=heal;
+    gearCue(run,'dodgeMend','Dodge · +'+heal+' HP',5);
+    flash(run,run.hero,'+'+heal+' HP','#a9e7a6');
+  }
+}
+
 // Carry sub-frame overshoot into the next swing only if we attack this tick.
 function advanceCooldown(remaining,dt) {
   return remaining > 0 ? remaining-dt : 0;
@@ -1345,7 +1371,7 @@ function heroDamage(run,enemy,stats,tactics,random,assisted) {
   if (tactics?.strike) tactics.strike--;
   if (tactics?.strikeDamage) tactics.strikeDamage = 0;
   const damage = Math.max(2,damageRoll(stats.attack,random) + (critical ? 6+(run.perks?.crit ?? 0) : 0) + bonus - armor);
-  return {damage,critical,assisted,pierced,bonusCrit:critical && roll >= 1/6};
+  return {damage,critical,assisted,pierced,weaponSlot:"Weapon",bonusCrit:critical && roll >= 1/6};
 }
 
 export const ACTIONS = {
@@ -1632,7 +1658,7 @@ function explodeCorpse(run,corpse) {
   run.effects.push({x:corpse.x,y:corpse.y,burst:true,time:.32});
 }
 
-function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,blast},random) {
+function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,blast,weaponSlot},random) {
   if (bonusCrit) gearCue(run,'critChance','Bonus critical hit',3);
   else if (critical && run.perks?.crit) gearCue(run,'crit','+'+run.perks.crit+' crit damage',3);
   else if (assisted) gearCue(run,'accuracy','Miss turned into a hit',3);
@@ -1641,6 +1667,7 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,b
   if(!damage)return;
   if (blast) enemy.blastMarked=true;
   enemy.hp = Math.max(0,enemy.hp - damage);
+  if(weaponSlot)weaponHitProc(run,weaponSlot,random);
   enemy.hit = .18;
   flash(run,enemy,poison ? '-'+damage : critical ? `CRIT · Total DMG ${damage}` : pierced ? `PIERCE · Total DMG ${damage}` : `Total DMG ${damage}`,poison ? '#bcec78' : critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
   if (!enemy.hp) {
@@ -1739,6 +1766,7 @@ function enemyStrikes(run,attackers,dt,random) {
         enemy.cooldown=(enemy.enraged ? .8 : enemyType(enemy.index,enemy.kind).interval)*(enemy.mod==='Frenzied'?.74:1);
         animateAttack(enemy,'lunge',aim,.25);
         flash(run,run.hero,'Evaded','#95edce');
+        dodgeProc(run,random);
         continue;
       }
       enemy.cooldown=0;
@@ -1814,7 +1842,7 @@ function shootArrows(run,room,dt,random) {
   }
 }
 
-function advanceArrows(run,room,dt) {
+function advanceArrows(run,room,dt,random) {
   run.arrows = run.arrows.filter(arrow => {
     if (run.phase !== 'running' || arrow.room !== room?.cell) return false;
     const step = Math.min(dt*9,arrow.range);
@@ -1831,7 +1859,14 @@ function advanceArrows(run,room,dt) {
       hurtHero(run,arrow.damage,arrow.source);
       return false;
     }
-    return arrow.range > 0 && inRoom(arrow,room);
+    const flying=arrow.range>0 && inRoom(arrow,room);
+    // A dodge is confirmed only when the projectile passes the originally threatened
+    // position and expires without hitting hero, ally or decoy.
+    if(!flying && arrow.dodgeAim && (arrow.x-arrow.dodgeAim.x)*arrow.dx+(arrow.y-arrow.dodgeAim.y)*arrow.dy>=-1e-6){
+      flash(run,run.hero,'Evaded','#95edce');
+      dodgeProc(run,random);
+    }
+    return flying;
   });
 }
 
@@ -1843,7 +1878,7 @@ function advanceSecondary(run,dt,random) {
     const target=run.enemies[swing.target];
     if (target?.hp && gap(target,run.hero)<1.8) {
       animateAttack(run.hero,'axe',target,.16);
-      hitEnemy(run,target,{damage:swing.damage},random);
+      hitEnemy(run,target,{damage:swing.damage,weaponSlot:"Secondary"},random);
       flash(run,run.hero,'Off-hand','#ffbd76');
       if (run.phase!=='running') return;
     }
@@ -2003,7 +2038,8 @@ function footwork(run,room,nearby,ranged,tookDamage) {
     if(score>best){best=score;destination=point;}
   }
   if(!destination)return;
-  if(!arrow && swing) swing.aim={x:h.x,y:h.y,remaining:swing.cooldown};
+  if(arrow)arrow.dodgeAim={x:h.x,y:h.y};
+  else if(swing)swing.aim={x:h.x,y:h.y,remaining:swing.cooldown};
   h.reposition=destination;
   h.stepSide=-side;
   h.stepWait=({amazon:3.2,necromancer:3.45,knight:4.2,barbarian:3.85,druid:3.5})[run.classId];
@@ -2216,6 +2252,7 @@ export function resolveEncounterDie(run,random = runRandom(run)) {
   run.phase = 'running';
   if(roll.kind==='phase'){
     resolvePhase(run,caster,run.rooms.at(-1),outcome,flash,hurtHero);
+    if(value===5 && run.phase!=='lost')dodgeProc(run,random);
     if(run.phase!=='lost')run.message=outcome.text;
     return true;
   }
@@ -2445,6 +2482,7 @@ function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
   const hero = run.hero;
   if(run.bearTime>0)run.bearTime=Math.max(0,run.bearTime-dt);
+  if(run.weaponSurgeTime>0)run.weaponSurgeTime=Math.max(0,run.weaponSurgeTime-dt);
   activateCraftedPotions(run);
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
   if (run.gearNotice && (run.gearNotice.time -= dt) <= 0) run.gearNotice = null;
@@ -2481,7 +2519,7 @@ function advanceRun(run,dt,random) {
   if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
   if (run.revival && (run.revival.time -= dt) <= 0) run.revival = null;
   const protectionBeforeCombat = run.hp + run.defense;
-  advanceArrows(run,room,dt);
+  advanceArrows(run,room,dt,random);
   if (run.phase === 'lost') return run;
   if (run.petPulse>0) run.petPulse-=dt;
   if(hero.reflection){
@@ -2489,7 +2527,7 @@ function advanceRun(run,dt,random) {
     hero.reflection=0;
     if(run.phase==='lost')return run;
   }
-  specialTick(run,room,dt,{flash,hurtHero});
+  specialTick(run,room,dt,{flash,hurtHero,onDodge:()=>dodgeProc(run,random)});
   if(run.phase!=='running')return run;
   advancePet(run,room,dt,random);
   if (run.phase!=='running') return run;

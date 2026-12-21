@@ -73,5 +73,7 @@ assert.deepEqual(converted.profile.copies,{'wayfarer-4':2,'karl-5':1});
 assert.deepEqual(converted.profile.enhancements,{wayfarer:6,karl:6});
 assert.equal(converted.run.dropNotice.id,'wayfarer-3');
 assert.deepEqual(converted.run.drops,['wayfarer-3']);
-assert.equal(restore(camp.run).loadout.Weapon,'wayfarer-4');
+assert.equal(restore(camp.run).loadout.Weapon,undefined);
+assert.equal(converted.profile.loadouts[b].Weapon,undefined);
+assert.equal(converted.profile.copies['wayfarer-4'],2);
 console.log('Super Legendary odds, crafting, both weapon slots and old saves passed');
