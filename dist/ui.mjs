@@ -1016,6 +1016,9 @@ function visitCamp(room,itemId=null) {
   byId('camp-hub').hidden=!hub;
   byId('camp-menu-button').hidden=!hub;
   byId('camp-back').hidden=hub;
+  byId('back-classes').hidden=!hub;
+  byId('descend').hidden=!hub;
+  byId('camp-content').scrollTop=0;
   byId('camp-back').textContent='Back to camp';
   byId('skills-room').hidden=room!=='skills';
   byId('garden-room').hidden=room!=='garden';
@@ -1456,6 +1459,7 @@ function renderArmory(message = '') {
   compare.hidden = !items.length;
   stock.hidden = !items.length;
   byId('empty-stash').hidden = !!items.length;
+  byId('pack-pages').hidden=items.length<=30;
   if (!items.length) {
     stock.replaceChildren();
     compare.replaceChildren();
@@ -1466,7 +1470,22 @@ function renderArmory(message = '') {
     return;
   }
   if (!items.some(i=>i.id===selectedItem)) selectedItem = items[0].id;
-  stock.replaceChildren(...items.map((base,index)=>{
+  // Render at most 30 tiles; selection remains stable across tabs, sorting and upgrades.
+  const pageSize=30;
+  const page=Math.floor(items.findIndex(i=>i.id===selectedItem)/pageSize);
+  const pageStart=page*pageSize;
+  const visibleItems=items.slice(pageStart,pageStart+pageSize);
+  byId('pack-count').textContent=(pageStart+1)+'–'+(pageStart+visibleItems.length)+' / '+items.length;
+  byId('pack-prev').disabled=page===0;
+  byId('pack-next').disabled=pageStart+pageSize>=items.length;
+  const turnPage=delta=>{
+    selectedItem=items[(page+delta)*pageSize]?.id ?? selectedItem;
+    stock.scrollTop=0;
+    renderArmory();
+  };
+  byId('pack-prev').onclick=()=>turnPage(-1);
+  byId('pack-next').onclick=()=>turnPage(1);
+  stock.replaceChildren(...visibleItems.map((base,index)=>{
     const item=gearDetails(base,profile.enhancements);
     const button = node('button');
     button.className = 'item-tile';
@@ -1493,7 +1512,7 @@ function renderArmory(message = '') {
     });
     return button;
   }));
-  const tile = stock.children[items.findIndex(i=>i.id===selectedItem)];
+  const tile = stock.children[visibleItems.findIndex(i=>i.id===selectedItem)];
   stock.scrollTop = scroll;
   if (tile.offsetTop < stock.scrollTop || tile.offsetTop+tile.offsetHeight > stock.scrollTop+stock.clientHeight) {
     stock.scrollTop = Math.max(0,tile.offsetTop - Math.max(0,stock.clientHeight-tile.offsetHeight)/2);
@@ -1934,7 +1953,10 @@ byId('gear').addEventListener('click',() => {
   }));
   renderLoadout('gear-loadout');
   listGear(byId('found'),run.drops,run.phase==='lost' ? 'Added to inventory' : 'Found this run · Equip at camp');
-  listGear(byId('pack-list'),profile.owned,profile.owned.length?'Manage gear at camp':'Your inventory is empty',true);
+  const preview=inventoryItems(profile).slice(0,30).map(item=>item.id);
+  listGear(byId('pack-list'),preview,profile.owned.length>30
+    ? 'Showing 30 of '+profile.owned.length+' · Full inventory at camp'
+    : profile.owned.length?'Manage gear at camp':'Your inventory is empty',true);
   byId('gear-title').textContent = `${heroClass(run.classId).name} gear`;
   const stats = heroStats(run);
   const fields = Object.entries(UPGRADES).flatMap(([stat,upgrade]) => {

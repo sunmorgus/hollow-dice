@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><title>Hollow Dice mobile QA</title>
+<style>body{font:14px system-ui;background:#111;color:white} iframe{display:block;border:1px solid #aaa;max-width:100%} pre{white-space:pre-wrap}</style>
+<h1>Mobile layout and full inventory QA</h1><pre id="results">Starting…</pre><div id="frames"></div>
+<script type="module">
+// Copy this file into dist/qa-mobile.html for local preview ONLY. Never deploy.
+import {catalog,readProfile} from './armory.mjs';
+import {drawScene} from './art.mjs';
+import {startRun,enemyType,tick} from './game.mjs';
+if (!['localhost','127.0.0.1'].includes(location.hostname)) throw Error('Local QA only: this fixture replaces the save on this origin.');
+const owned=Object.keys(catalog);
+const profile=readProfile({owned,copies:Object.fromEntries(owned.map(id=>[id,2])),lastClass:'knight',gold:1000000,scrap:5000,forgeXp:150});
+const results=document.getElementById('results');
+results.textContent='';
+const log=s=>results.textContent+=s+'\n';
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const assert=(v,m)=>{if(!v)throw Error(m)};
+for(const [width,height,textSize] of [[320,568,16],[390,844,22],[430,932,16]]) {
+ try{
+  document.getElementById('frames').replaceChildren();
+  localStorage.setItem('hollow-dice-auto-v1',JSON.stringify({camp:true,profile}));
+  localStorage.setItem('hollow-dice-boss-intro-v1','1');
+  localStorage.setItem('hollow-dice-druid-intro-v1','1');
+  const frame=document.createElement('iframe');frame.width=width;frame.height=height;
+  document.getElementById('frames').replaceChildren(frame);
+  await new Promise(r=>{frame.onload=r;frame.src='index.html'});
+  const win=frame.contentWindow,d=frame.contentDocument;
+  d.documentElement.style.fontSize=textSize+'px';
+  const $=s=>d.querySelector(s),click=s=>{const el=typeof s==='string'?$(s):s;assert(el && !el.disabled,'Missing/disabled '+s);el.click()};
+  const button=(s,re)=>[...d.querySelectorAll(s)].find(e=>re.test(e.textContent));
+  const check=s=>{const b=$(s).getBoundingClientRect();assert(b.width>0 && b.height>=43 && b.x>=-1 && b.y>=-1 && b.right<=width+1 && b.bottom<=height+1,s+' offscreen '+JSON.stringify(b));const hit=d.elementFromPoint(b.x+b.width/2,b.y+b.height/2);assert(hit && $(s).contains(hit),s+' covered by '+hit?.id)};
+  const overflow=s=>{const e=$(s);assert(e.scrollWidth<=e.clientWidth+2,s+' horizontal overflow '+e.scrollWidth+'/'+e.clientWidth)};
+  await pause(100);
+  check('#back-classes');check('#descend');overflow('#camp-content');
+  click('#back-classes');click(button('#class-options button',/Amazon/i));check('#descend');
+  const t=performance.now();click('#visit-hero');const renderMs=performance.now()-t;
+  check('#camp-back');overflow('#camp-content');if(new URLSearchParams(location.search).get('hero')===String(width)){log('Visual hero screen · '+width);break}assert(d.querySelectorAll('#stock button').length===30,'page limit');
+  click('#pack-next');assert($('#pack-count').textContent.startsWith('31'),'next page failed');click('#pack-prev');
+  click('#filter-ring');click('#stock button');click(button('#compare button',/^Equip$/));
+  assert($('#compare').textContent.includes('Equipped'),'ring equip failed');
+  check('#camp-back');click('#camp-back');click('#visit-smith');click('#enhance-gear');
+  click(button('#compare button',/^Enhance ·/));assert($('#forge-result').textContent.includes('+1'),'enhance failed');
+  click('#salvage-gear');click(button('#compare button',/Salvage extra/));click('#confirm-salvage');
+  check('#camp-back');click('#camp-back');click('#visit-kennel');
+  click(button('#pets button',/Hummer/i));assert(button('#pets button',/Hummer/i).getAttribute('aria-pressed')==='true','pet selection failed');
+  check('#camp-back');click('#camp-back');click('#descend');check('#route-start');click('#route-start');
+  // Measure isolated draw + game tick CPU time, not display refresh rate.
+  let run=startRun(42,'amazon',profile);const canvas=document.createElement('canvas');canvas.width=Math.round(width/1.2);canvas.height=380;
+  const frames=[];const slow=width===430;
+  for(let i=0;i<130;i++){
+    const start=performance.now();
+    run=tick(run,1/60);drawScene(canvas,run,{x:run.hero.x*25,y:run.hero.y*25},i/60,enemyType,textSize>16,'beagle');
+    if(slow){const until=performance.now()+12;while(performance.now()<until){}}
+    if(i>=10)frames.push(performance.now()-start);
+  }
+  frames.sort((a,b)=>a-b);
+  click('#gear');click('#pack-preview summary');check('#equipment .dialog-actions button');overflow('#equipment');
+  click('#equipment .dialog-actions button');click('#menu-button');check('#menu-close');
+  log(JSON.stringify({width,height,textSize,inventory:owned.length,heroRenderMs:Math.round(renderMs*10)/10,syntheticLoadMs:slow?12:0,frameMedian:frames[60],frameP95:frames[114],over33ms:frames.filter(t=>t>33.4).length,checks:'passed'}));
+ }catch(e){log(width+' FAIL '+e.message);break}
+}
+</script>
