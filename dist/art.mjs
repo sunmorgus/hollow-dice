@@ -2,7 +2,7 @@ import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
 import {drawClearing} from './camp.mjs';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive } from './game.mjs';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs';
 
 // Sprite palettes and pixel-art character data.
 const shades = {
@@ -1546,6 +1546,9 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   const arena = run.floor % BOSS_INTERVAL === 0;
   const minion = run.ally && allyPose(run,husky);
   if (minion && !minion.hidden) entities.push(minion);
+  const active=run.special?.phase==="active"?run.special:null;
+  const decoy=active?.kind==="amazon"?active:null;
+  if(decoy && visible(decoy))entities.push(decoy);
   if (!arena) entities.unshift(hero);
   entities.sort((a,b) => a.y-b.y);
   if (arena) entities.push(hero);
@@ -1555,7 +1558,15 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     entities.splice(entities.indexOf(hero),0,husky);
   }
   for (const item of entities) {
-    if (item === minion) {
+    if (item === decoy) {
+      ctx.save();ctx.globalAlpha=.6;
+      const pos=sprite(item,'amazon',2,0,item.facing,185);
+      ctx.restore();
+      if(pos){
+        box(pos.x-10,pos.y-7,20,4,'#182d3b');
+        for(let n=0;n<item.hits;n++)box(pos.x-9+n*6,pos.y-7,5,4,'#b9e9ff');
+      }
+    } else if (item === minion) {
       const [ax,ay] = coordinates(item);
       box(ax-13,ay-2,26,3,'#3a896c');
       box(ax-9,ay-2,18,2,'#88ffc0');
@@ -1599,7 +1610,18 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         ctx.restore();
       }
     } else if (item === hero) {
-      const pos = sprite(hero,bearActive(run)?'druid-bear':(run.classId ?? 'knight'),2,hero.walking ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,hero.facing);
+      const spin=whirlwindActive(run);
+      const pos = sprite(hero,bearActive(run)?'druid-bear':(run.classId ?? 'knight'),2,hero.walking && !spin ? -Math.round(2*Math.abs(Math.sin(time*18))) : 0,spin && !reducedMotion ? (Math.floor(active.elapsed*12)%2?1:-1):hero.facing);
+      if(spin){
+        const [x,y]=coordinates(hero),r=SPECIAL_RULES.barbarian.radius*TILE;
+        const angle=reducedMotion?0:active.elapsed*Math.PI*8;
+        const pulse=active.elapsed%(SPECIAL_RULES.barbarian.duration/SPECIAL_RULES.barbarian.pulses);
+        for(let i=0;i<24;i++){
+          const a=angle+i*Math.PI/12, bright=i%6<3;
+          box(x+Math.cos(a)*r-2,y-8+Math.sin(a)*r-2,bright?5:3,3,bright?'#ffe4aa':'#c78a57');
+          if(pulse<.12)box(x+Math.cos(a)*r*.75,y-8+Math.sin(a)*r*.75,3,3,'#e6af75');
+        }
+      }
       if (pos) health(pos.x,pos.y-7,run.hp/run.maxHp,'#9bdfb4');
       const notice = run.corpseNotice;
       if (pos && notice?.roll >= 4 && notice.time > 3.4) {
@@ -1654,7 +1676,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
           for(const n of [[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][item.die-1])
             box(pos.x-8+n%3*6,pos.y-40+Math.floor(n/3)*6,4,4,'#391e42');
         }
-        if (item.venom) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
+        if (item.venom || item.novaPoison) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
         if (item.blastMarked) box(pos.x+9,pos.y-12,4,5,elementColors.blast);
         if (item.frozen>0) {
           for (let i=-2;i<=2;i++) {
@@ -1723,6 +1745,20 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       } else if (shot.kind==='nature') {
         box(x-5,y-17,10,8,'#6fa448');box(x-3,y-19,6,10,'#a9de65');box(x-1,y-17,2,6,'#e4ffb2');
       } else prop(ctx,'soul',x,y-13);
+    }
+  }
+  if(active?.kind==='knight'){
+    const p=active.elapsed/SPECIAL_RULES.knight.duration;
+    const [x,y]=coordinates({x:active.x+(active.tx-active.x)*p,y:active.y+(active.ty-active.y)*p});
+    const h=reducedMotion?0:Math.sin(Math.PI*p)*32;
+    box(x-5,y-17-h,10,10,'#554c46');box(x-3,y-15-h,6,6,'#e9c675');
+    box(x-1,y-20-h,2,5,'#fff3cc');box(x-3,y-19-h,6,2,'#fff3cc');
+  } else if(active?.kind==='necromancer'){
+    const [x,y]=coordinates(active),r=active.elapsed/SPECIAL_RULES.necromancer.duration*SPECIAL_RULES.necromancer.range*TILE;
+    for(let i=0;i<64;i++){
+      const a=i*Math.PI/32;
+      box(x+Math.cos(a)*r-2,y+Math.sin(a)*r-2,5,5,i%2?'#92e37a':'#d1ff99');
+      if(i%4===0)box(x+Math.cos(a)*Math.max(0,r-7)-1,y+Math.sin(a)*Math.max(0,r-7),3,3,'#4b9664');
     }
   }
   const combatLabels=[];

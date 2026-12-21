@@ -879,7 +879,19 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .skill-head {display:flex;align-items:center;gap:12px;color:var(--gold);font-size:1.08rem}
 #skill-portrait {width:76px;height:76px}
 #skill-xp,#skill-paths section div {color:#a4ffd1}
-#skill-paths {display:grid;gap:10px}
+#skill-paths {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 10px;position:relative}
+#skill-paths .mastery-branch {position:relative;min-width:0;align-content:start;grid-template-rows:auto auto 1fr auto}
+#skill-paths .mastery-branch button {align-self:end;white-space:normal;min-width:0;font-size:.85rem;padding-inline:4px}
+#skill-paths .mastery-branch:after {content:"";position:absolute;top:100%;height:14px;width:calc(50% + 6px);border-bottom:2px solid #9271ae;pointer-events:none}
+#skill-paths .mastery-branch:first-child:after {left:50%;border-left:2px solid #9271ae}
+#skill-paths .mastery-branch:nth-child(2):after {right:50%;border-right:2px solid #9271ae}
+#skill-paths .mastery-branch[data-maxed="true"] {border-color:#8dcc9c}
+#skill-paths .mastery-branch[data-maxed="true"]:after {border-color:#8dcc9c}
+#skill-paths .mastery-capstone {grid-column:1/-1;position:relative;text-align:center;margin-inline:10%;border-color:#796587}
+#skill-paths .mastery-capstone:before {content:"";position:absolute;left:50%;height:10px;bottom:100%;border-left:2px solid #9271ae}
+#skill-paths .mastery-capstone[data-unlocked="true"] {border-color:#93dda9;background:#202b2b}
+#skill-paths .mastery-capstone[data-unlocked="true"]:before {border-color:#93dda9}
+#skill-paths .mastery-capstone[data-unlocked="false"] strong {color:#c5aaca}
 #skill-paths section {display:grid;gap:5px;padding:10px;background:#171729;border:2px solid #9271ae;line-height:1.3}
 #skill-paths strong {color:var(--gold)}
 #skill-paths small,#skills-room p {color:var(--muted);font-size:.88rem;line-height:1.35}

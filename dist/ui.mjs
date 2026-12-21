@@ -3,7 +3,7 @@ import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs';
 import { drawItem } from './item-art.mjs';
-import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvageCommons, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
@@ -444,7 +444,7 @@ function renderSkillRoll() {
   const value = run.corpses.at(-1).roll;
   byId('encounter-title').textContent = heroClass(run.classId).name+' · '+name;
   byId('encounter-threat').textContent = run.classId === 'necromancer' && run.ally
-    ? 'Restore your minion to full HP' : reward;
+    ? 'Restore your minion to full HP'+(run.perks.special?' · Poison Nova ready':'') : reward;
   byId('encounter-instruction').textContent = '1–3 · No effect     4–6 · Success';
   byId('encounter-dice').hidden = true;
   rollStage.hidden = !rolling && !value;
@@ -498,6 +498,8 @@ function renderEncounter() {
 }
 
 function activeSkill() {
+  if(run.special?.phase==='armed')return advancedSkills[run.classId].name+' · Ready';
+  if(run.special?.phase==='active')return advancedSkills[run.classId].name+(run.special.kind==='amazon'?' · '+run.special.hits+' hits left':'');
   if (bearActive(run)) return `Bear Form · ${Math.ceil(run.bearTime)}s`;
   if (run.ally) return `Minion · ${run.ally.hp}/${run.ally.maxHp} HP`;
   return run.shoutAttacks > 0 ? `+${skillStats(run.classId,run.perks).shout} ATK · ${run.shoutAttacks} swing${run.shoutAttacks === 1 ? '' : 's'}` : '';
@@ -967,7 +969,7 @@ function renderSkills() {
   drawClassPortrait(byId('skill-portrait'),selectedClass);
   const paths=masteryPaths[selectedClass].map(([name,,amount,unit],i)=>{
     const rank=ranks[i],cost=masteryCosts[rank];
-    const card=node('section');
+    const card=node('section');card.className='mastery-branch';card.dataset.maxed=String(rank===masteryCosts.length);
     const value=n=>'+'+(n*amount)+(unit.startsWith('%')?'':' ')+unit;
     const action=node('button',cost ? 'Train · '+cost+' XP' : 'Max rank');
     action.disabled=!cost || xp<cost;
@@ -985,14 +987,14 @@ function renderSkills() {
     card.append(action);
     return card;
   });
-  if(selectedClass==='druid'){
-    const unlocked=ranks.every(rank=>rank===masteryCosts.length);
-    const card=node('section');
-    card.append(node('strong',unlocked?'Bear Form · Unlocked':'Bear Form · Locked'),
-      node('div',unlocked?'Successful Howl transforms the Druid':'Max both mastery paths to unlock'),
-      node('small',`${BEAR_SECONDS}s of melee claws · +${BEAR_ATTACK} ATK · 25% damage reduction`));
-    paths.push(card);
-  }
+  const special=advancedSkills[selectedClass];
+  const unlocked=advancedUnlocked(selectedClass,ranks);
+  const card=node('section');card.className='mastery-capstone';card.dataset.unlocked=String(unlocked);
+  card.append(node('strong',special.name+' · '+(unlocked?'Unlocked':'Locked')),
+    node('div',masteryPaths[selectedClass].map(([name],i)=>name+' '+ranks[i]+'/3').join(' · ')),
+    node('small',unlocked?(selectedClass==='druid'?'Successful Howl transforms the Druid.':'Successful corpse rolls charge the skill; it activates automatically in range of enemies.'):'Max both mastery paths to unlock.'),
+    node('small',special.description));
+  paths.push(card);
   byId('skill-paths').replaceChildren(...paths);
 }
 byId('open-skills').addEventListener('click',()=>visitCamp('skills'));

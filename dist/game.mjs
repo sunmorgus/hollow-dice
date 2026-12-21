@@ -1,6 +1,6 @@
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, bonusSources, rollDrop } from './armory.mjs';
+import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedSkills, bonusSources, rollDrop } from './armory.mjs';
 // Core combat rules, character stats, and simulation constants.
 const GRID = 3;
 const CELL = 12;
@@ -130,7 +130,7 @@ export function skillStats(id,perks = {}) {
     necromancer:`Minion · ${minionHp} HP · ${3+(perks.minionDamage ?? 0)} ATK`,
     druid:`+${bark} shield`+(perks.bearForm?' · Bear Form':''),
   }[id];
-  return {name,reward,color,swings,shout,arrows,fire,minionHp,heal,bark};
+  return {name,reward:reward+(perks.special ? " · "+advancedSkills[id].name+" ready" : ""),color,swings,shout,arrows,fire,minionHp,heal,bark};
 }
 
 export function heroStats(run) {
@@ -652,8 +652,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -678,6 +678,7 @@ export function restore(data,random) {
   const restored = {...world,...data,classId,ranks,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
+  if(!validAdvancedState(restored))delete restored.special;
   restored.potionInventory={
     mend:Math.max(0,Number.isSafeInteger(data.potionInventory?.mend)?data.potionInventory.mend:0),
     ward:Math.max(0,Number.isSafeInteger(data.potionInventory?.ward)?data.potionInventory.ward:0),
@@ -746,6 +747,7 @@ function descend(run) {
   // Include the arena chests and any remaining guards when leaving the boss floor.
   if (run.floor%BOSS_INTERVAL===0) markBossCheckpoint(run);
   const next = loadFloor({...run,floor:run.floor+1,power:run.power+.25});
+  if (next.special?.phase!=="armed") delete next.special;
   // Cooldown follows the pet. Enemy indices only refer to the old floor.
   if (next.petSkill) {
     const {id,rank,cooldown}=next.petSkill;
@@ -1201,7 +1203,7 @@ function bossFootwork(enemy,hero,room,dt) {
 
 function pursue(run,room,dt) {
   const hero = run.hero;
-  const pack = [];
+  const pack = [], diverted=[];
   const ready = [];
   for (const enemy of run.enemies) {
     advanceAttack(enemy,dt);
@@ -1241,6 +1243,8 @@ function pursue(run,room,dt) {
       enemy.pursuing = true;
       chaseWaypoints.delete(enemy);
     }
+    const lure=decoyTarget(run,enemy);
+    if(lure && !evasive){diverted.push(enemy);ready.push(enemy);continue;}
     const distance = gap(enemy,hero);
     // Preserve legacy throne dismounts before starting repeatable boss footwork.
     if (enemy.kind==='boss' && !enemy.reposition && bossFootwork(enemy,hero,room,dt)) {
@@ -1253,6 +1257,7 @@ function pursue(run,room,dt) {
     ready.push(enemy);
   }
   spreadPack(pack,hero,room,dt);
+  if(diverted.length)spreadPack(diverted,activeDecoy(run),room,dt);
   return ready;
 }
 
@@ -1435,6 +1440,10 @@ function applySkill(run,body,random) {
         break;
     }
   }
+  if (roll >= 4 && run.perks?.special) {
+    if (!run.special) run.special={kind:run.classId,phase:'armed'};
+    if (run.special.phase==='armed' && !result.includes(advancedSkills[run.classId].name)) result += ' · '+advancedSkills[run.classId].name+' ready';
+  }
   if (roll >= 4 && run.perks?.aegis) {
     grantShield(run,2);
     gearCue(run,'aegis','+2 shield',4);
@@ -1443,6 +1452,137 @@ function applySkill(run,body,random) {
   const text = name+' · d6 '+roll+' · '+result;
   run.corpseNotice = {text,roll,result,time:5};
   flash(run,{x:run.hero.x,y:run.hero.y-.9},text,roll >= 4 ? color : '#cedbd1');
+}
+
+export const SPECIAL_RULES={
+  knight:{range:5,duration:.45,radius:2.5,multiplier:1.65},
+  amazon:{range:5.5,duration:5,hits:3},
+  barbarian:{range:3.5,duration:2.4,radius:2.3,pulses:8,multiplier:.80},
+  necromancer:{range:6,duration:.65,ticks:3,multiplier:.75},
+};
+export function validAdvancedState(run) {
+  const s=run.special;
+  if(s===undefined)return true;
+  if(!s || !Object.hasOwn(SPECIAL_RULES,s.kind) || s.kind!==run.classId || !masteryRanks(run.classId,run.ranks).every(v=>v===3))return false;
+  if(s.phase==='armed')return true;
+  if(s.phase!=='active')return false;
+  const rule=SPECIAL_RULES[s.kind],pos=o=>Number.isFinite(o?.x)&&Number.isFinite(o?.y);
+  const damage=Number.isSafeInteger(s.damage)&&s.damage>0;
+  if(!pos(s)||!Number.isInteger(s.room)||!Number.isFinite(s.elapsed)||s.elapsed<0||s.elapsed>=rule.duration)return false;
+  if(s.kind==='amazon')return Number.isInteger(s.hits)&&s.hits>0&&s.hits<=rule.hits&&[-1,1].includes(s.facing);
+  if(s.kind==='knight')return damage&&Number.isFinite(s.tx)&&Number.isFinite(s.ty);
+  if(s.kind==='barbarian')return damage&&Array.isArray(s.vertices)&&s.vertices.length===3&&s.vertices.every(pos)&&Number.isInteger(s.pulses)&&s.pulses>=0&&s.pulses<rule.pulses;
+  return damage&&Array.isArray(s.seen)&&s.seen.every(i=>Number.isInteger(i)&&i>=0&&i<run.enemies.length)&&new Set(s.seen).size===s.seen.length;
+}
+function specialDamage(run,multiplier) {
+  return Math.max(1,Math.round((run.power+run.gear.attack*UPGRADES.attack.amount)*multiplier));
+}
+function specialFoes(run,room,origin,range) {
+  return run.enemies.filter(e=>e.hp && !e.seated && !e.rising && inRoom(e,room) &&
+    gap(e,origin)<=range && clearShot(run.map,origin,e));
+}
+function activeDecoy(run,room) {
+  const s=run.special;
+  return s?.kind==='amazon' && s.phase==='active' && s.hits>0 && s.elapsed<SPECIAL_RULES.amazon.duration &&
+    (!room || s.room===room.cell) ? s : null;
+}
+function decoyTarget(run,enemy) {
+  const d=activeDecoy(run);
+  return d && run.rooms.some(room=>room.cell===d.room && inRoom(enemy,room)) &&
+    gap(enemy,d)<=7 && clearShot(run.map,enemy,d) ? d : null;
+}
+function hurtDecoy(run) {
+  const d=activeDecoy(run);
+  if(!d)return;
+  d.hits--;
+  flash(run,d,d.hits?'Decoy hit':'Decoy shattered','#a2d6ef');
+  if (!d.hits) delete run.special;
+}
+export function whirlwindActive(run) {
+  return run.special?.kind==='barbarian' && run.special.phase==='active';
+}
+function advanceAdvanced(run,room,dt,random) {
+  const hero=run.hero;
+  // Poison is separate from pet and equipment poison; each wave applies once.
+  for(const e of run.enemies) {
+    if(!e.hp || !e.novaPoison)continue;
+    const p=e.novaPoison;
+    p.time-=dt;
+    while(p.time<=1e-9 && p.ticks>0 && e.hp) {
+      p.time+=.75;
+      p.ticks--;
+      hitEnemy(run,e,{damage:p.damage,poison:true},random);
+      if(run.phase!=='running')break;
+    }
+    if(!p.ticks || !e.hp)delete e.novaPoison;
+    if(run.phase!=='running')return;
+  }
+  let s=run.special;
+  if (!s || run.perks?.special!==s.kind) {delete run.special;return;}
+  const rule=SPECIAL_RULES[s.kind];
+  if(s.phase==='armed') {
+    if(!room || hero.stun>0 || hero.approach || hero.reposition)return;
+    const foes=specialFoes(run,room,hero,rule.range).sort((a,b)=>gap(a,hero)-gap(b,hero));
+    if(!foes.length)return;
+    const target=foes[0];
+    Object.assign(s,{phase:'active',room:room.cell,elapsed:0,x:hero.x,y:hero.y});
+    if(s.kind==='knight'){
+      s.tx=target.x;s.ty=target.y;s.damage=specialDamage(run,rule.multiplier);
+    } else if(s.kind==='amazon'){
+      s.hits=rule.hits;s.facing=hero.facing;
+      const retreat=pickReposition(hero,target,room);
+      if(retreat)hero.reposition=retreat;
+    } else if(s.kind==='barbarian'){
+      // Two vertices ahead of the hero, and back to the start. Clamp inside room,
+      // intentionally bypass actor collision, not walls.
+      const a=Math.atan2(target.y-hero.y,target.x-hero.x);
+      const clamp=(x,y)=>({x:Math.max(room.left+.45,Math.min(room.left+room.width-.45,x)),y:Math.max(room.top+.45,Math.min(room.top+room.height-.45,y))});
+      s.vertices=[{x:hero.x,y:hero.y},...[-.45,.65].map(angle=>clamp(hero.x+Math.cos(a+angle)*3.5,hero.y+Math.sin(a+angle)*3.5))];
+      s.pulses=0;s.damage=specialDamage(run,rule.multiplier);
+      hero.reposition=null;hero.approach=null;run.goal=null;run.path=[];
+      delete hero.followUp;
+    } else {
+      s.seen=[];s.damage=specialDamage(run,rule.multiplier);
+    }
+    flash(run,hero,advancedSkills[s.kind].name,'#ffd88c');
+  }
+  if(!room || room.cell!==s.room) {delete run.special;return;}
+  s.elapsed=Math.min(rule.duration,s.elapsed+dt);
+  if(s.kind==='amazon') {
+    if(s.elapsed>=rule.duration)delete run.special;
+  } else if(s.kind==='knight') {
+    if(s.elapsed>=rule.duration){
+      const center={x:s.tx,y:s.ty};
+      // Visual and damage share the same impact center.
+      run.effects.push({...center,burst:true,time:.32});
+      for(const e of specialFoes(run,room,center,rule.radius))hitEnemy(run,e,{damage:s.damage},random);
+      delete run.special;
+    }
+  } else if(s.kind==='necromancer') {
+    const radius=rule.range*s.elapsed/rule.duration;
+    for(const e of specialFoes(run,room,s,radius)){
+      const idx=run.enemies.indexOf(e);
+      if(s.seen.includes(idx))continue;
+      s.seen.push(idx);
+      e.novaPoison={ticks:rule.ticks-1,time:.75,damage:s.damage};
+      flash(run,e,'Poison Nova','#a7e86e');
+      hitEnemy(run,e,{damage:s.damage,poison:true},random);
+    }
+    if(s.elapsed>=rule.duration)delete run.special;
+  } else if(s.kind==='barbarian') {
+    const progress=s.elapsed/rule.duration*3;
+    const edge=Math.min(2,Math.floor(progress));
+    const from=s.vertices[edge],to=s.vertices[(edge+1)%3],part=progress-edge;
+    const point={x:from.x+(to.x-from.x)*part,y:from.y+(to.y-from.y)*part};
+    moveToward(hero,point,Infinity);
+    // One damage pulse every 0.3s; the animation and position use this same clock.
+    const due=Math.min(rule.pulses,Math.floor((s.elapsed+1e-9)/rule.duration*rule.pulses));
+    while(s.pulses<due){
+      s.pulses++;
+      for(const e of specialFoes(run,room,hero,rule.radius))hitEnemy(run,e,{damage:s.damage},random);
+    }
+    if(s.elapsed>=rule.duration)delete run.special;
+  }
 }
 
 function advanceAlly(run,room,dt,random) {
@@ -1506,6 +1646,7 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,b
   if (!enemy.hp) {
     enemy.poisonTicks=enemy.scared=0;
     delete enemy.venom;
+    delete enemy.novaPoison;
     delete enemy.frozen;
     delete enemy.thaw;
     delete enemy.splash;
@@ -1564,6 +1705,8 @@ function fightMelee(run,nearby,dt,random,priority) {
 }
 
 function enemyTarget(run,enemy,range = Infinity) {
+  const d=decoyTarget(run,enemy);
+  if(d)return d;
   const ally = run.ally;
   return ally && gap(enemy,ally) < Math.min(range,gap(enemy,run.hero)) && clearShot(run.map,enemy,ally)
     ? ally : run.hero;
@@ -1613,7 +1756,8 @@ function enemyStrikes(run,attackers,dt,random) {
     const base = strike + depthDamage + tierDamage + regularDamage + (enemy.enraged ? 3 : 0);
     const damage = Math.max(1,damageRoll(base,random));
     animateAttack(enemy,'lunge',target,.25);
-    if (target === run.ally) hurtMinion(run,damage);
+    if (target === activeDecoy(run)) hurtDecoy(run);
+    else if (target === run.ally) hurtMinion(run,damage);
     else hurtHero(run,onStrike(run,enemy,damage,flash),enemy);
     if (run.phase === 'lost') return;
   }
@@ -1677,6 +1821,8 @@ function advanceArrows(run,room,dt) {
     arrow.x += arrow.dx*step;
     arrow.y += arrow.dy*step;
     arrow.range -= step;
+    const d=activeDecoy(run,room);
+    if(d && gap(arrow,d)<=.48){hurtDecoy(run);return false;}
     if (run.ally && gap(arrow,run.ally) <= .48) {
       hurtMinion(run,arrow.damage);
       return false;
@@ -2392,6 +2538,10 @@ function advanceRun(run,dt,random) {
       return run;
     }
   }
+  const wasSpinning=whirlwindActive(run);
+  advanceAdvanced(run,room,dt,random);
+  if(run.phase!=="running")return run;
+  const spinning=wasSpinning||whirlwindActive(run);
   const attackers = pursue(run,room,dt);
   const nearby = attackers.filter(enemy => gap(enemy,hero) < MELEE_RANGE);
   const firstMinion = caster?.kind === 'leader' && !caster.hasCast
@@ -2402,7 +2552,7 @@ function advanceRun(run,dt,random) {
     : caster?.hasCast ? caster : firstMinion;
   const range = combatClass(run).range;
   const ranged = range && !gettingTonic ? rangedEngagement(run,room,range,priority) : null;
-  if (!gettingTonic && !hero.approach && !hero.reposition && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
+  if (!spinning && !gettingTonic && !hero.approach && !hero.reposition && !ranged && nearby.length) fightMelee(run,nearby,dt,random,priority);
   if (run.phase === 'skill') return run;
   enemyStrikes(run,attackers,dt,random);
   if (run.phase !== 'running') return run;
@@ -2413,14 +2563,14 @@ function advanceRun(run,dt,random) {
     inRoom(ranged.target,room) && wallDistance(hero,room)>=1.5 && gap(hero,hero.approach)<=.48;
   if (ranged && (tookDamage || entryShot)) hero.approach = null;
   if(hero.readRoom>0 && (nearby.length || ranged?.target || run.arrows.length))hero.readRoom-=dt;
-  if(!gettingTonic)footwork(run,room,nearby,ranged,tookDamage);
+  if(!spinning && !gettingTonic)footwork(run,room,nearby,ranged,tookDamage);
   const rangedActed = !hero.approach && !(hero.stun>0) && ranged && actRanged(run,ranged,priority,room,dt,random);
   if (run.phase !== 'running') return run;
   if (caster?.kind === 'boss') bossCast(run,caster,room,dt,random);
   else raiseMinion(run,caster,room,dt,random);
   if (run.phase !== 'running') return run;
   shootArrows(run,room,dt,random);
-  if(hero.stun>0)return run;
+  if(spinning || hero.stun>0)return run;
   if(!ranged && advanceReposition(hero,dt))return run;
   if (hero.approach) {
     const distance = gap(hero,hero.approach);

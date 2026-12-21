@@ -1,5 +1,5 @@
 import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills} from './armory.mjs';
-import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,floorRecord,restore,snapshot} from './game.mjs';
+import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs';
 
 export const sizeLimit=2*1024*1024;
 const format='hollow-dice', version=1;
@@ -57,12 +57,14 @@ function validate(data) {
   }
   check(!data.camp && hero(r.classId) && count(r.floor) && r.floor>0 && r.floor<=10000);
   check(r.bearTime===undefined || (r.classId==='druid' && Number.isFinite(r.bearTime) && r.bearTime>=0 && r.bearTime<=BEAR_SECONDS));
+  check(validAdvancedState(r));
   check(['running','lost','shop','encounter','skill'].includes(r.phase));
   check(Number.isSafeInteger(r.seed) && position(r.hero) && typeof r.message==='string');
   check([r.hp,r.maxHp,r.power,r.defense,r.baseAccuracy,r.cooldown].every(Number.isFinite) && r.maxHp>0);
   check([r.gold,r.kills,r.mats,r.loot].every(count) && (r.banked??0)===r.gold);
   check(['health','accuracy','attack','defense'].every(k=>count(r.gear[k])));
   check(r.enemies.every(e=>position(e) && Number.isFinite(e.hp) && Number.isInteger(e.index) && enemyType(e.index,e.kind)));
+  check(r.enemies.every(e=>e.novaPoison===undefined || (r.classId==='necromancer' && r.ranks?.every(v=>v===3) && count(e.novaPoison.ticks) && e.novaPoison.ticks>0 && e.novaPoison.ticks<=3 && Number.isFinite(e.novaPoison.time) && e.novaPoison.time>0 && e.novaPoison.time<=1 && count(e.novaPoison.damage) && e.novaPoison.damage>0)));
   check(r.chests.every(position) && [r.arrows,r.shots,r.corpses].every(Array.isArray));
   const drops=r.drops??[];
   check(drops.every(item) && Object.entries(r.loadout).every(([slot,id])=>

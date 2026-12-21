@@ -52,6 +52,16 @@ export const masteryPaths={
   necromancer:[['Bone armor','minionHp',3,'minion HP'],['Soul blade','minionDamage',1,'minion attack']],
   druid:[['Oakheart','bark',2,'shield per Howl'],['Wild magic','attack',1,'attack']]
 };
+export const advancedSkills={
+  knight:{name:'Holy Handgrenade',description:'Throw a grenade at a nearby enemy. 165% ATK blast within 2.5 tiles.'},
+  amazon:{name:'Decoy',description:'A stationary copy draws nearby enemies and absorbs up to 3 attacks for 5 seconds.'},
+  barbarian:{name:'Whirlwind',description:'Spin along a triangular path for 2.4s, hitting nearby enemies eight times for 80% ATK each instead of normal attacks.'},
+  necromancer:{name:'Poison Nova',description:'Expanding wave reaches 6 tiles, passing through enemies and poisoning for 3 ticks of 75% ATK.'},
+  druid:{name:'Bear Form',description:'8s of melee claws · +5 ATK · 25% damage reduction'}
+};
+export function advancedUnlocked(owner,ranks) {
+  return masteryRanks(owner,ranks).every(rank=>rank===masteryCosts.length);
+}
 export function masteryRanks(owner,ranks) {
   return masteryPaths[owner].map((_,i)=>{
     const rank=ranks?.[i];
@@ -77,7 +87,10 @@ export function classBonuses(owner,loadout,levels,ranks) {
     const [,key,amount]=masteryPaths[owner][i];
     if (rank) perks[key]=(perks[key]??0)+rank*amount;
   });
-  if (owner==='druid' && masteryRanks(owner,ranks).every(rank=>rank===masteryCosts.length)) perks.bearForm=1;
+  if (advancedUnlocked(owner,ranks)) {
+    if (owner==='druid') perks.bearForm=1;
+    else perks.special=owner;
+  }
   return perks;
 }
 
