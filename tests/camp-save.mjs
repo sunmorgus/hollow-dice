@@ -876,3 +876,19 @@ assert.equal(saved.profile.copies.iron,1);
 assert.equal(saved.profile.forgeXp,4);
 assert.match(ui['camp-status'].textContent,/ended on defeat/);
 console.log('Safe stop, cancellation, boss-floor loot, offline camp return, exactly-once rewards and defeat passed');
+
+// Simultaneous skill and loot messages can both be displayed, independently of the belt.
+const noticeProfile=readProfile({lastClass:'druid'});
+const noticeRun=startRun(17,'druid',noticeProfile,1,{mend:1});
+noticeRun.corpses=[];
+noticeRun.corpseNotice={text:'Howl · d6 5 · +5 shield',roll:5,result:'+5 shield',time:5};
+noticeRun.drops=['iron'];
+noticeRun.dropNotice={id:'iron',time:4};
+saved={profile:noticeProfile,run:snapshot(noticeRun),camp:false,autoRoll:true};
+ui=await reload();
+assert(!ui['skill-banner'].hidden && !ui['loot-toast'].hidden && !ui['potion-belt'].hidden);
+assert.equal(ui['skill-name'].textContent,'Howl · Rolled 5');
+assert.equal(ui['skill-detail'].textContent,'+5 shield');
+assert.equal(ui['loot-toast'].dataset.kind,'loot');
+assert.equal(ui['potion-count-mend'].textContent,'1');
+console.log('Simultaneous skill, loot and potion HUD notices passed');

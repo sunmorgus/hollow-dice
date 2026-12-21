@@ -50,14 +50,16 @@
     <section class="viewport" aria-label="Dungeon">
       <canvas id="scene" width="520" height="420" role="img" aria-label="Top-down map following the hero through the dungeon"></canvas>
       <div class="dungeon-top">
-        <div id="skill-banner" role="status" hidden>
-          <div class="die-face rolled-die" id="skill-die" aria-hidden="true"></div>
-          <div><strong id="skill-name"></strong><div id="skill-detail"></div></div>
-        </div>
         <div id="depth-label" hidden><strong id="depth-name"></strong><span id="depth-state"></span></div>
       </div>
-      <div id="loot-toast" hidden role="status"></div>
       <div class="dungeon-controls">
+        <div class="dungeon-notices">
+          <div id="skill-banner" role="status" hidden>
+            <div class="die-face rolled-die" id="skill-die" aria-hidden="true"></div>
+            <div><strong id="skill-name"></strong><div id="skill-detail"></div></div>
+          </div>
+          <div id="loot-toast" hidden role="status"></div>
+        </div>
         <div id="potion-belt" class="potion-belt" role="group" aria-label="Crafted potions" hidden>
           <button type="button" class="potion-slot" id="potion-mend" data-potion="mend" aria-label="Use Mellow Haze">
             <canvas id="potion-art-mend" width="16" height="16" aria-hidden="true"></canvas><span>Mellow Haze</span><b id="potion-count-mend">0</b>
@@ -132,7 +134,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 157</small>
+    <small class="build-version">Web · 158</small>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
     <form method="dialog">
@@ -427,7 +429,7 @@
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
       <button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button>
-    <small class="build-version">Web · 157</small>
+    <small class="build-version">Web · 158</small>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
     <form method="dialog">

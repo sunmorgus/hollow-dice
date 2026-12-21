@@ -486,14 +486,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 
 .dungeon-controls {
   position:absolute;bottom:8px;left:8px;right:8px;
-  display:flex;justify-content:center;align-items:center;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;
 }
 .dungeon-controls button {pointer-events:auto}
+.dungeon-notices {display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-width:0;pointer-events:none}
+.dungeon-notices:not(:has(> :not([hidden]))) {display:none}
 .auto-roll[aria-pressed="false"] {border-color:var(--gold);color:var(--gold)}
 .dungeon-top {position:absolute;top:9px;left:9px;right:9px;display:flex;align-items:flex-start;gap:6px;pointer-events:none}
 #skill-banner:not([hidden]) {
   display:flex;align-items:center;gap:8px;pointer-events:none;
-  width:max-content;max-width:54%;padding:6px 10px;min-width:0;overflow-wrap:anywhere;
+  width:max-content;max-width:100%;padding:6px 10px;min-width:0;overflow-wrap:anywhere;
   background:linear-gradient(#292e42,#131724);border:2px solid var(--skill);
   box-shadow:inset 0 0 0 3px #101521,0 4px #080913aa;
   clip-path:var(--cut);line-height:1.35;text-shadow:2px 2px #090d17;
@@ -504,7 +506,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #skill-die span {width:5px;height:5px}
 @media (prefers-reduced-motion:no-preference) {
   #skill-banner:not([hidden]) {animation:skill-in .2s ease-out}
-  @keyframes skill-in {from {transform:translateY(-12px);opacity:0}}
+  @keyframes skill-in {from {transform:translateY(8px);opacity:0}}
 }
 
 #camp-view {height:auto;margin:8px 0;border:2px solid #9a7053}
@@ -604,8 +606,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   #stock:not([hidden]) {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 #loot-toast:not([hidden]) {
-  position:absolute;bottom:60px;left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:8px;width:max-content;max-width:95%;
+  display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;min-width:0;overflow-wrap:anywhere;
   pointer-events:none;background:#111321ed;border:2px solid var(--tier);color:var(--tier);
   padding:3px 10px;font-size:.85rem;clip-path:var(--cut)
 }
@@ -1010,6 +1011,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   #skill-name {font-size:.82rem}
   #skill-die {width:30px;height:30px;padding:4px;gap:1px}
   #skill-die span {width:4px;height:4px}
+  #loot-toast:not([hidden]) {font-size:.74rem;gap:5px;padding:3px 7px}
   .potion-belt:not([hidden]) {gap:3px}
   .potion-slot {width:44px;min-width:44px;padding:2px}
 }
