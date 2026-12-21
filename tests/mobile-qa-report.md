@@ -27,3 +27,7 @@ Each isolated draw sample ran a fixed tick and Canvas draw on a seeded floor-1 A
 ## Regression suite
 
 Camp/save and 30 other non-report regressions passed. Existing unrelated failures: progression.mjs expects 1,698 gear entries (current catalogue 1,918), shop.mjs expects 380 (actual 381). Neither catalogue nor game simulation was changed by this issue. Balance report generators were not run.
+
+## Web 167 follow-up — single-scroll inventory
+
+Both Hero & Gear and Aiden's forge now use the camp content as their sole scrolling surface. Paging controls stay in the footer. Tapping an item opens a native modal containing its stats and actions; closing it restores focus and keeps the same inventory scroll position. On the three portrait sizes above, the browser fixture confirmed no nested stock scrolling, visible paging/back controls after scrolling, opening/closing the item detail from the last tile, restored scroll position, and equip/enhance/salvage/pet workflows with 1,918 unique items. The camp/save regression also passed. Physical iPhone testing remains outstanding.

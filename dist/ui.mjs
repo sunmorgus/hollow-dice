@@ -27,6 +27,7 @@ const druidIntroKey = 'hollow-dice-druid-intro-v1';
 const reset = byId('reset');
 const fullReset=byId('full-reset');
 const classPicker = byId('class-picker');
+const itemDialog = byId('item-detail');
 const campMenu = byId('camp-menu');
 const returnDialog=byId('return-karl-dialog');
 const salvageDialog = byId('salvage-dialog');
@@ -1003,7 +1004,28 @@ function renderSkills() {
 }
 byId('open-skills').addEventListener('click',()=>visitCamp('skills'));
 
+function closeItemDetail(restoreFocus=true) {
+  if (!itemDialog.open) return;
+  itemDialog.close();
+  if (restoreFocus) {
+    const tile=Array.from(byId('stock').children).find(el=>el.dataset.itemId===selectedItem);
+    (tile ?? byId('camp-back')).focus({preventScroll:true});
+  }
+}
+function openItemDetail() {
+  if (!selectedItem || byId('compare').hidden || itemDialog.open) return;
+  byId('item-detail-status').textContent='';
+  itemDialog.showModal();
+  itemDialog.scrollTop=0;
+  byId('item-detail-title').focus({preventScroll:true});
+}
+byId('item-detail-close').addEventListener('click',()=>closeItemDetail());
+itemDialog.addEventListener('cancel',event=>{
+  event.preventDefault();
+  closeItemDetail();
+});
 function visitCamp(room,itemId=null) {
+  closeItemDetail(false);
   campRoom=room;
   forgeProject=null;
   byId('forge').open=false;
@@ -1024,6 +1046,7 @@ function visitCamp(room,itemId=null) {
   byId('garden-room').hidden=room!=='garden';
   byId('kennel-room').hidden=room!=='kennel';
   byId('equipment-room').hidden=!hero && !smith;
+  byId('pack-pages').hidden=true;
   byId('hero-room').hidden=!hero;
   byId('smith-room').hidden=!smith;
   byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' : '';
@@ -1058,6 +1081,7 @@ function visitCamp(room,itemId=null) {
   }
   classPicker.scrollTop=0;
   byId('camp-title').focus({preventScroll:true});
+  if (itemId && selectedItem===itemId) openItemDetail();
 }
 for (const room of ['hero','kennel','smith','garden','skills']) {
   byId('visit-'+room).addEventListener('click',()=>visitCamp(room));
@@ -1261,6 +1285,7 @@ function suggestedWork(id) {
   return 'enhance';
 }
 function changeTab(next) {
+  if (next==='salvage' || next==='shop') closeItemDetail(false);
   if (next==='salvage' && ['enhance','upgrade'].includes(tab) && selectedItem) {
     forgeProject={id:selectedItem,tab};
   }
@@ -1271,13 +1296,13 @@ function changeTab(next) {
   } else selectedItem=null;
   tab=next;
   selectedSlot=null;
-  byId('stock').scrollTop=classPicker.scrollTop=0;
+  byId('camp-content').scrollTop=classPicker.scrollTop=0;
   renderArmory();
 }
 for (const [mode,id] of Object.entries(forgeTabs)) {
   byId(id).addEventListener('click',()=>changeTab(mode));
 }
-byId('return-project').addEventListener('click',()=>changeTab(forgeProject.tab));
+byId('return-project').addEventListener('click',()=>{changeTab(forgeProject.tab);openItemDetail()});
 byId('all-slots').addEventListener('click',()=>{
   selectedSlot=selectedItem=null;
   renderArmory();
@@ -1454,9 +1479,10 @@ function renderArmory(message = '') {
     items=items.filter(i=>!i.owner || i.owner===selectedClass).sort((a,b)=>priority(a)-priority(b));
   }
   const stock = byId('stock');
-  const scroll = stock.scrollTop;
   const compare = byId('compare');
   compare.hidden = !items.length;
+  if (itemDialog.open && !items.some(i=>i.id===selectedItem)) closeItemDetail();
+  byId('item-detail-status').textContent=message;
   stock.hidden = !items.length;
   byId('empty-stash').hidden = !!items.length;
   byId('pack-pages').hidden=items.length<=30;
@@ -1480,8 +1506,8 @@ function renderArmory(message = '') {
   byId('pack-next').disabled=pageStart+pageSize>=items.length;
   const turnPage=delta=>{
     selectedItem=items[(page+delta)*pageSize]?.id ?? selectedItem;
-    stock.scrollTop=0;
     renderArmory();
+    stock.scrollIntoView({block:'start',behavior:'instant'});
   };
   byId('pack-prev').onclick=()=>turnPage(-1);
   byId('pack-next').onclick=()=>turnPage(1);
@@ -1489,6 +1515,8 @@ function renderArmory(message = '') {
     const item=gearDetails(base,profile.enhancements);
     const button = node('button');
     button.className = 'item-tile';
+    button.dataset.itemId=item.id;
+    button.setAttribute('aria-haspopup','dialog');
     const restricted=item.owner && item.owner!==selectedClass;
     if (restricted) button.dataset.restricted='true';
     paintTier(button,item);
@@ -1509,14 +1537,10 @@ function renderArmory(message = '') {
       selectedItem = item.id;
       renderArmory();
       stock.children[index].focus({preventScroll:true});
+      openItemDetail();
     });
     return button;
   }));
-  const tile = stock.children[visibleItems.findIndex(i=>i.id===selectedItem)];
-  stock.scrollTop = scroll;
-  if (tile.offsetTop < stock.scrollTop || tile.offsetTop+tile.offsetHeight > stock.scrollTop+stock.clientHeight) {
-    stock.scrollTop = Math.max(0,tile.offsetTop - Math.max(0,stock.clientHeight-tile.offsetHeight)/2);
-  }
   const item = gearDetails(catalog[selectedItem],profile.enhancements,selectedSlot);
   const dual=selectedClass==='barbarian' && item.slot==='Weapon' && (!item.owner || item.owner===selectedClass);
   const target=dual && selectedSlot==='Secondary' ? 'Secondary' : item.slot;

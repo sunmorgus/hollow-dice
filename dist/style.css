@@ -1099,3 +1099,15 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .in-tent #slots button:nth-child(5) {height:auto;width:100%;align-self:stretch;justify-self:stretch;flex-direction:column;gap:2px}
 .in-tent #slots button:nth-child(5) canvas {height:auto;width:min(34px,90%);max-width:none}
 #camp-content:focus-visible {outline:2px solid var(--gold)}
+
+/* One scrolling surface per screen; gear opens its own modal rather than a nested pane. */
+#class-picker #stock:not([hidden]) {max-height:none;overflow:visible;flex:none}
+#class-picker #stock button {min-height:44px}
+#camp #pack-pages:not([hidden]) {flex:none;margin:0;padding:2px 4px;background:var(--night);border-top:1px solid var(--edge)}
+#item-detail {width:min(calc(var(--safe-width) - 22px),440px);max-height:calc(var(--safe-height) - 24px)}
+#item-detail #compare:not([hidden]) {display:flex;flex-direction:column;gap:8px;font-size:.9rem;overflow-wrap:anywhere}
+#item-detail .tent-info {overflow:visible}
+#item-detail :is(.item-controls button,.forge-link,.tent-sell,.temper button) {min-height:44px;white-space:normal}
+#item-detail .item-title strong {font-size:1.05rem;overflow-wrap:anywhere}
+#item-detail-status {font-size:.85rem;color:var(--gold)}
+#item-detail-status:empty {display:none}

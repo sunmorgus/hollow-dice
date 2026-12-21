@@ -133,7 +133,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 166</small>
+    <small class="build-version">Web · 167</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -399,24 +399,29 @@
             <button id="sell-commons" class="quiet" aria-haspopup="dialog" aria-label="Salvage commons in this filter">Salvage</button>
           </div>
           <div id="stock-info" hidden>New stock after each run</div>
+          <div id="stock" aria-label="Item grid"></div>
+          <p id="empty-stash" hidden></p>
+        </div>
+      </div>
+      <div id="camp-status" role="status"></div>
+      </div>
           <div id="pack-pages" hidden aria-label="Inventory pages">
             <button id="pack-prev" type="button" aria-label="Previous inventory page">‹</button>
             <span id="pack-count" aria-live="polite"></span>
             <button id="pack-next" type="button" aria-label="Next inventory page">›</button>
           </div>
-          <div id="stock" aria-label="Item grid"></div>
-          <p id="empty-stash" hidden></p>
-          <div id="compare" aria-live="polite" hidden></div>
-        </div>
-      </div>
-      <div id="camp-status" role="status"></div>
-      </div>
       <footer class="dialog-actions" id="camp-actions">
         <button class="quiet" id="camp-back" hidden>Back to camp</button>
         <button id="back-classes" class="quiet">Change class</button>
         <button id="descend" class="primary" aria-haspopup="dialog">Choose region</button>
       </footer>
     </section>
+  </dialog>
+  <dialog id="item-detail" aria-labelledby="item-detail-title">
+    <h2 id="item-detail-title" tabindex="-1">Gear details</h2>
+    <div id="compare" aria-live="polite" hidden></div>
+    <p id="item-detail-status" role="status"></p>
+    <footer class="dialog-actions"><button id="item-detail-close" class="primary" type="button">Back to gear</button></footer>
   </dialog>
   <dialog id="camp-menu" aria-labelledby="camp-menu-title">
     <h2 id="camp-menu-title">Camp Menu</h2>
@@ -437,7 +442,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 166</small>
+    <small class="build-version">Web · 167</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
