@@ -36,4 +36,4 @@ const migrated=readProfile(legacy);
 assert.deepEqual(migrated.stock.slice(0,28),legacy.stock);
 assert.equal(shopOffers(migrated,'druid').length,10);
 assert.deepEqual(readProfile(migrated),migrated);
-console.log('Druid Barkskin, mastery, melee form, expiry, ranged combat and legacy stock migration passed');
+console.log('Druid Howl, mastery, melee form, expiry, ranged combat and legacy stock migration passed');

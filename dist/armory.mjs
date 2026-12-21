@@ -50,7 +50,7 @@ export const masteryPaths={
   amazon:[['Split shot','multishot',4,'% multishot chance'],['Wildfire','fire',1,'fire arrow damage']],
   barbarian:[['War cry','shout',1,'Shout attack'],['Echo','swings',2,'swings per Shout']],
   necromancer:[['Bone armor','minionHp',3,'minion HP'],['Soul blade','minionDamage',1,'minion attack']],
-  druid:[['Oakheart','bark',2,'shield per Barkskin'],['Wild magic','attack',1,'attack']]
+  druid:[['Oakheart','bark',2,'shield per Howl'],['Wild magic','attack',1,'attack']]
 };
 export function masteryRanks(owner,ranks) {
   return masteryPaths[owner].map((_,i)=>{
@@ -206,7 +206,7 @@ function describe(key,value) {
   const effects = {speed:'% attack speed',minionSpeed:'% minion attack speed',
     critChance:'% crit chance',multishot:'% Multishot chance',tonic:'% max HP per tonic',chestGold:'gold per chest',piercing:'armor penetration',health:'max HP',defense:'starting shield',accuracy:'% accuracy',crit:'critical damage',
     heal:'HP per Prayer',arrows:'arrows per Burn',swings:'swings per Shout',minionDamage:'minion damage',
-    prayerShield:'shield per Prayer',bark:'shield per Barkskin',fire:'fire arrow attack',shout:'Shout attack',minionHp:'minion HP',attack:'attack'};
+    prayerShield:'shield per Prayer',bark:'shield per Howl',fire:'fire arrow attack',shout:'Shout attack',minionHp:'minion HP',attack:'attack'};
   return '+'+value+(effects[key].startsWith('%')?'':' ')+effects[key];
 }
 

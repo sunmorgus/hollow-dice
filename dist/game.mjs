@@ -1348,7 +1348,7 @@ export const ACTIONS = {
   barbarian:['Shout','+3 ATK · 5 swings','#ff9276'],
   amazon:['Burn',`${FIRE_ARROWS} fire arrows · +${FIRE_ATTACK} ATK`,'#ffc16c'],
   necromancer:['Raise',`Minion · ${MINION_HP} HP`,'#88ffc0'],
-  druid:['Barkskin','+5 shield','#b7df78'],
+  druid:['Howl','+5 shield','#b7df78'],
 };
 
 function d6(random) {

@@ -981,7 +981,7 @@ function renderSkills() {
     const unlocked=ranks.every(rank=>rank===masteryCosts.length);
     const card=node('section');
     card.append(node('strong',unlocked?'Bear Form · Unlocked':'Bear Form · Locked'),
-      node('div',unlocked?'Successful Barkskin transforms the Druid':'Max both mastery paths to unlock'),
+      node('div',unlocked?'Successful Howl transforms the Druid':'Max both mastery paths to unlock'),
       node('small',`${BEAR_SECONDS}s of melee claws · +${BEAR_ATTACK} ATK · 25% damage reduction`));
     paths.push(card);
   }
