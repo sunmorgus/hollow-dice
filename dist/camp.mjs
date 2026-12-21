@@ -211,7 +211,9 @@ export function drawClearing(ctx,hero,pet) {
 
 // Pixel-aligned ambient art, deliberately separate from the expensive map paint.
 // t is elapsed seconds since the camp was entered; no gameplay state or RNG.
-export function drawCampAmbient(ctx,t=0) {
+export function drawCampAmbient(ctx,elapsed=0) {
+  // Let the campsite breathe: keep the paint cadence but slow ambient motion.
+  const t=elapsed*.7;
   ctx.clearRect(0,0,240,290);
   ctx.imageSmoothingEnabled=false;
   const box=(x,y,w,h,c)=>{
@@ -225,7 +227,6 @@ export function drawCampAmbient(ctx,t=0) {
       box(x-r,y+i,2*r+1,1,c);
     }
   };
-  const beat=Math.floor(t*10);
 
   // A wispy cloud crosses the upper sky, followed by a quiet interval.
   const cloudTime=(t+1)%39;
@@ -281,7 +282,7 @@ export function drawCampAmbient(ctx,t=0) {
   oval(120,177,r-5,Math.round((r-5)*.62),'#ff9a2031');
   for (let j=0;j<3;j++) {
     const x=113+j*7;
-    const h=(j===1?23:14)+Math.round(Math.sin(beat*1.7+j*2.1)*3);
+    const h=(j===1?23:14)+Math.round(Math.sin(t*9+j*2.1)*2);
     for (let k=0;k<h;k++) {
       const w=Math.floor((h-k)*.32);
       const lean=Math.round(Math.sin(k*.35+t*5+j)*Math.min(2,k*.15));

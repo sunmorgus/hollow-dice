@@ -23,6 +23,6 @@ for(const [name,bounds] of [
 const clouds=paint=>paint.filter(([color])=>color==='#51445fba');
 assert.equal(clouds(first).length,0);
 assert(clouds(frame(12)).length>0);
-assert.equal(clouds(frame(28)).length,0);
+assert.equal(clouds(frame(40)).length,0);
 assert(first.length<800,'ambient layer should be much cheaper than repainting the full map');
 console.log('Pixel-aligned camp flags, chimney smoke, lanterns, fire and intermittent cloud passed');
