@@ -949,6 +949,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .atlas{border:1px solid #73628a;background:#161325;padding:.75rem}
 .atlas summary,.atlas b{cursor:pointer;color:#f7cf8c}
 
+#whats-new {width:min(390px,calc(100% - 24px));text-align:center}
+.news-actions {display:grid;gap:8px}
 #boss-intro,#druid-intro {width:min(390px,calc(100% - 24px));text-align:center;line-height:1.4}
 .boss-lineup {display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
 .boss-lineup canvas {width:min(18vw,64px);height:auto;image-rendering:pixelated}

@@ -69,6 +69,20 @@ assert(ui['game-menu'].open);
 ui=await reload();
 assert(!ui['boss-intro'].open && !ui['druid-intro'].open);
 assert.equal(saved.run.floor,5);
+// Previously dismissed announcements remain available on demand, without altering progress.
+const newsSave=structuredClone(saved);
+ui['menu-news'].click();
+assert(ui['whats-new'].open && ui['game-menu'].open);
+for (const [button,dialog] of [['news-druid','druid-intro'],['news-bosses','boss-intro'],['news-druid','druid-intro']]) {
+  ui[button].click();
+  assert(ui[dialog].open && ui['whats-new'].open);
+  ui[dialog].close();ui[dialog].closeHandler();
+  assert(!ui[dialog].open && ui['whats-new'].open);
+}
+ui['news-close'].click();ui['whats-new'].closeHandler();
+assert(!ui['whats-new'].open && ui['game-menu'].open);
+assert.equal(introSeen,'1');assert.equal(druidSeen,'1');
+assert.deepEqual(saved,newsSave);
 ui.restart.click();
 assert.match(ui.forfeit.textContent,/48 gold/);
 ui.reset.close();
@@ -90,6 +104,15 @@ ui=await reload();
 assert(ui['class-picker'].open && !ui.camp.hidden);
 assert.equal(ui['camp-title'].textContent,'Camp');
 assert.match(ui.party.textContent,/Amazon/);
+ui['camp-menu-button'].click();
+ui['camp-news'].click();
+assert(ui['camp-menu'].open && ui['whats-new'].open);
+ui['news-druid'].click();
+assert(ui['druid-intro'].open);
+ui['druid-intro'].close();ui['druid-intro'].closeHandler();
+ui['news-close'].click();ui['whats-new'].closeHandler();
+assert(ui['camp-menu'].open);
+ui['camp-menu-close'].click();
 assert(ui['equipment-room'].hidden && ui['kennel-room'].hidden);
 ui['visit-smith'].click();
 assert(!ui['smith-room'].hidden && ui['hero-room'].hidden);

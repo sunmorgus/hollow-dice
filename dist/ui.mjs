@@ -19,6 +19,7 @@ const canvas = byId('scene');
 const menu = byId('game-menu');
 const speedButtons = [...menu.querySelectorAll('[data-speed]')];
 const guide = byId('guide');
+const news = byId('whats-new');
 const bossIntro = byId('boss-intro');
 const introKey = 'hollow-dice-boss-intro-v1';
 const druidIntro = byId('druid-intro');
@@ -594,7 +595,7 @@ byId('auto-shop').addEventListener('click',()=>setAutomation('shop',false));
 byId('auto-retry').addEventListener('click',()=>setAutomation('replay',false));
 
 function autoPhase() {
-  if (bossIntro.open || druidIntro.open || menu.open || equipment.open || guide.open ||
+  if (news.open || bossIntro.open || druidIntro.open || menu.open || equipment.open || guide.open ||
       classPicker.open || reset.open || resetBest.open || encounter.open) return null;
   if (automation.replay && !run.stopAfterBoss && screen==='lost' && run.phase==='lost') return 'lost';
   if (automation.shop && screen==='play' && run.phase==='shop' && shop.open) return 'shop';
@@ -1779,12 +1780,12 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Fixed-step simulation and rendering loop.
 function playingDungeon() {
-  return screen==='play' && run.phase==='running' && !bossIntro.open && !druidIntro.open && !menu.open && !guide.open &&
+  return screen==='play' && run.phase==='running' && !news.open && !bossIntro.open && !druidIntro.open && !menu.open && !guide.open &&
     !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
 }
 const MAX_OFFLINE_SECONDS = 4*60*60;
 function offlineEligible() {
-  const blocked = bossIntro.open || druidIntro.open || menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
+  const blocked = news.open || bossIntro.open || druidIntro.open || menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
   if (screen!=='play' || blocked) return false;
   return (run.phase==='running' && automation.roll) ||
     (run.phase==='shop' && automation.shop) ||
@@ -2130,20 +2131,38 @@ const announcements=[
     drawClassPortrait(byId('intro-druid'),'druid');
     drawClassPortrait(byId('intro-bear'),'druid-bear');
   }},
-].filter(item=>{
+];
+const unseenAnnouncements=announcements.filter(item=>{
   try { return localStorage.getItem(item.key)!=='1'; } catch { return true; }
 });
-function nextAnnouncement() {
-  const item=announcements.shift();
-  if (item) {
-    item.dialog.addEventListener('close',()=>{
-      try { localStorage.setItem(item.key,'1'); } catch {}
-      nextAnnouncement();
-    },{once:true});
-    item.draw();
-    item.dialog.showModal();
-  }
+let startupAnnouncement=null;
+function openAnnouncement(item) {
+  item.draw();
+  item.dialog.showModal();
   invalidateScene();
   syncAuto();
 }
-if (announcements.length) nextAnnouncement();
+function nextAnnouncement() {
+  startupAnnouncement=unseenAnnouncements.shift()??null;
+  if (startupAnnouncement) openAnnouncement(startupAnnouncement);
+  else { invalidateScene(); syncAuto(); }
+}
+for (const item of announcements) {
+  item.dialog.addEventListener('close',()=>{
+    try { localStorage.setItem(item.key,'1'); } catch {}
+    if (startupAnnouncement===item) nextAnnouncement();
+    else { invalidateScene(); syncAuto(); }
+  });
+}
+for (const id of ['menu-news','camp-news']) {
+  byId(id).addEventListener('click',()=>{
+    news.showModal();
+    invalidateScene();
+    syncAuto();
+  });
+}
+byId('news-druid').addEventListener('click',()=>openAnnouncement(announcements[1]));
+byId('news-bosses').addEventListener('click',()=>openAnnouncement(announcements[0]));
+byId('news-close').addEventListener('click',()=>news.close());
+news.addEventListener('close',()=>{ invalidateScene(); syncAuto(); });
+if (unseenAnnouncements.length) nextAnnouncement();

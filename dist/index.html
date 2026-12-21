@@ -124,13 +124,14 @@
       </section>
       <button type="button" class="quiet" id="run-backup" aria-haspopup="dialog">Save backups</button>
       <button id="help" class="quiet" aria-haspopup="dialog">How to play</button>
+      <button id="menu-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
       <button id="install-game" class="quiet" hidden>Install Hollow Dice</button>
       <button id="safe-stop" class="quiet" type="button">End Auto Run Safely</button>
       <button id="restart" class="quiet" aria-haspopup="dialog">End run</button>
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 153</small>
+    <small class="build-version">Web · 154</small>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
     <form method="dialog">
@@ -140,6 +141,14 @@
       <p>Progress is stored locally. Keep your original browser data until you’ve checked your gear in the app.</p>
       <button class="primary" autofocus>Back to menu</button>
     </form>
+  </dialog>
+  <dialog id="whats-new" aria-labelledby="news-title">
+    <h2 id="news-title">What’s New</h2>
+    <div class="news-actions">
+      <button type="button" id="news-druid" class="quiet" aria-haspopup="dialog" aria-controls="druid-intro">The Druid awakens</button>
+      <button type="button" id="news-bosses" class="quiet" aria-haspopup="dialog" aria-controls="boss-intro">Ten bosses await</button>
+      <button type="button" id="news-close" class="primary">Back to menu</button>
+    </div>
   </dialog>
   <dialog id="boss-intro" aria-labelledby="boss-intro-title" aria-describedby="boss-intro-copy">
     <form method="dialog">
@@ -414,9 +423,10 @@
       <small>Protects equipped and enhanced last copies. Never Legendary.</small>
     </section>
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
+    <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
       <button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button>
-    <small class="build-version">Web · 153</small>
+    <small class="build-version">Web · 154</small>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
     <form method="dialog">
