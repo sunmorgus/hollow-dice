@@ -1,4 +1,4 @@
-// The map is painted on camp entry, never in the dungeon animation loop.
+// The fixed map is painted on camp entry; ambient motion is a separate canvas.
 // Building footprints match the percentage hit areas in style.css.
 export function drawClearing(ctx,hero,pet) {
   const ink='#151326',wood='#67383a',oak='#b46641',sun='#ffd17b',cream='#fff4b4';
@@ -79,15 +79,14 @@ export function drawClearing(ctx,hero,pet) {
     if(Math.abs(x-120)<55) continue;
     box(x,y,1,3,'#668462');box(x-1,y-1,3,2,rand(2)?'#b97a96':'#ffb25f');
   }
-  function flag(x,y,c) {
+  function flag(x,y) {
     box(x-1,y,2,20,ink);box(x,y,1,19,oak);
-    for(let i=0;i<15;i++) box(x+1+i,y+1+Math.round(Math.sin(i*.4)),1,i>9?6-Math.min(i-9,4):7,c);
     box(x-1,y-1,3,3,sun);
   }
   function tent(x,y,royal) {
     const colors=royal ? ['#512d61','#85468a','#d490ad','#ce8456'] : ['#853539','#c75432','#ef8544','#f4b95c'];
     oval(x,y,42,6,ink);
-    flag(x,y-54,royal?'#da789e':'#e45830');
+    flag(x,y-54);
     for(const side of [-1,1]) {
       line(x,y-39,x+side*43,y,'#cb9066');
       box(x+side*43-1,y-4,3,7,wood);
@@ -133,7 +132,6 @@ export function drawClearing(ctx,hero,pet) {
     if(!kennel) {
       box(x-25,y-56,12,29,ink);box(x-23,y-54,8,23,'#796274');
       for(let j=0;j<5;j++) box(x-24,y-53+j*4,10,1,'#413549');
-      for(let j=0;j<5;j++) oval(x-20-j*2,y-60-j*4,3+j,2+j,'#c29caa75');
     }
     for(let j=0;j<=24;j++) {
       const w=1+Math.floor(j*1.5);
@@ -200,17 +198,102 @@ export function drawClearing(ctx,hero,pet) {
     const a=i*Math.PI/6;
     oval(120+Math.cos(a)*13,183+Math.sin(a)*5,3,2,'#a47b65');
   }
-  for(let j=0;j<3;j++) {
-    const x=113+j*7;
-    const h=j===1?25:15;
-    for(let k=0;k<h;k++) {
-      const w=Math.floor((h-k)*.31);
-      box(x-w+Math.sin(k*.38)*2,184-k,w*2+1,1,k<h*.38?cream:k<h*.68?'#ffae29':'#e85321');
-    }
-  }
-  for(let i=0;i<9;i++) box(111+rand(19),149+rand(16),1,2,sun);
+  // Charred logs remain fixed while the flames and embers dance above.
+  line(111,180,129,184,'#30222b',3);
+  line(110,184,127,180,'#6f4435',3);
+  box(110,184,4,2,'#a9734a');box(127,183,3,2,'#a9734a');
   for(const [image,x] of [[hero,88],[pet,152]]) {
     oval(x,185,12,3,ink);
     ctx.drawImage(image,x-Math.floor(image.width/2),185-image.height);
+  }
+}
+
+
+// Pixel-aligned ambient art, deliberately separate from the expensive map paint.
+// t is elapsed seconds since the camp was entered; no gameplay state or RNG.
+export function drawCampAmbient(ctx,t=0) {
+  ctx.clearRect(0,0,240,290);
+  ctx.imageSmoothingEnabled=false;
+  const box=(x,y,w,h,c)=>{
+    if (w<=0 || h<=0) return;
+    ctx.fillStyle=c;
+    ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+  };
+  const oval=(x,y,w,h,c)=>{
+    for (let i=-h;i<=h;i++) {
+      const r=Math.round(w*Math.sqrt(1-i*i/(h*h)));
+      box(x-r,y+i,2*r+1,1,c);
+    }
+  };
+  const beat=Math.floor(t*10);
+
+  // A wispy cloud crosses the upper sky, followed by a quiet interval.
+  const cloudTime=(t+1)%39;
+  if (cloudTime>=5 && cloudTime<22) {
+    const x=-52+(cloudTime-5)*18;
+    const y=8;
+    for (const [dx,dy,w,h] of [[0,3,15,2],[10,0,11,3],[23,2,14,3],[37,4,9,1]]) {
+      oval(x+dx,y+dy,w,h,'#51445fba');
+    }
+    box(x-9,y+3,30,1,'#8e758b75');
+    box(x+6,y-1,16,1,'#b296a15a');
+    box(x+21,y+4,17,1,'#8e758b75');
+  }
+
+  // Two cloth flags wave independently; their poles belong to the map.
+  for (const [x,y,c,edge,phase] of [[120,14,'#e45830','#ff9556',0],[48,193,'#da789e','#ffc0c2',1.4]]) {
+    for (let i=0;i<15;i++) {
+      const wave=Math.round(Math.sin(i*.48-t*4+phase)*Math.min(2.5,i*.3));
+      const h=i>9 ? 6-Math.min(i-9,4) : 7;
+      box(x+1+i,y+1+wave,1,h,c);
+      if (i%3!==2) box(x+1+i,y+1+wave,1,1,edge);
+    }
+  }
+
+  // Aiden’s chimney: small translucent puffs rise, spread and drift off.
+  for (let i=0;i<6;i++) {
+    const p=(t*.36+i/6)%1;
+    const x=28+p*17+Math.sin(p*6+i)*2;
+    const y=76-p*35;
+    const r=2+Math.floor(p*5);
+    const opacity=Math.round((1-p)*174).toString(16).padStart(2,'0');
+    oval(x,y,r,Math.max(1,Math.floor(r*.58)), '#c3a4b5'+opacity);
+    if (p<.7) box(x-Math.floor(r/2),y-1,r,1,'#e0c6cd'+opacity);
+  }
+
+  // Warm, staggered pulses from the lanterns and lodge windows.
+  const lamps=[[93,61],[147,61],[21,240],[75,240],[177,232],
+    [84,103],[158,103],[84,225],[158,225]];
+  const windows=[[24,120],[72,120],[168,120],[216,120]];
+  for (const [i,[x,y]] of [...lamps,...windows].entries()) {
+    const pulse=(Math.sin(t*2.6+i*1.79)+1)/2;
+    const r=5+Math.round(pulse*4);
+    oval(x,y,r,r,'#ffae2710');
+    oval(x,y,r-2,r-2,'#ffbb3820');
+    if (i<lamps.length) box(x-1,y-2,3,4,pulse>.48?'#fff9c4':'#ffd17b');
+    else box(x-3,y-4,2,3,pulse>.48?'#ffe2a0':'#ffc16c');
+  }
+
+  // A low-resolution log fire: three flickering tongues and rising embers.
+  const firePulse=(Math.sin(t*4.3)+1)/2;
+  const r=18+Math.round(firePulse*4);
+  oval(120,176,r,Math.round(r*.65),'#ff7c1e13');
+  oval(120,177,r-5,Math.round((r-5)*.62),'#ff9a2031');
+  for (let j=0;j<3;j++) {
+    const x=113+j*7;
+    const h=(j===1?23:14)+Math.round(Math.sin(beat*1.7+j*2.1)*3);
+    for (let k=0;k<h;k++) {
+      const w=Math.floor((h-k)*.32);
+      const lean=Math.round(Math.sin(k*.35+t*5+j)*Math.min(2,k*.15));
+      const color=k<h*.34?'#fff4b4':k<h*.66?'#ffb52c':'#e85321';
+      box(x-w+lean,181-k,2*w+1,1,color);
+    }
+  }
+  for (let i=0;i<7;i++) {
+    const p=(t*.65+i*.143)%1;
+    const x=111+i*3+Math.sin(p*8+i)*3;
+    const y=163-p*24;
+    const opacity=Math.round((1-p)*220).toString(16).padStart(2,'0');
+    box(x,y,1,p<.4?2:1,'#ffd17b'+opacity);
   }
 }

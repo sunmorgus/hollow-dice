@@ -6,6 +6,7 @@ import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
+import {drawCampAmbient} from './camp.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
@@ -858,6 +859,7 @@ function nightmareUnlocked(classId) {
 }
 
 function start(classId,automatic=false,startFloor=run.startFloor ?? 1,checkpoint) {
+  stopCampAnimation();
   // Also guard automatic retries from saves made before the class lock.
   startFloor=unlockedRegion(startFloor,record.classBests[classId]??0);
   lastRunFloor = automatic ? run.floor : null;
@@ -899,6 +901,7 @@ for (const [id,info] of Object.entries(HERO_CLASSES)) {
 }
 
 function chooseClass() {
+  stopCampAnimation();
   classPicker.classList.toggle('at-forge',false);
   classPicker.classList.toggle('in-tent',false);
   persist();
@@ -922,6 +925,32 @@ function chooseClass() {
 
 // Camp, greenhouse, and class progression.
 let selectedClass, selectedSlot, selectedItem, tab, campRoom, recentDrop;
+let campFrame=0,campEnteredAt=0,campLastPaint=-Infinity;
+function campVisible() {
+  return screen==='ready' && classPicker.open && !byId('camp').hidden && campRoom==='hub' && !document.hidden;
+}
+function stopCampAnimation() {
+  if (campFrame) globalThis.cancelAnimationFrame?.(campFrame);
+  campFrame=0;
+}
+function campAnimationFrame(time) {
+  campFrame=0;
+  if (!campVisible() || reducedMotion.matches) return;
+  if (time-campLastPaint>=100) {
+    drawCampAmbient(byId('camp-ambient').getContext('2d'),Math.max(0,time-campEnteredAt)/1000);
+    campLastPaint=time;
+  }
+  campFrame=requestAnimationFrame(campAnimationFrame);
+}
+function syncCampAnimation(reset=false) {
+  stopCampAnimation();
+  if (!campVisible()) return;
+  if (reset) campEnteredAt=performance.now();
+  const time=performance.now();
+  drawCampAmbient(byId('camp-ambient').getContext('2d'),reducedMotion.matches?0:Math.max(0,time-campEnteredAt)/1000);
+  campLastPaint=time;
+  if (!reducedMotion.matches) campFrame=requestAnimationFrame(campAnimationFrame);
+}
 const nataliaGreeting='¡Hola! Soy Natalia. ¿Vienes por una poción o a pisarme la albahaca otra vez?';
 const herbalistLines=[
   'Yes, that’s my step stool. Go on. Make the joke. I grow the antidote, too.',
@@ -1056,6 +1085,7 @@ itemDialog.addEventListener('cancel',event=>{
 });
 function visitCamp(room,itemId=null) {
   closeItemDetail(false);
+  stopCampAnimation();
   campRoom=room;
   forgeProject=null;
   byId('forge').open=false;
@@ -1086,6 +1116,7 @@ function visitCamp(room,itemId=null) {
     const training=profile.training[profile.pet];
     byId('pet-ready').textContent=training.xp>=petGoals[training.rank] ? 'Train now' : '';
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
+    syncCampAnimation(true);
     byId('party').textContent=name+' · '+companions[profile.pet].name;
   } else if (room==='skills') {
     renderSkills();
@@ -2215,18 +2246,20 @@ byId('confirm-full-reset').addEventListener('click',()=>{
     fullResetStatus.textContent='Could not erase local game data. Check browser storage and try again.';
   }
 });
-classPicker.addEventListener('close',()=>{ if (campMenu.open) campMenu.close(); if (screen==='ready') persist(); });
+classPicker.addEventListener('close',()=>{ stopCampAnimation(); if (campMenu.open) campMenu.close(); if (screen==='ready') persist(); });
 // visibilitychange already captured the hidden checkpoint. pagehide may arrive
 // hours later without another simulation tick; never replace that timestamp.
-window.addEventListener('pagehide',()=>{ if (!document.hidden) persist(); });
+window.addEventListener('pagehide',()=>{ stopCampAnimation(); if (!document.hidden) persist(); });
 window.addEventListener('pageshow',event=>{
   if (!event.persisted || document.hidden) return;
   last=0;
   catchUpOffline();
   render();
+  syncCampAnimation();
 });
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) {
+    stopCampAnimation();
     persist();
     cancelAnimationFrame(frameRequest);
     frameRequest=0;
@@ -2238,6 +2271,7 @@ document.addEventListener('visibilitychange',() => {
     last=0;
     catchUpOffline();
     render();
+    syncCampAnimation();
     invalidateScene();
   }
   syncLiveActivity(true);
@@ -2246,7 +2280,7 @@ document.addEventListener('visibilitychange',() => {
 for (const dialog of [menu,guide,reset,fullReset,classPicker,resetBest,equipment,shop,encounter]) {
   dialog.addEventListener('close',()=>{ if (!catchingUp && offlineEligible() && offlineAt===null) persist(); invalidateScene(); syncAuto(); });
 }
-reducedMotion.addEventListener('change',invalidateScene);
+reducedMotion.addEventListener('change',()=>{ invalidateScene(); syncCampAnimation(); });
 // A save from before boss auto-roll may already have a chosen or rolled tactic.
 if (autoResolveBoss(run)) {
   if (run.phase === 'lost') screen = 'lost';

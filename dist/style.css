@@ -674,7 +674,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   margin:auto;aspect-ratio:240/290;container-type:inline-size;
   box-shadow:0 0 0 2px #131421,0 0 0 3px #5f5a54;overflow:hidden;
 }
-#clearing {position:absolute;inset:0}
+#clearing,#camp-ambient {position:absolute;inset:0;pointer-events:none}
 #camp-hub .camp-map .place {
   position:absolute;display:flex;align-items:flex-end;justify-content:center;
   width:41%;height:27%;padding:0;border:none;box-shadow:none;background:transparent;

@@ -1784,8 +1784,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   ctx.globalAlpha = 1;
 }
 
-// A small, static dusk scene. Only redraw it when the selected class changes.
-// Camp scenes are static and repaint only when the selected class or pet changes.
+// The kennel portrait is a small static dusk scene. The main campsite
+// has a separate animated overlay managed by the UI.
 export function drawCamp(canvas,id,pet='husky') {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
