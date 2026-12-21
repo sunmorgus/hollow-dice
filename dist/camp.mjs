@@ -298,3 +298,23 @@ export function drawCampAmbient(ctx,elapsed=0) {
     box(x,y,1,p<.4?2:1,'#ffd17b'+opacity);
   }
 }
+
+// Small pixel-art entrance in the camp's destination row.
+export function drawGamblerTent(ctx) {
+  const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+  ctx.clearRect(0,0,64,44);
+  box(3,39,58,4,'#151326');box(8,37,48,3,'#33243b');
+  box(31,3,2,11,'#d0a169');box(33,4,11,6,'#b5659a');box(36,5,5,2,'#f9c87d');
+  for(let y=10;y<=37;y++){
+    const w=Math.floor((y-10)*.9);
+    const x=32-w;
+    box(x-2,y,w*2+5,1,'#181522');
+    box(x,y,w*2+1,1,'#57315f');box(x,y,w,1,'#99517b');
+    for(const k of [-2,-1,1,2]) box(32+Math.round(w*k/3),y,Math.max(1,Math.floor(w/7)),1,'#dba36a');
+    if(y>=22){const d=Math.floor((y-22)*.54);box(32-d-2,y,2*d+5,1,'#f0c17b');box(32-d,y,2*d+1,1,'#211b29')}
+  }
+  for(const x of [17,47]){
+    box(x-2,30,5,7,'#372432');box(x-1,31,3,4,'#f8d383');box(x-3,36,7,1,'#d78b56');
+  }
+  box(28,15,8,8,'#3f2d43');box(29,16,6,6,'#efd5a2');box(30,17,1,1,'#604150');box(33,20,1,1,'#604150');box(31,18,1,1,'#604150');
+}

@@ -111,3 +111,25 @@ assert.equal(decodedLocked.profile.mastery.amazon.masterSkill,false);
 assert.equal(restore(decodedLocked.run).masterSkill,false);
 assert(!restore(decodedLocked.run).perks.special);
 console.log('Master skill purchase flag, legacy backup migration and locked run round trip passed');
+
+// Latest camp addition must not invalidate older exported version-3 saves.
+const legacyCamp=structuredClone(camp);
+delete legacyCamp.profile.gambler;
+const migratedGambler=(await decodeBackup(await encodeBackup(JSON.stringify(legacyCamp)))).data.profile.gambler;
+assert.equal(migratedGambler.phase,'ready');
+const {startGamble,gamblerStand}=await import('../dist/gambler.mjs');
+const gamblingCamp=structuredClone(camp);
+startGamble(gamblingCamp.profile,10,()=>.2);
+assert.equal(gamblingCamp.profile.gambler.phase,'active');
+const activeGamble=(await decodeBackup(await encodeBackup(JSON.stringify(gamblingCamp)))).data;
+assert.deepEqual(activeGamble.profile.gambler,gamblingCamp.profile.gambler);
+gamblerStand(activeGamble.profile,()=>.6);
+const settledGamble=(await decodeBackup(await encodeBackup(JSON.stringify(activeGamble)))).data;
+assert.deepEqual(settledGamble.profile.gambler,activeGamble.profile.gambler);
+console.log('Legacy camp backups and active/settled Gambler’s Tent round trips passed');
+const oldGamble=structuredClone(gamblingCamp);
+delete oldGamble.profile.gambler.playerDice;
+delete oldGamble.profile.gambler.dealerDice;
+const migratedFaces=(await decodeBackup(await encodeBackup(JSON.stringify(oldGamble)))).data.profile.gambler;
+assert.deepEqual(migratedFaces.playerDice,[null]);
+assert.deepEqual(migratedFaces.dealerDice,[null]);

@@ -47,3 +47,22 @@ assert(Number.isFinite(expected));
 assert(expected>-stake && expected<stake);
 assert.equal(GAMBLER_STAND_AT,17);
 console.log(`Gambler tent simulation passed (${rounds} rounds, mean profit ${expected.toFixed(3)}g per 10g wager)`);
+
+// New rounds retain actual faces, and historical sum-only rounds do not invent faces.
+const facesProfile=readProfile({gold:100});
+let i=0;
+const draws=[0,.99,.2,.5,.1,.7];
+const faceState=startGamble(facesProfile,10,()=>draws[i++]);
+assert.deepEqual(faceState.playerDice,[[1,6]]);
+assert.deepEqual(faceState.dealerDice,[[2,4]]);
+const afterRoll=gamblerRoll(facesProfile,()=>draws[i++]);
+assert.deepEqual(afterRoll.playerDice,[[1,6],[1,5]]);
+assert.deepEqual(afterRoll.playerRolls,[7,6]);
+assert.deepEqual(readProfile(facesProfile).gambler,afterRoll);
+const legacy=structuredClone(facesProfile);
+delete legacy.gambler.playerDice;delete legacy.gambler.dealerDice;
+assert.deepEqual(readProfile(legacy).gambler.playerDice,[null,null]);
+const malformed=structuredClone(facesProfile);
+malformed.gambler.playerDice[0]=[6,6];
+assert.equal(readProfile(malformed).gambler.playerDice[0],null);
+console.log('Exact face persistence and legacy roll-sum migration passed');

@@ -1,3 +1,4 @@
+import {puzzleSymbols,puzzleFeaturePosition,puzzleUnlocked} from './puzzles.mjs';
 import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
@@ -1314,6 +1315,49 @@ function lavaPattern(ctx) {
   return pattern;
 }
 
+// The Puzzle Master's room props use the same carvings in the dungeon and
+// the large touch-friendly puzzle panel.
+function puzzleFeature(ctx,x,y,kind,symbol,lit=false,scale=1) {
+  const color=puzzleSymbols[symbol]?.color??'#d9d4cf';
+  const box=(dx,dy,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x+dx*scale),Math.round(y+dy*scale),w*scale,h*scale)};
+  if(lit){box(-10,-11,20,21,color+'19');box(-8,-9,16,17,color+'29');}
+  if(kind==='lanterns'){
+    box(-5,-8,10,15,'#131924');box(-4,-7,8,13,'#745644');
+    box(-3,-5,6,9,lit?color:'#303843');box(-6,-9,12,2,'#27222e');
+    box(-6,6,12,2,'#27222e');box(-1,-11,2,2,'#9b7959');
+    if(lit)box(-2,-3,3,5,'#fff4c2');
+  }else{
+    box(-7,-7,14,15,'#131924');box(-6,-6,12,13,'#655970');
+    box(-5,-5,10,10,'#3e4056');box(-6,6,12,1,'#a498a5');
+  }
+  const glyph={
+    sun:['..x..','.xxx.','xxxxx','.xxx.','..x..'],
+    moon:['.xx..','xx...','xx...','xxx..','.xxx.'],
+    leaf:['...xx','..xxx','.xxx.','xxx..','x....'],
+    star:['..x..','..x..','xxxxx','.xxx.','.x.x.'],
+  }[symbol];
+  if(glyph)glyph.forEach((row,j)=>[...row].forEach((v,i)=>{if(v==='x')box(i-2,j-3,1,1,lit?'#fff3c1':color)}));
+}
+function puzzleMaster(ctx,x,y,scale=1) {
+  const box=(dx,dy,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x+dx*scale),Math.round(y+dy*scale),w*scale,h*scale)};
+  box(-8,3,16,3,'#171722');
+  box(-7,-7,14,11,'#241c36');box(-5,-10,10,13,'#644978');
+  box(-4,-11,8,3,'#9271a6');box(-4,-6,8,5,'#151c23');
+  box(-2,-5,1,1,'#ffd88a');box(2,-5,1,1,'#ffd88a');
+  box(-5,0,10,4,'#524366');box(-1,0,2,4,'#d3ad64');
+  box(8,-9,2,14,'#8b694a');box(7,-11,4,3,'#eace8a');
+}
+export function drawPuzzleIcon(canvas,kind,symbol,lit) {
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,48,48);
+  puzzleFeature(ctx,24,24,kind,symbol,lit,2);
+}
+export function drawPuzzlePortrait(canvas) {
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,48,48);
+  puzzleMaster(ctx,23,28,2);
+}
+
 export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false,pet='husky') {
   const ctx = canvas.getContext('2d');
   const {width,height} = canvas;
@@ -1474,6 +1518,21 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   const [ex,ey] = coordinates(run.exit);
   const open = stairOpen(run);
   prop(ctx,open ? 'descend' : 'locked',ex,ey);
+  if (run.puzzle && run.puzzle.state!=='rewarded') {
+    const p=run.puzzle;
+    p.layout.forEach((symbol,i)=>{
+      const feature=puzzleFeaturePosition(run.exit,i);
+      if(!visible(feature))return;
+      const [x,y]=coordinates(feature);
+      puzzleFeature(ctx,x,y-8,p.kind,symbol,p.solution.slice(0,p.progress).includes(symbol),1);
+    });
+    if(visible(p.master) && !puzzleUnlocked(run)){
+      const [x,y]=coordinates(p.master);
+      puzzleMaster(ctx,x,y-8,2);
+      box(x-2,y-38,4,4,'#ffdc87');
+      box(x-2,y-31,4,3,'#ffdc87');
+    }
+  }
   for (const chest of run.chests) {
     if (!visible(chest)) continue;
     const [x,y] = coordinates(chest);

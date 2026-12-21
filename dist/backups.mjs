@@ -36,6 +36,14 @@ function validate(data) {
   // Backups exported before kennel training have no pet XP.
   if (p.training===undefined) p.training=petProgress();
   const normalized=readProfile(p);
+  // The Gambler's Tent was added after version-3 backups shipped.
+  if (p.gambler===undefined) p.gambler=normalized.gambler;
+  else if (p.gambler?.phase==='active') {
+    if (p.gambler.outcome===undefined) p.gambler.outcome='';
+    if (p.gambler.payout===undefined) p.gambler.payout=0;
+  }
+  if (p.gambler?.playerDice===undefined) p.gambler.playerDice=normalized.gambler.playerDice;
+  if (p.gambler?.dealerDice===undefined) p.gambler.dealerDice=normalized.gambler.dealerDice;
   if (p.ingredients===undefined) p.ingredients=normalized.ingredients;
   if (p.potions===undefined) p.potions=normalized.potions;
   if (p.loadouts && p.mastery && p.loadouts.druid===undefined && p.mastery.druid===undefined) {
@@ -85,7 +93,9 @@ function validate(data) {
   if (c) check(count(c.floor) && c.floor<=r.floor && c.floor%BOSS_INTERVAL===0 &&
     count(c.gold) && c.gold<=r.gold && count(c.drops) && c.drops<=drops.length);
   // Only accept serialized game fields. Geometry is rebuilt by the engine.
-  check(same(r,JSON.parse(JSON.stringify(snapshot(r)))) && restore(r)?.phase===r.phase);
+  const restored=restore(r);
+  check(same(r,JSON.parse(JSON.stringify(snapshot(r)))) && restored?.phase===r.phase);
+  if(r.puzzle!==undefined)check(same(r.puzzle,restored.puzzle));
 }
 async function digest(payload) {
   const bytes=new TextEncoder().encode(JSON.stringify(payload));

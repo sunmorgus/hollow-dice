@@ -19,19 +19,25 @@ export function defaultGambler(saved) {
     && Number.isSafeInteger(state.playerTotal) && Number.isSafeInteger(state.dealerTotal)) {
     return {phase:'active',roundId:Number.isSafeInteger(state.roundId)?state.roundId:1,
       wager:state.wager,playerRolls:state.playerRolls.map(Number),dealerRolls:state.dealerRolls.map(Number),
-      playerTotal:state.playerTotal,dealerTotal:state.dealerTotal};
+      playerDice:normalizeGamblerDice(state.playerRolls,state.playerDice),dealerDice:normalizeGamblerDice(state.dealerRolls,state.dealerDice),playerTotal:state.playerTotal,dealerTotal:state.dealerTotal};
   }
   if (state?.phase==='settled' && Number.isSafeInteger(state.wager) && state.wager>0
     && Array.isArray(state.playerRolls) && Array.isArray(state.dealerRolls)
     && typeof state.outcome==='string' && Number.isSafeInteger(state.payout) && state.payout>=0) {
     return {phase:'settled',roundId:Number.isSafeInteger(state.roundId)?state.roundId:1,
       wager:state.wager,playerRolls:state.playerRolls.map(Number),dealerRolls:state.dealerRolls.map(Number),
-      playerTotal:state.playerTotal,dealerTotal:state.dealerTotal,outcome:state.outcome,payout:state.payout};
+      playerDice:normalizeGamblerDice(state.playerRolls,state.playerDice),dealerDice:normalizeGamblerDice(state.dealerRolls,state.dealerDice),playerTotal:state.playerTotal,dealerTotal:state.dealerTotal,outcome:state.outcome,payout:state.payout};
   }
   return {phase:'ready',roundId:Number.isSafeInteger(saved?.gambler?.roundId)?saved.gambler.roundId:0,
-    wager:0,playerRolls:[],dealerRolls:[],playerTotal:0,dealerTotal:0};
+    wager:0,playerRolls:[],dealerRolls:[],playerDice:[],dealerDice:[],playerTotal:0,dealerTotal:0};
 }
 
+export function normalizeGamblerDice(rolls,pairs) {
+  return rolls.map((sum,i)=>{
+    const pair=pairs?.[i];
+    return Array.isArray(pair)&&pair.length===2&&pair.every(n=>Number.isInteger(n)&&n>=1&&n<=6)&&pair[0]+pair[1]===sum ? [...pair] : null;
+  });
+}
 function validStakes(profile,stake) {
   return GAMBLER_STAKES.includes(stake) && Number.isSafeInteger(profile.gold) && profile.gold>=stake;
 }
@@ -64,8 +70,8 @@ export function startGamble(profile,stake,random=Math.random) {
   const player=rollTwoDice(random);
   const dealer=rollTwoDice(random);
   const state={phase:'active',roundId:(profile.gambler?.roundId??0)+1,wager:stake,
-    playerRolls:[player.sum],dealerRolls:[dealer.sum],
-    playerTotal:player.sum,dealerTotal:dealer.sum};
+    playerRolls:[player.sum],dealerRolls:[dealer.sum],playerDice:[player.dice],dealerDice:[dealer.dice],
+    playerTotal:player.sum,dealerTotal:dealer.sum,outcome:'',payout:0};
   if (state.playerTotal===21 && state.dealerTotal===21) return settle(profile,state,random,'Natural push');
   if (state.playerTotal===21) return settle(profile,state,random,'Natural blackjack');
   if (state.dealerTotal===21) return settle(profile,state,random,'Dealer wins');
@@ -77,7 +83,7 @@ export function gamblerRoll(profile,random=Math.random) {
   const state=profile.gambler;
   if (state?.phase!=='active') return state ?? defaultGambler(profile);
   const roll=rollTwoDice(random);
-  const active={...state,playerRolls:[...state.playerRolls,roll.sum],playerTotal:state.playerTotal+roll.sum};
+  const active={...state,playerRolls:[...state.playerRolls,roll.sum],playerDice:[...normalizeGamblerDice(state.playerRolls,state.playerDice),roll.dice],playerTotal:state.playerTotal+roll.sum};
   if (active.playerTotal>21) return settle(profile,active,random,'Bust');
   if (active.playerTotal===21) {
     profile.gambler=active;
@@ -90,10 +96,11 @@ export function gamblerRoll(profile,random=Math.random) {
 export function gamblerStand(profile,random=Math.random) {
   const state=profile.gambler;
   if (state?.phase!=='active') return state ?? defaultGambler(profile);
-  const active={...state,dealerRolls:[...state.dealerRolls]};
+  const active={...state,dealerRolls:[...state.dealerRolls],dealerDice:normalizeGamblerDice(state.dealerRolls,state.dealerDice)};
   while (active.dealerTotal<GAMBLER_STAND_AT && active.dealerTotal<=21) {
     const roll=rollTwoDice(random);
     active.dealerRolls.push(roll.sum);
+    active.dealerDice.push(roll.dice);
     active.dealerTotal+=roll.sum;
   }
   return settle(profile,active,random);

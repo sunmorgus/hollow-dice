@@ -1,3 +1,4 @@
+import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint} from './puzzles.mjs';
 import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
@@ -6,8 +7,8 @@ import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
-import {drawCampAmbient} from './camp.mjs';
-import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
+import {drawCampAmbient,drawGamblerTent} from './camp.mjs';
+import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs';
 import {startGamble,gamblerRoll,gamblerStand} from './gambler.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
@@ -39,6 +40,7 @@ const fullResetKeys=[key,key+'-recovery',introKey,druidIntroKey];
 const equipment = byId('equipment');
 const shop = byId('shop');
 const encounter = byId('encounter');
+const puzzleDialog=byId('puzzle-dialog');
 const dieButtons = [...byId('encounter-dice').querySelectorAll('button')];
 const rollStage = byId('roll-stage');
 const rolledDie = byId('rolled-die');
@@ -174,12 +176,12 @@ function liveActivityState() {
   const heroName=heroClass(run.classId).name;
   const enemy=run.enemies?.find(candidate=>candidate.hp>0 && (candidate.kind==='boss')) ??
     run.enemies?.find(candidate=>candidate.hp>0);
-  const enemyName=enemy ? enemyType(enemy.index,enemy.kind).name : 'Dungeon';
+  const enemyName=enemy ? enemyType(enemy.index,enemy.kind).name : puzzleActive(run)?'Puzzle Master':'Dungeon';
   const legendary=catalog[run.dropNotice?.id]?.tier>=4;
   let phase='running';
   if (screen==='lost' || run.phase==='lost') phase='defeat';
   else if (screen==='ready') phase='ready';
-  else if (menu.open) phase='paused';
+  else if (menu.open || (puzzleActive(run)&&!automation.roll)) phase='paused';
   else if (run.phase==='shop') phase='shop';
   else if (run.phase==='skill' || run.phase==='encounter') phase='dice';
   else if (legendary) phase='legendary';
@@ -594,6 +596,7 @@ function setAutomation(mode,enabled) {
     backgroundTimer=null;
   }
   renderPotionBelt();
+  if(puzzleActive(run)) renderPuzzle();
   invalidateScene();
 }
 for (const [mode,buttons] of Object.entries(automationButtons)) {
@@ -738,6 +741,57 @@ function renderAutoHud() {
   byId('last-run-floor').textContent=lastRunFloor===null?'—':String(lastRunFloor);
 }
 
+function renderPuzzle() {
+  if(screen!=='play'||!puzzleActive(run)){
+    if(puzzleDialog.open)puzzleDialog.close();
+    return;
+  }
+  const p=run.puzzle;
+  const lanterns=p.kind==='lanterns';
+  byId('puzzle-intro').textContent=lanterns?'Light the rune lanterns to break my seal.':'Find the hidden key to break my seal.';
+  byId('puzzle-clue').textContent=puzzleClue(p);
+  byId('puzzle-progress').textContent=(lanterns?'Lanterns lit: '+p.progress+'/'+p.solution.length:'Find the key beneath a carving')+(automation.roll?' · Auto-solving':'');
+  byId('puzzle-feedback').textContent=run.message;
+  const reward=puzzleReward(run.floor);
+  byId('puzzle-reward').textContent='On escape · +'+reward.gold+' gold · +'+reward.mats+' mats';
+  for(let i=0;i<p.layout.length;i++){
+    const symbol=p.layout[i];
+    const lit=p.solution.slice(0,p.progress).includes(symbol);
+    const button=byId('puzzle-option-'+i);
+    button.dataset.lit=String(lit);
+    button.dataset.hint=String(p.hint===symbol);
+    button.setAttribute('aria-pressed',String(lit));
+    button.setAttribute('aria-label',puzzleSymbols[symbol].name+(lanterns?' lantern':' carving')+(lit?', lit':'')+(p.hint===symbol?', companion hint':''));
+    byId('puzzle-label-'+i).textContent=puzzleSymbols[symbol].name;
+    drawPuzzleIcon(byId('puzzle-art-'+i),p.kind,symbol,lit);
+  }
+  const hint=byId('puzzle-hint');
+  hint.hidden=!(run.petSkill?.rank>0);
+  hint.disabled=!!p.hintUsed;
+  hint.textContent=p.hintUsed?'Hint used':'Ask '+companions[profile.pet].name;
+  const auto=byId('puzzle-auto');
+  auto.textContent='Auto Roll '+(automation.roll?'ON':'OFF');
+  auto.setAttribute('aria-pressed',String(automation.roll));
+  auto.title=automation.roll?'Auto Roll will solve this puzzle. Tap to solve manually.':'Turn on Auto Roll to solve automatically.';
+  if(!puzzleDialog.open){
+    drawPuzzlePortrait(byId('puzzle-master-portrait'));
+    puzzleDialog.showModal();
+  }
+}
+for(let i=0;i<4;i++)byId('puzzle-option-'+i).addEventListener('click',()=>{
+  if(!puzzleDialog.open||!tapPuzzle(run,run.puzzle?.layout[i])) return;
+  persist();
+  render();
+});
+byId('puzzle-hint').addEventListener('click',()=>{
+  if(!puzzleDialog.open||!puzzleHint(run))return;
+  persist();
+  renderPuzzle();
+});
+byId('puzzle-auto').addEventListener('click',()=>setAutomation('roll',!automation.roll));
+byId('puzzle-menu').addEventListener('click',openMenu);
+puzzleDialog.addEventListener('cancel',event=>event.preventDefault());
+
 function render(remaining = enemiesLeft(run)) {
   updatePetTimer();
   const depth=byId('depth-label');
@@ -750,7 +804,7 @@ function render(remaining = enemiesLeft(run)) {
     const status=hero.stun>0?'Stunned':hero.sick>0?'Infected':hero.chill>0?'Chilled':'';
     depth.dataset.danger=String(!!boss?.nextMove);
     byId('depth-name').textContent=type?.name??regionName(run.floor);
-    byId('depth-state').textContent=boss?.nextMove?'⚠ '+boss.nextMove:status || (type ?
+    byId('depth-state').textContent=puzzleActive(run)?'Puzzle Master · Exit sealed':run.puzzle?.state==='solved'?'Puzzle solved · Exit unlocked':boss?.nextMove?'⚠ '+boss.nextMove:status || (type ?
       (boss.seated?'Clear the guards':('Phase '+(boss.stage+1)+' · '+(boss.open>0?'Exposed':boss.reflect>0?'Reflect':boss.plating>0?'Plated':boss.hp+' HP'))) :
       nearby ? [nearby.mod,enemyType(nearby.index,nearby.kind).name].filter(Boolean).join(' '):'');
   }
@@ -825,6 +879,7 @@ function render(remaining = enemiesLeft(run)) {
   if (run.phase === 'shop') renderShop();
   else if (shop.open) shop.close();
   if (run.phase === 'encounter' || run.phase === 'skill') renderEncounter();
+  renderPuzzle();
   const portrait = byId('killer-portrait');
   const killer = screen === 'lost' ? run.defeatedBy : null;
   portrait.hidden = !killer;
@@ -1084,6 +1139,32 @@ itemDialog.addEventListener('cancel',event=>{
   event.preventDefault();
   closeItemDetail();
 });
+const diePips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function renderGamblerDice(side,state) {
+  const target=byId('gambler-'+side+'-dice');
+  const pair=state[side+'Dice']?.at(-1);
+  const sum=state[side+'Rolls']?.at(-1);
+  target.replaceChildren();
+  if (pair && pair.every(n=>diePips[n])) {
+    for (const n of pair) {
+      const die=document.createElement('div');
+      die.className='gambler-die';die.setAttribute('role','img');die.setAttribute('aria-label',String(n));
+      for (let j=0;j<9;j++) {
+        const pip=document.createElement('i');
+        if(diePips[n].includes(j)) pip.className='pip';
+        die.append(pip);
+      }
+      target.append(die);
+    }
+  } else {
+    const tile=document.createElement('span');
+    tile.className='gambler-dice-placeholder';
+    tile.textContent=sum===undefined?'—':'Roll: '+sum;
+    target.append(tile);
+  }
+  const total=byId('gambler-'+side+'-total');
+  total.dataset.score=(state[side+'Total']>21?'bust':state[side+'Total']===21?'perfect':'normal');
+}
 function renderGambler() {
   const state=profile.gambler ?? {phase:'ready',wager:0,playerRolls:[],dealerRolls:[],playerTotal:0,dealerTotal:0};
   byId('wallet').textContent=profile.gold+' gold';
@@ -1091,6 +1172,8 @@ function renderGambler() {
   byId('gambler-dealer-total').textContent=String(state.dealerTotal||0);
   byId('gambler-player-rolls').textContent=state.playerRolls?.length ? state.playerRolls.join(' · ') : 'No rolls';
   byId('gambler-dealer-rolls').textContent=state.dealerRolls?.length ? state.dealerRolls.join(' · ') : 'No rolls';
+  renderGamblerDice('player',state);
+  renderGamblerDice('dealer',state);
   const active=state.phase==='active';
   byId('gambler-roll').disabled=!active;
   byId('gambler-stand').disabled=!active;
@@ -1137,7 +1220,7 @@ function visitCamp(room,itemId=null) {
   classPicker.classList.toggle('in-tent',room==='hero');
   const hub=room==='hub', hero=room==='hero', smith=room==='smith';
   const name=heroClass(selectedClass).name;
-  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : room==='gambler' ? "Gambler’s Tent" : "Cole's Kennel";
+  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : room==='gambler' ? "Nathan’s Gambling Tent" : "Cole's Kennel";
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-menu-button').hidden=!hub;
@@ -1161,6 +1244,7 @@ function visitCamp(room,itemId=null) {
     const training=profile.training[profile.pet];
     byId('pet-ready').textContent=training.xp>=petGoals[training.rank] ? 'Train now' : '';
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
+    drawGamblerTent(byId('gambler-tent-icon').getContext('2d'));
     syncCampAnimation(true);
     byId('party').textContent=name+' · '+companions[profile.pet].name;
   } else if (room==='skills') {
@@ -1970,7 +2054,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Fixed-step simulation and rendering loop.
 function playingDungeon() {
-  return screen==='play' && run.phase==='running' && !news.open && !bossIntro.open && !druidIntro.open && !menu.open && !guide.open &&
+  return screen==='play' && run.phase==='running' && (!puzzleActive(run)||automation.roll) && !news.open && !bossIntro.open && !druidIntro.open && !menu.open && !guide.open &&
     !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
 }
 const MAX_OFFLINE_SECONDS = 4*60*60;
@@ -2047,8 +2131,10 @@ function frame(time) {
   lastPaint = Number.isFinite(elapsed) ? time-elapsed%paintInterval : time;
   if (active) {
     const previousBossNotice = run.bossNotice;
+    const previousPuzzle=run.puzzle?.state;
+    const previousPuzzleProgress=run.puzzle?.progress;
     simulationTime += dt * speed;
-    while (simulationTime >= step && run.phase === 'running' && !safeStopReached(run)) {
+    while (simulationTime >= step && run.phase === 'running' && (!puzzleActive(run)||automation.roll) && !safeStopReached(run)) {
       run = tick(run,step);
       const gary = profile.pet==='demon' ? advanceGaryPose(run,step) : undefined;
       if (run.ally) advanceAllyPose(run,step,gary);
@@ -2060,7 +2146,7 @@ function frame(time) {
       screen = 'lost';
       persist();
     }
-    if (run.phase === 'shop' || run.phase === 'encounter' || run.phase === 'skill') persist();
+    if (run.phase === 'shop' || run.phase === 'encounter' || run.phase === 'skill' || previousPuzzle!==run.puzzle?.state || previousPuzzleProgress!==run.puzzle?.progress) persist();
     if (previousBossNotice !== run.bossNotice || run.gold > (run.banked ?? 0) || time - lastSave > 1200) {
       lastSave = time;
       persist();
@@ -2069,7 +2155,7 @@ function frame(time) {
     updatePetTimer();
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,run.potionInventory?.mend,run.potionInventory?.ward,run.potionInventory?.munchie,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,run.potionInventory?.mend,run.potionInventory?.ward,run.potionInventory?.munchie,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.puzzle?.state,run.puzzle?.progress,run.message].join('|');
   if (signature !== shown) {
     shown = signature;
     render(remaining);
@@ -2324,7 +2410,7 @@ document.addEventListener('visibilitychange',() => {
   syncLiveActivity(true);
   syncAuto();
 });
-for (const dialog of [menu,guide,reset,fullReset,classPicker,resetBest,equipment,shop,encounter]) {
+for (const dialog of [menu,guide,reset,fullReset,classPicker,resetBest,equipment,shop,encounter,puzzleDialog]) {
   dialog.addEventListener('close',()=>{ if (!catchingUp && offlineEligible() && offlineAt===null) persist(); invalidateScene(); syncAuto(); });
 }
 reducedMotion.addEventListener('change',()=>{ invalidateScene(); syncCampAnimation(); });
@@ -2340,7 +2426,7 @@ syncLiveActivity(true);
 if (run.phase==='lost') persist(offlineAt ?? undefined);
 render();
 // Restored runs wait for Resume. Other phases have their own dialogs.
-if (screen === 'play' && run.phase === 'running' && !run.stopAfterBoss && !resumeAutomatically) openMenu();
+if (screen === 'play' && run.phase === 'running' && !puzzleActive(run) && !run.stopAfterBoss && !resumeAutomatically) openMenu();
 else if (screen==='ready' && stored?.camp && profile.lastClass) openCamp(profile.lastClass);
 
 // Each announcement has an independent device-local dismissal. Queue them so

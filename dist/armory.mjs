@@ -1,4 +1,5 @@
 import {expandGear,elements} from './equipment.mjs';
+import {normalizeGamblerDice} from './gambler.mjs';
 // Camp progression, companions, and potion recipes.
 // IDs are permanent save keys. Each class can use the same owned item independently.
 export const slots = ['Weapon','Armor','Helm','Ring','Secondary'];
@@ -817,6 +818,8 @@ export function readProfile(saved,random = Math.random,best = 0) {
       outcome:typeof saved.gambler.outcome==='string'?saved.gambler.outcome:'',
       payout:Number.isSafeInteger(saved.gambler.payout)&&saved.gambler.payout>=0?saved.gambler.payout:0}
     : {phase:'ready',roundId:0,wager:0,playerRolls:[],dealerRolls:[],playerTotal:0,dealerTotal:0,outcome:'',payout:0};
+  gambler.playerDice=normalizeGamblerDice(gambler.playerRolls,saved?.gambler?.playerDice);
+  gambler.dealerDice=normalizeGamblerDice(gambler.dealerRolls,saved?.gambler?.dealerDice);
   const profile = {version:3,training:petProgress(saved?.training),mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts,gambler};
   // The old claim flag was also set for legitimate owners. Never delete on load.
   if (copies['wayfarer-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {

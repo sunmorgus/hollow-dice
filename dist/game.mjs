@@ -1,3 +1,4 @@
+import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
 import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop } from './armory.mjs';
@@ -536,7 +537,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
     Object.assign(start,{x:x+.5,y:y+.5});
   }
   populate(floor,enemies,chests,rng(Math.imul(seed,0x85ebca6b)^Math.imul(floor,0x27d4eb2d)));
-  return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout};
+  return {map,rooms,start,exit,enemies,chests,arenaLayout,roomLayout,puzzle:createPuzzle(seed,floor,exit,BOSS_INTERVAL)};
 }
 
 // Run lifecycle, save migration, and workshop transitions.
@@ -654,8 +655,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -681,6 +682,8 @@ export function restore(data,random) {
   const restored = {...world,...data,classId,ranks,masterSkill,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks,masterSkill),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
+  restored.puzzle=data.puzzle===undefined ? undefined : restorePuzzle(world.puzzle,data.puzzle);
+  if (restored.puzzle?.state==='active' && !floorCleared(restored)) restored.puzzle=null;
   if(!validAdvancedState(restored))delete restored.special;
   if(!restored.perks.bearForm)delete restored.bearTime;
   if(!restored.perks.special) for(const enemy of restored.enemies)delete enemy.novaPoison;
@@ -782,8 +785,11 @@ export function enemiesLeft(run) {
   return run.enemies.reduce((count,enemy) => count + (enemy.hp > 0 ? 1 : 0),0);
 }
 
-export function stairOpen(run) {
+function floorCleared(run) {
   return run.enemies.every(enemy => !enemy.hp) && run.chests.every(chest => chest.opened);
+}
+export function stairOpen(run) {
+  return floorCleared(run) && puzzleUnlocked(run);
 }
 
 // Floor navigation and hero movement.
@@ -806,6 +812,7 @@ function plan(run) {
     candidates.set(tile(Math.floor(target.x),Math.floor(target.y)),{target,kind});
   }
   if (stairOpen(run)) mark(run.exit,'exit');
+  else if (floorCleared(run) && run.puzzle?.state==='waiting') mark(run.puzzle.master,'puzzle');
   else {
     const seated = run.floor % BOSS_INTERVAL === 0 && run.enemies.find(e => e.seated);
     if (!seated || !inRoom(run.hero,run.rooms.at(-1))) {
@@ -2484,6 +2491,7 @@ export function activateCraftedPotions(run) {
 
 function advanceRun(run,dt,random) {
   if (run.phase !== 'running') return run;
+  if (puzzleActive(run)) { advancePuzzle(run,dt); return run; }
   const hero = run.hero;
   if(run.bearTime>0)run.bearTime=Math.max(0,run.bearTime-dt);
   if(run.weaponSurgeTime>0)run.weaponSurgeTime=Math.max(0,run.weaponSurgeTime-dt);
@@ -2673,13 +2681,21 @@ function advanceRun(run,dt,random) {
     run.message = hasTonic ? `${reward} · +1 mat` : `Chest opened · ${reward} · +1 mat`;
     run.goal = null;
     run.path = [];
+  } else if (kind === 'puzzle' && distance < .48 && run.path.length <= 1) {
+    beginPuzzle(run);
   } else if (kind === 'exit' && distance < .45 && run.path.length <= 1) {
     run.exitTime += dt;
     run.message = 'Floor clear · descending';
     if (run.exitTime >= .85) {
-      if (!workshopType(run.floor)) return descend(run);
+      const reward=claimPuzzleReward(run);
+      const notice=reward ? 'Puzzle escaped · +'+reward.gold+' gold · +'+reward.mats+' mats' : null;
+      if (!workshopType(run.floor)) {
+        const next=descend(run);
+        if(notice)next.message=notice;
+        return next;
+      }
       run.phase = 'shop';
-      run.message = 'Workshop open';
+      run.message = notice ?? 'Workshop open';
     }
   } else move(run,dt);
   return run;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readProfile,bank} from '../dist/armory.mjs';
 import {startRun,snapshot,restore,workshopPlan,generate} from '../dist/game.mjs';
+import {createPuzzle,beginPuzzle,puzzleReward} from '../dist/puzzles.mjs';
 
 // Load the real UI with a small in-memory DOM. No gameplay clock runs here.
 const noop=()=>{};
@@ -1118,3 +1119,75 @@ assert.equal(campFrames(),1);
 ui['back-classes'].click();
 assert.equal(campFrames(),0);
 console.log('Camp animation starts and stops with camp navigation, visibility and reduced motion');
+
+
+// A real persisted puzzle dialog is interactive, including after reload.
+let puzzleSeed=0;
+while(createPuzzle(puzzleSeed,9,{x:9.5,y:9.5})?.kind!=='lanterns')puzzleSeed++;
+const puzzleProfile=readProfile({lastClass:'knight',pet:'husky',training:{husky:{rank:1,xp:0}}});
+const puzzleRun=startRun(puzzleSeed,'knight',puzzleProfile);
+Object.assign(puzzleRun,generate(puzzleSeed,9),{floor:9,autoRoll:false});
+puzzleRun.enemies.forEach(e=>e.hp=0);
+puzzleRun.chests.forEach(c=>c.opened=true);
+Object.assign(puzzleRun.hero,puzzleRun.puzzle.master);
+beginPuzzle(puzzleRun);
+saved={profile:puzzleProfile,run:snapshot(puzzleRun),autoRoll:false,autoShop:false,autoReplay:false,speed:1};
+pending.clear();
+ui=await reload();
+assert(ui['puzzle-dialog'].open);
+assert(!ui['game-menu'].open);
+const pz=saved.run.puzzle;
+const buttonFor=symbol=>'puzzle-option-'+pz.layout.indexOf(symbol);
+ui[buttonFor(pz.layout.find(s=>s!==pz.solution[0]))].click();
+assert.match(ui['puzzle-feedback'].textContent,/Wrong order/);
+ui['puzzle-hint'].click();
+assert(saved.run.puzzle.hintUsed);
+assert.equal(ui[buttonFor(pz.solution[0])].dataset.hint,'true');
+ui[buttonFor(pz.solution[0])].click();
+assert.equal(saved.run.puzzle.progress,1);
+ui=await reload();
+assert(ui['puzzle-dialog'].open);
+assert.equal(ui[buttonFor(pz.solution[0])].dataset.lit,'true');
+assert(ui['puzzle-hint'].disabled);
+for(const symbol of pz.solution.slice(1))ui[buttonFor(symbol)].click();
+assert(!ui['puzzle-dialog'].open);
+assert.equal(saved.run.puzzle.state,'solved');
+assert.equal(saved.run.gold,0);
+// Auto Roll enabled from the puzzle itself preserves offline eligibility.
+saved={profile:puzzleProfile,run:snapshot(puzzleRun),autoRoll:false,autoShop:false,autoReplay:false,speed:1};
+ui=await reload();
+ui['puzzle-auto'].click();
+assert(saved.autoRoll&&Number.isSafeInteger(saved.offlineAt));
+document.hidden=true;
+document.visibilitychangeHandler();
+now+=60000;
+pending.clear();
+ui=await reload();
+assert.equal(saved.run.phase,'shop');
+assert.equal(saved.run.gold,puzzleReward(9).gold);
+assert.equal(saved.run.puzzle.state,'rewarded');
+assert(!ui['puzzle-dialog'].open&&ui.shop.open);
+console.log('Puzzle dialog manual inputs, hint, reload, Auto Roll toggle and offline workshop reward passed');
+
+// Nathan's room keeps an in-progress game intact while navigating and after reload.
+const {startGamble}=await import('../dist/gambler.mjs');
+const nathanProfile=readProfile({gold:100,lastClass:'knight'});
+startGamble(nathanProfile,10,()=>.2);
+saved={camp:true,run:null,profile:nathanProfile};
+ui=await reload();
+ui['visit-gambler'].click();
+assert.equal(ui['gambler-room'].hidden,false);
+assert.match(ui['camp-title'].textContent,/Nathan/);
+assert.equal(ui['gambler-player-dice'].children.length,2);
+assert.equal(ui['gambler-player-dice'].children[0].children.filter(p=>p.className==='pip').length,2);
+assert.equal(ui['gambler-player-total'].textContent,'4');
+ui['camp-back'].click();
+assert(ui['gambler-room'].hidden);
+ui=await reload();
+ui['visit-gambler'].click();
+assert.equal(ui['gambler-player-dice'].children.length,2);
+assert.equal(saved.profile.gold,90);
+ui['gambler-stand'].click();
+assert.equal(saved.profile.gambler.phase,'settled');
+assert(ui['gambler-roll'].disabled);
+console.log('Nathan room, exact dice display, round persistence and settlement passed');
