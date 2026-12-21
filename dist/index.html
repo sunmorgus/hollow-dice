@@ -310,7 +310,33 @@
           <button class="place" id="visit-skills"><span>Riley's Skill Mastery<small id="training-ready"></small></span></button>
           <button class="place" id="visit-garden"><span>Natalie's Greenhouse</span></button>
         </div>
+        <button class="camp-destination" id="visit-gambler" type="button"><span>Gambler’s Tent</span><small>Two-dice blackjack to 21</small></button>
         <div id="party"></div>
+      </div>
+      <div id="gambler-room" hidden>
+        <section class="gambler-card" aria-label="The Gambler">
+          <strong>The Gambler</strong>
+          <p>Closest to 21 wins. Roll pairs add to your total; over 21 is a bust. The gambler stands at 17. Ties push and return the wager.</p>
+        </section>
+        <div class="gambler-totals">
+          <div><strong>You</strong><b id="gambler-player-total">0</b><span id="gambler-player-rolls">No rolls</span></div>
+          <div><strong>Gambler</strong><b id="gambler-dealer-total">0</b><span id="gambler-dealer-rolls">No rolls</span></div>
+        </div>
+        <p id="gambler-result" class="gambler-result" role="status"></p>
+        <div id="gambler-wagers" class="gambler-wagers" role="group" aria-label="Choose a wager">
+          <button type="button" data-gambler-wager="10">Wager 10g</button>
+          <button type="button" data-gambler-wager="25">Wager 25g</button>
+          <button type="button" data-gambler-wager="50">Wager 50g</button>
+        </div>
+        <div class="gambler-actions" role="group" aria-label="Play blackjack">
+          <button type="button" id="gambler-roll" class="primary">Roll two dice</button>
+          <button type="button" id="gambler-stand" class="quiet">Stand</button>
+        </div>
+        <section class="gambler-payouts" aria-label="Rules and payouts">
+          <strong>Rules &amp; odds</strong>
+          <p>Each roll is two six-sided dice. The gambler reveals the opening pair, then stands on 17–21 and always busts by going over. A natural opening 21 pays 3-for-1. Ordinary wins pay 2-for-1; ties and natural pushes return the wager. Losses lose it.</p>
+          <p>Stakes: 10g / 25g / 50g. Maximum return: 30g / 75g / 150g. Maximum profit: 20g / 50g / 100g.</p>
+        </section>
       </div>
       <div id="skills-room" hidden>
         <div class="skill-head">

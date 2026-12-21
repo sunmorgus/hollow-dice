@@ -690,6 +690,27 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .place small {display:block;font-size:.8em;color:#acaec3;margin-top:2px}
 .place:is(:hover,:focus-visible):enabled span {border-color:#fff5bb;color:#fff7ca;transform:translateY(-2px)}
 .place:enabled:active span {transform:translateY(1px)}
+.camp-destination {
+  display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,286px);margin:8px auto 0;
+  min-height:44px;padding:7px 10px;background:#302533;border:2px solid #9271ae;color:#f4e4ff;
+  box-shadow:0 2px 0 #161525;
+}
+.camp-destination span {color:#f1c8ff;font-weight:700}
+.camp-destination small {color:#bba9c5}
+.gambler-card {padding:10px;margin-bottom:8px;border:2px solid #9271ae;background:#171729;line-height:1.35;text-align:center}
+.gambler-card strong {color:#e9bbff;font-size:1.05rem}
+.gambler-card p {margin:6px 0 0;color:var(--muted);font-size:.86rem}
+.gambler-totals {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.gambler-totals div {display:grid;gap:3px;padding:9px;border:2px solid #62554a;background:#171729;text-align:center}
+.gambler-totals b {color:var(--gold);font-size:1.8rem}
+.gambler-totals span {min-height:2.4em;color:var(--muted);font-size:.78rem}
+.gambler-result {min-height:1.2em;margin:6px 0;color:#f1c8ff;text-align:center}
+.gambler-wagers,.gambler-actions {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.gambler-actions {grid-template-columns:1fr 1fr}
+.gambler-wagers button,.gambler-actions button {min-height:44px}
+.gambler-payouts {margin-top:10px;padding:9px;border:1px solid #62554a;background:#171729;color:var(--muted);font-size:.82rem;line-height:1.35}
+.gambler-payouts strong {color:var(--gold)}
+.gambler-payouts p {margin:6px 0 0}
 #visit-hero {top:3%;left:29.5%}
 #visit-smith,#visit-kennel {top:27%}
 #visit-smith,#visit-skills {left:1%}

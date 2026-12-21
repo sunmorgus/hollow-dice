@@ -8,6 +8,7 @@ import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollS
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
 import {drawCampAmbient} from './camp.mjs';
 import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon } from './art.mjs';
+import {startGamble,gamblerRoll,gamblerStand} from './gambler.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
@@ -1083,6 +1084,49 @@ itemDialog.addEventListener('cancel',event=>{
   event.preventDefault();
   closeItemDetail();
 });
+function renderGambler() {
+  const state=profile.gambler ?? {phase:'ready',wager:0,playerRolls:[],dealerRolls:[],playerTotal:0,dealerTotal:0};
+  byId('wallet').textContent=profile.gold+' gold';
+  byId('gambler-player-total').textContent=String(state.playerTotal||0);
+  byId('gambler-dealer-total').textContent=String(state.dealerTotal||0);
+  byId('gambler-player-rolls').textContent=state.playerRolls?.length ? state.playerRolls.join(' · ') : 'No rolls';
+  byId('gambler-dealer-rolls').textContent=state.dealerRolls?.length ? state.dealerRolls.join(' · ') : 'No rolls';
+  const active=state.phase==='active';
+  byId('gambler-roll').disabled=!active;
+  byId('gambler-stand').disabled=!active;
+  for (const button of byId('gambler-wagers').querySelectorAll('[data-gambler-wager]')) {
+    const wager=Number(button.dataset.gamblerWager);
+    button.disabled=active || profile.gold<wager;
+  }
+  if (active) {
+    byId('gambler-result').textContent=`${state.wager}g wagered · Roll again or stand`;
+  } else if (state.phase==='settled') {
+    const profit=state.payout-state.wager;
+    if (profit>0) byId('gambler-result').textContent=`${state.outcome} · +${profit}g profit · ${state.payout}g returned`;
+    else if (state.outcome==='Push'||state.outcome==='Natural push') byId('gambler-result').textContent=`${state.outcome} · Wager returned`;
+    else byId('gambler-result').textContent=`${state.outcome} · Lost ${state.wager}g`;
+  } else {
+    byId('gambler-result').textContent='Choose a wager to begin.';
+  }
+}
+for (const button of byId('gambler-wagers').querySelectorAll('[data-gambler-wager]')) {
+  button.addEventListener('click',()=>{
+    const wager=Number(button.dataset.gamblerWager);
+    startGamble(profile,wager);
+    persist();
+    renderGambler();
+  });
+}
+byId('gambler-roll').addEventListener('click',()=>{
+  gamblerRoll(profile);
+  persist();
+  renderGambler();
+});
+byId('gambler-stand').addEventListener('click',()=>{
+  gamblerStand(profile);
+  persist();
+  renderGambler();
+});
 function visitCamp(room,itemId=null) {
   closeItemDetail(false);
   stopCampAnimation();
@@ -1093,7 +1137,7 @@ function visitCamp(room,itemId=null) {
   classPicker.classList.toggle('in-tent',room==='hero');
   const hub=room==='hub', hero=room==='hero', smith=room==='smith';
   const name=heroClass(selectedClass).name;
-  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : "Cole's Kennel";
+  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : room==='gambler' ? "Gambler’s Tent" : "Cole's Kennel";
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-menu-button').hidden=!hub;
@@ -1104,6 +1148,7 @@ function visitCamp(room,itemId=null) {
   byId('camp-back').textContent='Back to camp';
   byId('skills-room').hidden=room!=='skills';
   byId('garden-room').hidden=room!=='garden';
+  byId('gambler-room').hidden=room!=='gambler';
   byId('kennel-room').hidden=room!=='kennel';
   byId('equipment-room').hidden=!hero && !smith;
   byId('pack-pages').hidden=true;
@@ -1129,6 +1174,8 @@ function visitCamp(room,itemId=null) {
     byId('cole-line').textContent='Hey! How was your day? Scoot over, Dozer. Let’s hear it.';
     renderPet();
     greet('pet-greeting','resume');
+  } else if (room==='gambler') {
+    renderGambler();
   } else {
     selectedSlot=null;
     selectedItem=itemId ?? (hero ? recentDrop : null);
@@ -1144,7 +1191,7 @@ function visitCamp(room,itemId=null) {
   byId('camp-title').focus({preventScroll:true});
   if (itemId && selectedItem===itemId) openItemDetail();
 }
-for (const room of ['hero','kennel','smith','garden','skills']) {
+for (const room of ['hero','kennel','smith','garden','skills','gambler']) {
   byId('visit-'+room).addEventListener('click',()=>visitCamp(room));
 }
 function campBack() {
