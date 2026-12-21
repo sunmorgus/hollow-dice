@@ -130,7 +130,7 @@ window.addEventListener('storage',event=>{
     location.reload();
   }
 });
-function persist() {
+function persist(checkpoint) {
   if (importing) return;
   bank(profile,run);
   bankIngredients(profile,run);
@@ -144,7 +144,10 @@ function persist() {
   }
   try {
     const camp = screen==='ready' && classPicker.open && !byId('camp').hidden;
-    offlineAt = offlineEligible() ? Date.now() : null;
+    // A waiting workshop/replay has not simulated anything since its countdown
+    // began. Preserve that start time so suspended timers cannot erase elapsed time.
+    const waitStart=pendingAuto?.run===run && pendingAuto.phase===run.phase ? pendingAuto.startedAt : null;
+    offlineAt = offlineEligible() ? Math.trunc(checkpoint ?? waitStart ?? Date.now()) : null;
     localStorage.setItem(key,JSON.stringify({
       importId:stored?.importId,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
       autoPotion:automation.potion,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,lastRunFloor,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
@@ -565,6 +568,7 @@ function showAutomation() {
   }
 }
 let pendingAuto=null;
+let catchingUp=false;
 function cancelAuto() {
   if (!pendingAuto) return;
   clearTimeout(pendingAuto.timer);
@@ -613,6 +617,7 @@ function autoPhase() {
 
 // Use real seconds while the simulation is stopped. Never reuse a timer across runs.
 function syncAuto() {
+  if (catchingUp) return;
   const phase=autoPhase();
   if (phase && pendingAuto?.run===run && pendingAuto.phase===phase) return;
   cancelAuto();
@@ -628,18 +633,27 @@ function syncAuto() {
   const label=node('span',action);
   const stopLabel = buying ? 'Stop Auto Shop' : 'Stop Auto Replay';
   stop.replaceChildren(clock,label,node('small',stopLabel));
-  const job={run,phase,deadline:performance.now()+duration*1000};
+  const startedAt=Number.isSafeInteger(offlineAt) ? Math.min(Date.now(),offlineAt) : Date.now();
+  const job={run,phase,startedAt,deadline:startedAt+duration*1000};
   pendingAuto=job;
+  if (offlineEligible() && !Number.isSafeInteger(offlineAt)) persist(startedAt);
   function countdown() {
     if (pendingAuto!==job) return;
     if (job.run!==run || autoPhase()!==phase) return cancelAuto();
-    const remaining=job.deadline-performance.now();
+    const remaining=job.deadline-Date.now();
     const seconds=Math.ceil(remaining/1000);
     if (seconds>0) {
       clock.textContent=seconds+'s';
       stop.setAttribute('aria-label',action+' in '+seconds+' seconds. '+stopLabel);
       stop.style.setProperty('--remaining',100*seconds/duration+'%');
       job.timer=setTimeout(countdown,remaining-(seconds-1)*1000);
+      return;
+    }
+    // A throttled timeout may wake hours late. Process the entire interval,
+    // including any subsequent shops and defeats, not just this one action.
+    if (offlineEligible() && Number.isSafeInteger(offlineAt)) {
+      catchUpOffline(Date.now());
+      render();
       return;
     }
     cancelAuto();
@@ -807,6 +821,7 @@ function render(remaining = enemiesLeft(run)) {
   safeStop.title='Finish the next boss floor and return to camp with all earned rewards';
   for (const button of speedButtons) button.setAttribute('aria-pressed',String(Number(button.dataset.speed)===speed));
   if (run.phase === 'shop') renderShop();
+  else if (shop.open) shop.close();
   if (run.phase === 'encounter' || run.phase === 'skill') renderEncounter();
   const portrait = byId('killer-portrait');
   const killer = screen === 'lost' ? run.defeatedBy : null;
@@ -842,7 +857,7 @@ function nightmareUnlocked(classId) {
   return (record.classBests[classId] ?? 0)>60;
 }
 
-function start(classId,automatic=false,startFloor=run.startFloor ?? 1) {
+function start(classId,automatic=false,startFloor=run.startFloor ?? 1,checkpoint) {
   // Also guard automatic retries from saves made before the class lock.
   startFloor=unlockedRegion(startFloor,record.classBests[classId]??0);
   lastRunFloor = automatic ? run.floor : null;
@@ -857,8 +872,8 @@ function start(classId,automatic=false,startFloor=run.startFloor ?? 1) {
   screen = 'play';
   camera.x = run.hero.x*25;
   camera.y = run.hero.y*25;
-  persist();
-  render();
+  persist(checkpoint);
+  if (!catchingUp) render();
 }
 
 const classCards = {};
@@ -1859,48 +1874,66 @@ function playingDungeon() {
 const MAX_OFFLINE_SECONDS = 4*60*60;
 function offlineEligible() {
   const blocked = news.open || bossIntro.open || druidIntro.open || menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
-  if (screen!=='play' || blocked) return false;
+  if (blocked) return false;
+  if (screen==='lost') return run.phase==='lost' && automation.replay && !run.stopAfterBoss;
+  if (screen!=='play') return false;
   return (run.phase==='running' && automation.roll) ||
-    (run.phase==='shop' && automation.shop) ||
-    (run.phase==='lost' && automation.replay);
+    (run.phase==='shop' && automation.shop);
 }
 function catchUpOffline(now=Date.now()) {
   if (!Number.isSafeInteger(offlineAt)) return;
   const elapsed=Math.min(MAX_OFFLINE_SECONDS,Math.max(0,(now-offlineAt)/1000));
-  offlineAt=now;
   if (!offlineEligible() || elapsed<1/60) return;
+  cancelAuto();
+  catchingUp=true;
   let remaining=elapsed;
   const previousFloor=run.floor;
-  while (remaining>=1/60) {
-    if (run.phase==='running') {
-      const classId=run.classId;
-      const startingFloor=run.floor;
-      const result=simulateOffline(run,remaining,speed);
-      run=result.run;
-      if (run.floor>startingFloor) record=floorRecord(record,{floor:run.floor,classId});
-      remaining-=result.elapsed;
-      if (safeStopReached(run) || run.phase==='running' || result.elapsed===0) break;
-    } else if (run.phase==='shop' && automation.shop && remaining>=2) {
-      remaining-=2;
-      for (const stat of workshopPlan(run)) upgradeGear(run,stat);
-      run=leaveShop(run);
-    } else if (run.phase==='lost') {
-      screen='lost';
-      if (run.stopAfterBoss || !automation.replay || remaining<5) break;
-      remaining-=5;
-      persist();
-      start(run.classId,true);
-    } else break;
+  try {
+    while (remaining>=1/60) {
+      if (run.phase==='running' && automation.roll) {
+        const classId=run.classId;
+        const startingFloor=run.floor;
+        const result=simulateOffline(run,remaining,speed);
+        run=result.run;
+        if (run.floor>startingFloor) record=floorRecord(record,{floor:run.floor,classId});
+        remaining-=result.elapsed;
+        if (safeStopReached(run) || run.phase==='running' || result.elapsed===0) break;
+      } else if (run.phase==='shop' && automation.shop && remaining>=2) {
+        remaining-=2;
+        for (const stat of workshopPlan(run)) upgradeGear(run,stat);
+        run=leaveShop(run);
+        record=floorRecord(record,run);
+      } else if (run.phase==='lost') {
+        screen='lost';
+        if (run.stopAfterBoss || !automation.replay || remaining<5) break;
+        remaining-=5;
+        // Save the simulated-through time even if the OS terminates catch-up
+        // partway through a long absence.
+        persist(now-remaining*1000-5000);
+        start(run.classId,true,run.startFloor ?? 1,now-remaining*1000);
+      } else break;
+    }
+    if (settleSafeStop()) return;
+    if (run.phase==='lost') screen='lost';
+    if (previousFloor!==run.floor) record=floorRecord(record,run);
+    floor=run.floor;
+    // Carry unfinished wait time forward. A manual phase deliberately discards
+    // unused time; a running phase has consumed all available simulation steps.
+    const waiting=(run.phase==='shop' && automation.shop) ||
+      (run.phase==='lost' && automation.replay && !run.stopAfterBoss);
+    persist(waiting ? now-remaining*1000 : now);
+  } finally {
+    catchingUp=false;
   }
-  if (settleSafeStop()) return;
-  if (run.phase==='lost') screen='lost';
-  if (previousFloor!==run.floor) record=floorRecord(record,run);
-  floor=run.floor;
-  persist();
 }
 function frame(time) {
   frameRequest = 0;
   if (document.hidden && !backgroundPlay()) return;
+  if (document.hidden && offlineEligible() && Number.isSafeInteger(offlineAt)) {
+    catchUpOffline();
+    render();
+    return;
+  }
   const active = playingDungeon();
   const elapsed = time-lastPaint;
   if (active && !document.hidden && elapsed < paintInterval-.5) {
@@ -2159,7 +2192,15 @@ byId('confirm-full-reset').addEventListener('click',()=>{
   }
 });
 classPicker.addEventListener('close',()=>{ if (campMenu.open) campMenu.close(); if (screen==='ready') persist(); });
-window.addEventListener('pagehide',persist);
+// visibilitychange already captured the hidden checkpoint. pagehide may arrive
+// hours later without another simulation tick; never replace that timestamp.
+window.addEventListener('pagehide',()=>{ if (!document.hidden) persist(); });
+window.addEventListener('pageshow',event=>{
+  if (!event.persisted || document.hidden) return;
+  last=0;
+  catchUpOffline();
+  render();
+});
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) {
     persist();
@@ -2172,13 +2213,14 @@ document.addEventListener('visibilitychange',() => {
     backgroundTimer=null;
     last=0;
     catchUpOffline();
+    render();
     invalidateScene();
   }
   syncLiveActivity(true);
   syncAuto();
 });
 for (const dialog of [menu,guide,reset,fullReset,classPicker,resetBest,equipment,shop,encounter]) {
-  dialog.addEventListener('close',()=>{ invalidateScene(); syncAuto(); });
+  dialog.addEventListener('close',()=>{ if (!catchingUp && offlineEligible() && offlineAt===null) persist(); invalidateScene(); syncAuto(); });
 }
 reducedMotion.addEventListener('change',invalidateScene);
 // A save from before boss auto-roll may already have a chosen or rolled tactic.
@@ -2186,13 +2228,14 @@ if (autoResolveBoss(run)) {
   if (run.phase === 'lost') screen = 'lost';
   persist();
 }
+const resumeAutomatically=Number.isSafeInteger(offlineAt) && offlineEligible();
 catchUpOffline();
 settleSafeStop();
 syncLiveActivity(true);
-if (run.phase==='lost') persist();
+if (run.phase==='lost') persist(offlineAt ?? undefined);
 render();
 // Restored runs wait for Resume. Other phases have their own dialogs.
-if (screen === 'play' && run.phase === 'running' && !run.stopAfterBoss) openMenu();
+if (screen === 'play' && run.phase === 'running' && !run.stopAfterBoss && !resumeAutomatically) openMenu();
 else if (screen==='ready' && stored?.camp && profile.lastClass) openCamp(profile.lastClass);
 
 // Each announcement has an independent device-local dismissal. Queue them so

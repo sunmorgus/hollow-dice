@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readProfile,bank} from '../dist/armory.mjs';
-import {startRun,snapshot,workshopPlan,generate} from '../dist/game.mjs';
+import {startRun,snapshot,restore,workshopPlan,generate} from '../dist/game.mjs';
 
 // Load the real UI with a small in-memory DOM. No gameplay clock runs here.
 const noop=()=>{};
@@ -374,6 +374,7 @@ assert.deepEqual(saved.profile.owned,[]);
 // Drive the countdowns without waiting on real time.
 let now=1000;
 globalThis.performance={now:()=>now};
+Date.now=()=>1800000000000+now;
 const pending=new Set();
 globalThis.setTimeout=fn=>{pending.add(fn);return fn};
 globalThis.clearTimeout=fn=>pending.delete(fn);
@@ -679,7 +680,8 @@ const checkpoint=Date.now()-5000;
 saved={profile:autoProfile,run:offlineSnapshot,autoRoll:true,speed:1,offlineAt:checkpoint};
 ui=await reload();
 assert.notDeepEqual(saved.run,offlineSnapshot);
-assert.equal(saved.offlineAt,null);
+assert.equal(saved.offlineAt,Date.now());
+assert(!ui['game-menu'].open);
 
 pending.clear();
 saved={profile:autoProfile,camp:true,autoRoll:true,autoReplay:true,
@@ -935,3 +937,87 @@ ui=await reload();
 ui['visit-skills'].click();
 assert.equal(ui['skill-paths'].children[2].dataset.unlocked,'true');
 console.log('Mastery tree branches, locked capstone, training unlock and reload passed');
+
+// Offline progression uses wall time, not a suspended browser's timer ticks.
+pending.clear();
+saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true,autoShop:true,autoReplay:true,speed:1};
+ui=await reload();
+document.hidden=true;
+document.visibilitychangeHandler();
+const shopCheckpoint=saved.offlineAt;
+now+=2*60*60*1000; // Two hours with no callbacks at all.
+window.pagehideHandler();
+assert.equal(saved.offlineAt,shopCheckpoint,'late pagehide must not erase the shop checkpoint');
+pending.clear(); // browser was closed
+ui=await reload();
+assert(saved.autoRuns>0,'two-hour catch-up must advance beyond the initial workshop and replay');
+assert(saved.profile.rotation>1,'multiple defeats must settle while offline');
+assert(!ui['game-menu'].open,'auto-run must not be paused just because it reloaded');
+assert.equal(!!ui.shop.open,saved.run.phase==='shop');
+console.log('Two-hour closed workshop replay and checkpoint passed');
+
+// A delayed shop timer can also wake while the old page is still in memory.
+pending.clear();
+saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true,autoShop:true,autoReplay:false,speed:1};
+ui=await reload();
+document.hidden=true;
+document.visibilitychangeHandler();
+now+=30000;
+seconds(1);
+assert(saved.run.floor>=5);
+assert.equal(!!ui.shop.open,saved.run.phase==='shop','old workshop dialog must close once the hero leaves');
+assert(saved.run.phase!=='shop' || saved.run.floor>4);
+document.hidden=false;
+document.visibilitychangeHandler();
+
+pending.clear();
+saved={profile:autoProfile,run:defeat,autoRoll:true,autoShop:true,autoReplay:true,speed:1};
+ui=await reload();
+assert(Number.isSafeInteger(saved.offlineAt),'defeat must persist an offline replay checkpoint');
+document.hidden=true;
+document.visibilitychangeHandler();
+now+=7000;
+pending.clear();
+ui=await reload();
+assert.equal(saved.autoRuns,1);
+assert.equal(saved.run.phase,'running');
+assert(!ui['game-menu'].open);
+const replayedProfile=structuredClone(saved.profile);
+pending.clear();
+ui=await reload();
+assert.equal(saved.autoRuns,1,'immediate reload cannot replay the same defeat again');
+assert.deepEqual(saved.profile,replayedProfile);
+
+pending.clear();
+saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true,autoShop:false,autoReplay:true,speed:1,offlineAt:Date.now()-7200000};
+ui=await reload();
+assert(ui.shop.open);
+assert.equal(saved.run.floor,4);
+assert.equal(saved.run.mats,18);
+assert.equal(pending.size,0);
+console.log('Suspended timer, replay on reload, exactly-once settlement and manual shop passed');
+
+// Partial waits survive a reload without restarting the full countdown.
+pending.clear();
+saved={profile:autoProfile,run:snapshot(workshop),autoRoll:true,autoShop:true,autoReplay:false,speed:1};
+ui=await reload();
+seconds(1);
+window.pagehideHandler();
+pending.clear();
+ui=await reload();
+assert.equal(ui['auto-shop'].children[0].textContent,'1s');
+seconds(1);
+assert.equal(saved.run.floor,5);
+assert(!ui.shop.open);
+ui['menu-button'].click();
+assert.equal(saved.offlineAt,null);
+document.hidden=true;
+document.visibilitychangeHandler();
+const paused=structuredClone(saved.run);
+now+=7200000;
+window.pagehideHandler();
+pending.clear();
+ui=await reload();
+assert.deepEqual(saved.run,JSON.parse(JSON.stringify(snapshot(restore(paused)))));
+assert(ui['game-menu'].open);
+console.log('Partial countdown and explicit manual pause preserved across reload');
