@@ -127,9 +127,11 @@ The iOS target uses Capacitor to load the bundled `dist/` files directly; it doe
 
 ### Build and install an iOS app from Ubuntu
 
-The **Build iOS IPA** workflow runs on pushes that change `ios/` and can also be started from the repository’s **Actions** tab with **Run workflow**. Each build uses an automatic `1.0.<run number>` version. Builds on `main` publish a GitHub Release with the `.ipa` attached directly as a release asset, so download that file without an extra ZIP wrapper. The versioned Actions artifact is also available, but GitHub downloads artifacts as ZIP files. The workflow builds on a GitHub-hosted macOS runner and does not use Apple signing credentials.
+The **Build iOS IPA** workflow runs on pushes that change `ios/` or `dist/` and can also be started from the repository’s **Actions** tab with **Run workflow**. Each build uses an automatic `1.0.<run number>` version. Builds on `main` publish a GitHub Release with the `.ipa` attached directly as a release asset, so download that file without an extra ZIP wrapper. The versioned Actions artifact is also available, but GitHub downloads artifacts as ZIP files. The workflow builds on a GitHub-hosted macOS runner and does not use Apple signing credentials.
 
 On Ubuntu, connect and trust your iPhone, select the IPA in **iloader**, and follow its signing and installation steps using your Apple Account. The IPA is intentionally unsigned; iloader signs it for your device. Free-account app signatures expire after seven days and must be refreshed or reinstalled. Enable Developer Mode on the iPhone if prompted.
+
+To install through SideStore, add `https://raw.githubusercontent.com/sunmorgus/hollow-dice/main/sidestore-source.json` as a source. Each `main` release updates the source with the matching IPA, version, and download size. SideStore signs the app when installing it.
 
 The workflow verifies the IPA layout, ARM64 executable, bundle identifier, and bundled web entry point. This is automated build verification only; it does not test installation or gameplay on a physical iPhone. The native app loads assets from its bundle, and its WebView `localStorage` save persists across launches and app updates with the same bundle identifier.
 

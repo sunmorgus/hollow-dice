@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "Hollow Dice",
+  "subtitle": "Pixel-art dungeon crawler",
+  "description": "Explore dungeons, fight monsters, and build your hero in this offline dungeon crawler.",
+  "website": "https://github.com/sunmorgus/hollow-dice",
+  "iconURL": "https://raw.githubusercontent.com/sunmorgus/hollow-dice/main/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png",
+  "apps": [
+    {
+      "name": "Hollow Dice",
+      "bundleIdentifier": "com.sunmorgus.hollowdice",
+      "developerName": "Sunmorgus",
+      "subtitle": "Pixel-art dungeon crawler",
+      "localizedDescription": "Choose a hero, explore procedurally generated dungeons, and battle with tactical dice rolls. Play offline and keep your progress on your device.",
+      "iconURL": "https://raw.githubusercontent.com/sunmorgus/hollow-dice/main/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png",
+      "versions": [
+        {
+          "version": "1.0.19",
+          "buildVersion": "19",
+          "date": "2026-12-22T02:39:27Z",
+          "localizedDescription": "Hollow Dice 1.0.19",
+          "downloadURL": "https://github.com/sunmorgus/hollow-dice/releases/download/v1.0.19/HollowDice-1.0.19.ipa",
+          "size": 1115016,
+          "sha256": "f345435902dd7ada0cba0963a4831edfae55213b8d23a81ebfdd93be755688d5"
+        }
+      ]
+    }
+  ]
+}
