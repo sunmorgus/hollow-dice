@@ -314,15 +314,15 @@ export function drawCampAmbient(ctx,elapsed=0) {
   // Nathan's chimney smoke rises above his cabin.
   for (let i=0;i<5;i++) {
     const p=(t*.33+i/5)%1;
-    const x=147+p*12+Math.sin(p*6+i)*2,y=263-p*22;
+    const x=147+p*12+Math.sin(p*6+i)*2,y=279-p*28;
     const r=2+Math.floor(p*4);
     const opacity=Math.round((1-p)*132).toString(16).padStart(2,'0');
     oval(x,y,r,Math.max(1,Math.floor(r*.58)),'#c3a4b5'+opacity);
   }
   // Warm, staggered pulses from the lanterns and lodge windows.
   const lamps=[[93,61],[147,61],[21,240],[75,240],[177,232],
-    [84,103],[158,103],[84,225],[158,225],[91,313],[149,313]];
-  const windows=[[24,120],[72,120],[168,120],[216,120],[101,307],[139,307]];
+    [84,103],[158,103],[84,225],[158,225],[91,329],[149,329]];
+  const windows=[[24,120],[72,120],[168,120],[216,120],[101,323],[139,323]];
   for (const [i,[x,y]] of [...lamps,...windows].entries()) {
     const pulse=(Math.sin(t*2.6+i*1.79)+1)/2;
     const r=5+Math.round(pulse*4);
