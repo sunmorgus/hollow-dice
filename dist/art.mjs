@@ -1130,6 +1130,27 @@ const staffFrames = [
     y >= 1 && y <= 8 ? row.slice(0,20) + flame[y-1] : row)),
 ];
 const staffCycle = [0,1,0,2,3,1,3,0,2,0,3,2];
+
+// The gem is centered on the original two highlight pixels (columns 24–25,
+// row 3). Use the sprite's actual origin and facing so the light follows attacks.
+export function drawDruidGemGlow(ctx,left,top,scale,facing,elapsed=0) {
+  const pulse=(Math.sin(elapsed*1.82)+1)/2;
+  const centerX=left+(facing<0?3:25)*scale;
+  const centerY=top+4*scale;
+  const radius=5+Math.round(pulse*3);
+  const alpha=n=>Math.round(n).toString(16).padStart(2,'0');
+  for (const [r,color] of [[radius,'#57dc7b'+alpha(12+pulse*14)],
+    [radius-2,'#98f6a1'+alpha(19+pulse*20)]]) {
+    for(let y=-r;y<=r;y++){
+      const w=Math.round(Math.sqrt(r*r-y*y));
+      ctx.fillStyle=color;
+      ctx.fillRect(Math.round(centerX-w*scale),Math.round(centerY+y*scale),(2*w+1)*scale,scale);
+    }
+  }
+  // Bright core stays the size of the gem rather than lighting the whole hero.
+  ctx.fillStyle=pulse>.65?'#e9ffd1':'#bdf8ac';
+  ctx.fillRect(Math.round(left+(facing<0?2:24)*scale),Math.round(top+3*scale),2*scale,scale);
+}
 const spriteImages = new Map();
 // Build the contrast rim once per hero pose, including mirrored attacks.
 const heroRims = new WeakMap();
@@ -1511,6 +1532,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     }
     if (key === pet) ctx.drawImage(image,left,row,Math.round(image.width*scale),Math.round(image.height*scale));
     else ctx.drawImage(image,left,row);
+    if (key==='druid') drawDruidGemGlow(ctx,left,row,scale,facing,reducedMotion?0:time);
     if (attack) drawAttack(x,y,attack,scale);
     return {x,y:top};
   }
@@ -1891,7 +1913,18 @@ export function drawCamp(canvas,id,pet='husky') {
 }
 
 export function drawCampsite(canvas,id,pet) {
-  drawClearing(canvas.getContext('2d'),spriteImage(id,1,1,0,false),spriteImage(pet,1,-1,0,false));
+  drawClearing(canvas.getContext('2d'),spriteImage(id,1,1,0,false),spriteImage(pet,1,-1,0,false),id==='druid'||id==='necromancer');
+}
+
+// These heroes are painted on the same cleared ambient layer as camp lights.
+// The static layer retains their ground shadow, not a duplicate staff/sprite.
+export function drawCampStaffs(ctx,id,elapsed=0) {
+  if (id!=='druid' && id!=='necromancer') return;
+  const frame=id==='necromancer' ? staffCycle[Math.floor(elapsed*6.3)%staffCycle.length] : 0;
+  const image=spriteImage(id,1,1,0,false,frame);
+  const left=88-Math.floor(image.width/2),top=185-image.height;
+  ctx.drawImage(image,left,top);
+  if (id==='druid') drawDruidGemGlow(ctx,left,top,1,1,elapsed);
 }
 
 // Original 16-pixel potion bottle silhouettes, sized for the bottom HUD.

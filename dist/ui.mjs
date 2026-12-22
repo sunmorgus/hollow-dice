@@ -8,7 +8,7 @@ import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhanceme
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
 import {drawCampAmbient} from './camp.mjs';
-import { drawCampsite, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs';
+import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs';
 import {startGamble,gamblerRoll,gamblerStand} from './gambler.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
@@ -993,7 +993,9 @@ function campAnimationFrame(time) {
   campFrame=0;
   if (!campVisible() || reducedMotion.matches) return;
   if (time-campLastPaint>=100) {
-    drawCampAmbient(byId('camp-ambient').getContext('2d'),Math.max(0,time-campEnteredAt)/1000);
+    const ctx=byId('camp-ambient').getContext('2d'),elapsed=Math.max(0,time-campEnteredAt)/1000;
+    drawCampAmbient(ctx,elapsed);
+    drawCampStaffs(ctx,selectedClass,elapsed);
     campLastPaint=time;
   }
   campFrame=requestAnimationFrame(campAnimationFrame);
@@ -1003,7 +1005,9 @@ function syncCampAnimation(reset=false) {
   if (!campVisible()) return;
   if (reset) campEnteredAt=performance.now();
   const time=performance.now();
-  drawCampAmbient(byId('camp-ambient').getContext('2d'),reducedMotion.matches?0:Math.max(0,time-campEnteredAt)/1000);
+  const ctx=byId('camp-ambient').getContext('2d'),elapsed=reducedMotion.matches?0:Math.max(0,time-campEnteredAt)/1000;
+  drawCampAmbient(ctx,elapsed);
+  drawCampStaffs(ctx,selectedClass,elapsed);
   campLastPaint=time;
   if (!reducedMotion.matches) campFrame=requestAnimationFrame(campAnimationFrame);
 }

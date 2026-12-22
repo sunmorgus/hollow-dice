@@ -1,6 +1,6 @@
 // The fixed map is painted on camp entry; ambient motion is a separate canvas.
 // Building footprints match the percentage hit areas in style.css.
-export function drawClearing(ctx,hero,pet) {
+export function drawClearing(ctx,hero,pet,animateHero=false) {
   const ink='#151326',wood='#67383a',oak='#b46641',sun='#ffd17b',cream='#fff4b4';
   let seed=141;
   const rand=n=>Math.floor(((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)*n);
@@ -253,7 +253,7 @@ export function drawClearing(ctx,hero,pet) {
   box(110,184,4,2,'#a9734a');box(127,183,3,2,'#a9734a');
   for(const [image,x] of [[hero,88],[pet,152]]) {
     oval(x,185,12,3,ink);
-    ctx.drawImage(image,x-Math.floor(image.width/2),185-image.height);
+    if (image!==hero || !animateHero) ctx.drawImage(image,x-Math.floor(image.width/2),185-image.height);
   }
 }
 
