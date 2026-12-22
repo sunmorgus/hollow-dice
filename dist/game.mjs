@@ -2,6 +2,11 @@ import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advan
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
 import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=183';
+import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
+import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
+import {WILD_POTION_CHANCE} from './src/config/loot-drop-tables.mjs';
+import {ACTIONS,BARBARIAN_SHOUT_ATTACK,BEAR_ATTACK,BEAR_SECONDS,CORPSE_BLAST_DAMAGE,CORPSE_BLAST_RADIUS,CORPSE_CHANCE,CORPSE_EXPLOSION_EFFECT_SECONDS,CORPSE_LIFETIME,CORPSE_NOTICE_SECONDS,CORPSE_ROLL_SIDES,CORPSE_SKILL_SUCCESS_ROLL,DRUID_BARK_SHIELD,FIRE_ARROWS,FIRE_ATTACK,KNIGHT_HEAL,MINION_ATTACK,MINION_HP,SHOUT_ATTACKS,SPECIAL_RULES} from './src/config/corpse-skills.mjs';
+export {HERO_CLASSES,UPGRADES,BOSS_INTERVAL,REVIVAL_FLOOR,WILD_POTION_CHANCE,ACTIONS,FIRE_ATTACK,BEAR_SECONDS,BEAR_ATTACK,SPECIAL_RULES};
 // Core combat rules, character stats, and simulation constants.
 const GRID = 3;
 const CELL = 12;
@@ -9,19 +14,15 @@ const LARGE_CELL = 21;
 export const SIZE = GRID * LARGE_CELL + 4;
 const LARGE_ROOMS = 'great-halls';
 const ENTRY_ROOMS = 'antechamber';
-const SHOUT_ATTACKS = 5;
 // Scale each axis by sqrt(3) to triple floor area on the integer grid.
 const enlarge = n => Math.round(n * Math.sqrt(3));
 const ENEMY_SPEED = 1.15;
-const MINION_HP = 3;
 const MELEE_RANGE = 1.12;
 const ARCHER_INDEX = -1;
 const KING_INDEX = -2;
 const GRAVECALLER_INDEX = -3;
 const SWARM_ANGLES = Array.from({length:8},(_,i) => [Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const CHASE_DISTANCE = .78;
-const CORPSE_BLAST_DAMAGE = 6;
-const CORPSE_BLAST_RADIUS = 2.8;
 const GRAND_ARENA = 'grand';
 const WIDER_ROOMS_LAYOUT = 'wide-halls';
 const hallOffsets = [[0,0],[3,0],[-3,0],[0,-3],[0,3],[-3,3],[3,-3]];
@@ -46,11 +47,7 @@ function advanceAttack(actor,dt) {
   attack.time += dt;
   if (attack.time >= attack.duration) attacks.delete(actor);
 }
-const OPENING_DAMAGE_FLOORS = 4;
-export const BOSS_INTERVAL = 6;
 const BOSS_BALANCE_VERSION = 3;
-export const REVIVAL_FLOOR = 3;
-const SECOND_CALLER_FLOOR = 10;
 export const ENCOUNTER_DICE = {
   guard:{name:'Guard',glyph:'⛨',text:'Block 2 hits on 3–4 or 3 hits on 5–6.',tiers:[1,2,3]},
   silence:{name:'Silence',glyph:'⊘',text:'Cancel the spell on 3–6. Roll 5–6 to slow the next cast.',tiers:[0,1,2]},
@@ -58,20 +55,6 @@ export const ENCOUNTER_DICE = {
   mend:{name:'Mend',glyph:'✚',text:'Heal 12% of max HP on 3–4 or 18% on 5–6.',tiers:[6,12,18]},
   pierce:{name:'Pierce',glyph:'◆',text:'Ignore armor for 2 hits (3–4) or 3 hits (5–6).',tiers:[1,2,3]},
   quick:{name:'Quickstrike',glyph:'ϟ',text:'Speed up 3 attacks on 3–4 or 4 on 5–6.',tiers:[2,3,4]},
-};
-
-export const UPGRADES = {
-  attack:{label:'Attack', gear:'Weapon', amount:2, effect:'+2 damage per hit'},
-  health:{label:'Health', gear:'Vitality gear', amount:8, healPercent:30, effect:'+8 max HP and heal 30% of max HP'},
-  accuracy:{label:'Accuracy', gear:'Scope', amount:2, effect:'+2 percentage points to hit chance'},
-  defense:{label:'Defense', gear:'Armor', amount:16, effect:'+16 shield to absorb enemy damage'},
-};
-export const HERO_CLASSES = {
-  knight:{name:'Knight',weapon:'Sword',attack:8,health:40,accuracy:75,interval:.43,animation:'slash'},
-  amazon:{name:'Amazon',weapon:'Bow',attack:6,health:34,accuracy:88,interval:.60,range:5.5,animation:'bow'},
-  barbarian:{name:'Barbarian',weapon:'Axe',attack:12,health:52,accuracy:65,interval:.56,animation:'axe'},
-  necromancer:{name:'Necromancer',weapon:'Green fireball',attack:6,health:32,accuracy:82,interval:.52,range:6.5,animation:'green-fire'},
-  druid:{name:'Druid',weapon:'Nature bolt',attack:7,health:38,accuracy:82,interval:.58,range:5.5,animation:'nature'},
 };
 
 // A tie can fill in a missing class from an older save, but never replaces a known holder.
@@ -99,16 +82,11 @@ export function heroClass(id) {
   return Object.hasOwn(HERO_CLASSES,id) ? HERO_CLASSES[id] : HERO_CLASSES.knight;
 }
 
-export const FIRE_ATTACK = 3;
-export const BEAR_SECONDS=8;
-export const BEAR_ATTACK=5;
 export function bearActive(run) { return run.classId==='druid' && run.bearTime>0; }
 export function combatClass(run) {
   const hero=heroClass(run.classId);
   return bearActive(run) ? {...hero,weapon:'Bear claws',range:0,interval:.49,animation:'claw'} : hero;
 }
-const FIRE_ARROWS = 5;
-
 export function startingStats(id,perks) {
   const base = heroClass(id);
   return {attack:base.attack+(perks.attack ?? 0),health:base.health+(perks.health ?? 0),
@@ -118,17 +96,17 @@ export function startingStats(id,perks) {
 export function skillStats(id,perks = {}) {
   const [name,,color] = ACTIONS[id];
   const swings = SHOUT_ATTACKS+(perks.swings ?? 0);
-  const shout = 3+(perks.shout ?? 0);
+  const shout = BARBARIAN_SHOUT_ATTACK+(perks.shout ?? 0);
   const arrows = FIRE_ARROWS+(perks.arrows ?? 0);
   const fire = FIRE_ATTACK+(perks.fire ?? 0);
   const minionHp = MINION_HP+(perks.minionHp ?? 0);
-  const bark=5+(perks.bark??0);
-  const heal = 3+(perks.heal ?? 0);
+  const bark=DRUID_BARK_SHIELD+(perks.bark??0);
+  const heal = KNIGHT_HEAL+(perks.heal ?? 0);
   const reward = {
     knight:`+${heal} HP`+(perks.prayerShield ? ` · +${perks.prayerShield} shield` : ''),
     barbarian:`+${shout} ATK · ${swings} swings`,
     amazon:`${arrows} fire arrows · +${fire} ATK`,
-    necromancer:`Minion · ${minionHp} HP · ${3+(perks.minionDamage ?? 0)} ATK`,
+    necromancer:`Minion · ${minionHp} HP · ${MINION_ATTACK+(perks.minionDamage ?? 0)} ATK`,
     druid:`+${bark} shield`+(perks.bearForm?' · Bear Form':''),
   }[id];
   return {name,reward:reward+(perks.special ? " · "+advancedSkills[id].name+" ready" : ""),color,swings,shout,arrows,fire,minionHp,heal,bark};
@@ -263,7 +241,6 @@ function rng(seed) {
 
 // Rare bonus loot uses its own chest-specific seeded stream, leaving combat,
 // dungeon layout, regular drops, and the offline replay RNG unchanged.
-export const WILD_POTION_CHANCE=1/200;
 export function wildPotionAt(seed,floor,chest) {
   const roll=rng(seed ^ Math.imul(floor,0x27d4eb2d) ^ Math.imul(Math.round(chest.x*100),0x85ebca6b) ^ Math.imul(Math.round(chest.y*100),0xc2b2ae35) ^ 0x8b71d05a);
   if (roll(1/WILD_POTION_CHANCE)!==0) return null;
@@ -551,7 +528,7 @@ export function generate(seed, floor, arenaLayout = floor % BOSS_INTERVAL === 0 
 }
 
 // Run lifecycle, save migration, and workshop transitions.
-export const validStart = floor => Number.isInteger(floor) && floor>=1 && floor<=109 && (floor-1)%12===0;
+export const validStart = floor => Number.isInteger(floor) && floor>=1 && floor<=MAX_START_FLOOR && (floor-1)%REGION_FLOOR_INTERVAL===0;
 
 // A class can start only at a region it has actually reached. The UI owns
 // the record; this helper also normalizes old Auto Replay choices.
@@ -561,8 +538,8 @@ export function regionUnlocked(floor,best=0) {
 
 export function unlockedRegion(floor,best=0) {
   if (!validStart(floor)) return 1;
-  if (floor>60 && best<=60) floor-=60;
-  while (!regionUnlocked(floor,best)) floor-=12;
+  if (floor>FIRST_REGION_END_FLOOR && best<=FIRST_REGION_END_FLOOR) floor-=FIRST_REGION_END_FLOOR;
+  while (!regionUnlocked(floor,best)) floor-=REGION_FLOOR_INTERVAL;
   return floor;
 }
 
@@ -704,8 +681,10 @@ export function restore(data,random) {
     ward:Math.max(0,Number.isSafeInteger(data.potionInventory?.ward)?data.potionInventory.ward:0),
     munchie:Math.max(0,Number.isSafeInteger(data.potionInventory?.munchie)?data.potionInventory.munchie:0),
   };
-  restored.unsecuredPotions=Object.fromEntries(Object.keys(POTION_RECIPES).map(id=>[id,
-    Math.min(restored.potionInventory[id],Math.max(0,Number.isSafeInteger(data.unsecuredPotions?.[id])?data.unsecuredPotions[id]:0))]));
+  restored.unsecuredPotions=Object.fromEntries(Object.keys(data.unsecuredPotions ?? {})
+    .filter(id=>Object.hasOwn(POTION_RECIPES,id))
+    .map(id=>[id,Math.min(restored.potionInventory[id],
+      Math.max(0,Number.isSafeInteger(data.unsecuredPotions[id])?data.unsecuredPotions[id]:0))]));
   restored.munchieAttacks=Math.max(0,Number.isSafeInteger(data.munchieAttacks)?data.munchieAttacks:0);
   restored.ingredients={
     earned:{
@@ -1398,16 +1377,8 @@ function heroDamage(run,enemy,stats,tactics,random,assisted) {
   return {damage,critical,assisted,pierced,weaponSlot:"Weapon",bonusCrit:critical && roll >= 1/6};
 }
 
-export const ACTIONS = {
-  knight:['Prayer','+3 HP','#ffda78'],
-  barbarian:['Shout','+3 ATK · 5 swings','#ff9276'],
-  amazon:['Burn',`${FIRE_ARROWS} fire arrows · +${FIRE_ATTACK} ATK`,'#ffc16c'],
-  necromancer:['Raise',`Minion · ${MINION_HP} HP`,'#88ffc0'],
-  druid:['Howl','+5 shield','#b7df78'],
-};
-
 function d6(random) {
-  return Math.floor(random()*6)+1;
+  return Math.floor(random()*CORPSE_ROLL_SIDES)+1;
 }
 
 function rollDropWithHaptics(run,source,random) {
@@ -1421,8 +1392,8 @@ function rollDropWithHaptics(run,source,random) {
 // Spent drops stay recorded until descent, independent of enemy revivals.
 function tryCorpse(run,enemy,random) {
   const room = run.rooms.find(r => inRoom(enemy,r));
-  if (!room || run.corpses.some(c => c.cell === room.cell) || random() >= .25) return;
-  const body = {cell:room.cell,x:enemy.x,y:enemy.y,roll:null,time:3};
+  if (!room || run.corpses.some(c => c.cell === room.cell) || random() >= CORPSE_CHANCE) return;
+  const body = {cell:room.cell,x:enemy.x,y:enemy.y,roll:null,time:CORPSE_LIFETIME};
   run.corpses.push(body);
   if (run.autoRoll === false) run.phase = 'skill';
   else applySkill(run,body,random);
@@ -1446,7 +1417,7 @@ function applySkill(run,body,random) {
   const skill = skillStats(run.classId,run.perks);
   const {name,reward,color} = skill;
   let result = 'No effect';
-  if (roll >= 4) {
+  if (roll >= CORPSE_SKILL_SUCCESS_ROLL) {
     result = reward;
     switch (run.classId) {
       case 'knight': {
@@ -1490,26 +1461,20 @@ function applySkill(run,body,random) {
         break;
     }
   }
-  if (roll >= 4 && run.perks?.special) {
+  if (roll >= CORPSE_SKILL_SUCCESS_ROLL && run.perks?.special) {
     if (!run.special) run.special={kind:run.classId,phase:'armed'};
     if (run.special.phase==='armed' && !result.includes(advancedSkills[run.classId].name)) result += ' · '+advancedSkills[run.classId].name+' ready';
   }
-  if (roll >= 4 && run.perks?.aegis) {
+  if (roll >= CORPSE_SKILL_SUCCESS_ROLL && run.perks?.aegis) {
     grantShield(run,2);
     gearCue(run,'aegis','+2 shield',4);
     result += ' · +2 shield';
   }
   const text = name+' · d6 '+roll+' · '+result;
-  run.corpseNotice = {text,roll,result,time:5};
-  flash(run,{x:run.hero.x,y:run.hero.y-.9},text,roll >= 4 ? color : '#cedbd1');
+  run.corpseNotice = {text,roll,result,time:CORPSE_NOTICE_SECONDS};
+  flash(run,{x:run.hero.x,y:run.hero.y-.9},text,roll >= CORPSE_SKILL_SUCCESS_ROLL ? color : '#cedbd1');
 }
 
-export const SPECIAL_RULES={
-  knight:{range:5,duration:.45,radius:2.5,multiplier:1.65},
-  amazon:{range:5.5,duration:5,hits:3},
-  barbarian:{range:3.5,duration:2.4,radius:2.3,pulses:8,multiplier:.80},
-  necromancer:{range:6,duration:.65,ticks:3,multiplier:.75},
-};
 export function validAdvancedState(run) {
   const s=run.special;
   if(s===undefined)return true;
@@ -1679,7 +1644,7 @@ function explodeCorpse(run,corpse) {
       e.splash=(e.splash??0)+CORPSE_BLAST_DAMAGE;
     }
   }
-  run.effects.push({x:corpse.x,y:corpse.y,burst:true,time:.32});
+  run.effects.push({x:corpse.x,y:corpse.y,burst:true,time:CORPSE_EXPLOSION_EFFECT_SECONDS});
 }
 
 function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,blast,weaponSlot},random) {

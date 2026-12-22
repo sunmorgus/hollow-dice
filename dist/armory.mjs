@@ -1,5 +1,9 @@
 import {expandGear,elements} from './equipment.mjs';
 import {defaultGambler} from './gambler.mjs';
+import {LOOT_DROP_TABLES} from './src/config/loot-drop-tables.mjs';
+import {equipmentProcs,maxEnhancement,RARITY_MULTIPLIERS,SALVAGE_VALUES,SCRAP_VALUES,tiers} from './src/config/rarity-multipliers.mjs';
+import {CORPSE_BLAST_DAMAGE} from './src/config/corpse-skills.mjs';
+export {equipmentProcs,maxEnhancement,tiers};
 // Camp progression, companions, and potion recipes.
 // IDs are permanent save keys. Each class can use the same owned item independently.
 export const slots = ['Weapon','Armor','Helm','Ring','Secondary'];
@@ -208,14 +212,6 @@ expandGear((...args)=>{
   if (item.slot!=='Secondary' && item.art.shape!=='hatchet') item.art.pattern=Number(item.id.split('-').at(-1));
 });
 
-export const tiers = [
-  {name:'Common',color:'#e3e1d9'},
-  {name:'Uncommon',color:'#83e0a2'},
-  {name:'Rare',color:'#76baff'},
-  {name:'Epic',color:'#cc96ff'},
-  {name:'Legendary',color:'#ffa552'},
-  {name:'Super Legendary',color:'#fff17a'},
-];
 const traits = {
   Secondary:['reserve','Start with 6 extra shield'],
   Weapon:['siphon','Heal 2 HP every 5 kills'],
@@ -228,7 +224,7 @@ const increment = {tonic:2.5,health:3,defense:4,accuracy:2,minionHp:2,speed:3,mi
 function describe(key,value) {
   const unique={venom:'Poison · 2 damage per second for 3 ticks',
     freeze:'Freeze · stop non-boss enemies for 0.6s, once every 3s per target',
-    ignite:'Fire · 3 extra damage on hit',blast:'Corpse Explosion · marked enemies explode on death for 6 nearby damage; chains'};
+    ignite:'Fire · 3 extra damage on hit',blast:`Corpse Explosion · marked enemies explode on death for ${CORPSE_BLAST_DAMAGE} nearby damage; chains`};
   if (unique[key]) return unique[key];
   if(key==='weaponSurge')return value+'% on weapon hit: +15% base ATK for 3s';
   if(key==='dodgeWard')return value+'% on dodge: gain 8% max HP as shield';
@@ -242,7 +238,6 @@ function describe(key,value) {
 
 // Each design keeps its temper across rarity upgrades and shared loadouts.
 // Enhancement stats and passive bonuses.
-export const maxEnhancement=10;
 export function enhancementLevel(item,levels) {
   const level=levels?.[item?.base];
   return Number.isInteger(level) && level>0 && level<=maxEnhancement ? level : 0;
@@ -251,7 +246,7 @@ function enhancementStats(item,level,slot) {
   // Rarity controls how much each + level contributes. Keep the actual level
   // on the design, so forging immediately unlocks the higher return.
   if (!level) return {};
-  const factor=[.10,.32,.62,.84,1,1][item.tier];
+  const factor=RARITY_MULTIPLIERS.enhancement[item.tier];
   const raw=temperStats(item,level);
   for(const key of Object.keys(raw)){
     const value=raw[key]*factor;
@@ -365,7 +360,7 @@ for (const base of originals) {
       bonus[trait] = 1;
       lines.push(effect);
     }
-    catalog[id] = {...base,id,tier,bonus,cost:Math.round(base.cost*[1,1.6,2.6,4,6][tier]/5)*5,description:lines.join(' · ')};
+    catalog[id] = {...base,id,tier,bonus,cost:Math.round(base.cost*RARITY_MULTIPLIERS.itemCost[tier]/5)*5,description:lines.join(' · ')};
   }
 }
 
@@ -412,11 +407,6 @@ for(const [id,slot,name,bonus,shape,palette,detail] of [
   Object.assign(catalog[id+'-3'],{base:id,tier:3,gamblerExclusive:true});
 }
 // Slot-specific affixes are deterministic by rarity, including existing owned designs.
-export const equipmentProcs={
-  Weapon:{key:'weaponSurge',chance:[5,7,9,11,13,15],amount:.15,duration:3},
-  Armor:{key:'dodgeWard',chance:[10,12,14,16,18,20],amount:.08},
-  Ring:{key:'dodgeMend',chance:[10,12,14,16,18,20],amount:.05},
-};
 for(const gear of Object.values(catalog)){
   const effect=equipmentProcs[gear.slot];
   if(!effect)continue;
@@ -427,18 +417,22 @@ for(const gear of Object.values(catalog)){
 
 // Dungeon drops, owned copies, and salvage.
 const dropPools=slots.map(slot=>originals.filter(i=>i.slot===slot));
+function dropTier(roll,table) {
+  for (const entry of table) if (entry.below===undefined || roll<entry.below) return entry.tier;
+  return 0;
+}
 export function rollDrop(run,source,random) {
   const boss = source === 'boss';
-  if (!boss && source!=='champion' && random() >= (source === 'chest' ? .06 : .02)) return;
+  if (!boss && source!=='champion' && random() >= LOOT_DROP_TABLES.sourceChance[source === 'chest' ? 'chest' : 'other']) return;
   const roll = random();
-  const tier = source==='champion' ? (roll<.15?3:roll<.6?2:1) : boss ? (roll < .05 ? 4 : roll < .30 ? 3 : 2)
-    : (roll < .005 ? 4 : roll < .04 ? 3 : roll < .18 ? 2 : roll < .5 ? 1 : 0);
+  const tier = dropTier(roll,LOOT_DROP_TABLES.tiers[source==='champion'?'champion':boss?'boss':'regular']);
   // Equal slot odds keep the larger weapon pool from drowning out off-hands.
   const selection=random();
   const pick=selection*slots.length;
   const pool=dropPools[Math.floor(pick)];
   const base=pool[Math.floor((pick%1)*pool.length)];
-  const id = boss && roll<(run.floor>60?.003:.001) ? supers[Math.floor(selection*supers.length)]
+  const superDrop=LOOT_DROP_TABLES.superLegendary;
+  const id = boss && roll<(run.floor>superDrop.floor?superDrop.deep:superDrop.regular) ? supers[Math.floor(selection*supers.length)]
     : tier ? base.id+'-'+tier : base.id;
   (run.drops ??= []).push(id);
   run.dropNotice = {id,time:4};
@@ -455,8 +449,8 @@ export function collectDrops(profile,run) {
   run.claimed = run.drops.length;
 }
 
-export const salvageValue = item => [15,30,55,95,160,250][item.tier];
-export const scrapValue = item => [1,2,4,7,12,20][item.tier];
+export const salvageValue = item => SALVAGE_VALUES[item.tier];
+export const scrapValue = item => SCRAP_VALUES[item.tier];
 // Shared gear can serve multiple classes. Two occupied hands need two copies.
 function protectedCopies(profile,id) {
   return Math.max(Number(!!enhancementLevel(catalog[id],profile.enhancements)),

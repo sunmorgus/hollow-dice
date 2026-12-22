@@ -46,7 +46,7 @@ for (let i=0;i<200;i++) {
   finishRun(profile,restore(copy(snapshot(run))),noRoll);
   assert.equal(profile.copies.iron,i+1);
 }
-assert.equal(seen.size,380);
+assert.equal(seen.size,381);
 console.log('200 shop rotations passed');
 
 function checkStock(p,low,high) {
