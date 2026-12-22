@@ -65,16 +65,14 @@ body {
 .masthead {min-height:56px;padding:6px 10px}
 .toolbar {padding:8px 10px}
 .logo {
-  display:grid;
-  place-items:center;
+  display:block;
   flex-shrink:0;
   width:37px;
   height:37px;
+  object-fit:cover;
   border:2px solid #789486;
   background:#1d3031;
   box-shadow:inset 0 0 0 2px #111e26;
-  color:#b6d793;
-  font:24px/1 var(--pixel);
   clip-path:var(--cut);
 }
 
@@ -459,7 +457,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   .masthead .controls {gap:5px}
   .masthead h1 {font-size:clamp(1rem,5vw,1.45rem)}
   .masthead button {padding-inline:6px;font-size:.78rem}
-  .logo {width:29px;height:29px;font-size:19px}
+  .logo {width:29px;height:29px}
   .brand {gap:4px}
   .viewport {height:auto;min-height:0}
   dialog {padding:13px}
@@ -472,7 +470,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   .stat strong {font-size:clamp(.75rem,3.6vw,1rem);word-spacing:-.1em}
 }
 @media(max-width:375px) {
-  .masthead .logo {display:none}
+  .masthead .logo {width:25px;height:25px}
   .stat {padding-inline:2px}
   .shop-row strong,.shop-buy {font-size:.75rem}
   .gear-icon {width:27px;height:27px;font-size:17px}
