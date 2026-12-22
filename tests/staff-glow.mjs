@@ -30,13 +30,13 @@ for(const id of ['druid','necromancer']){
   const first=recorder(),next=recorder();
   drawCampStaffs(first,id,0);
   drawCampStaffs(next,id,.25);
-  assert.equal(first.images.length,1);
-  assert.equal(next.images.length,1);
-  if(id==='necromancer')assert.notEqual(first.images[0][0],next.images[0][0],'flame advances sprite pose');
+  assert.equal(first.images.length,5);
+  assert.equal(next.images.length,5);
+  if(id==='necromancer')assert.notEqual(first.images[3][0],next.images[3][0],'flame advances sprite pose');
   else assert.notDeepEqual(first.fills,next.fills,'gem pulses in camp');
 }
 const ctx=recorder();
 drawCampStaffs(ctx,'knight',1);
-assert.equal(ctx.images.length,0);
-assert.equal(ctx.fills.length,0);
+assert.equal(ctx.images.length,5);
+assert(ctx.fills.length>0,'selected hero ring and Druid glow are rendered');
 console.log('Druid gem pulse, mirrored placement, static reduced-motion frame and both camp staff animations passed');

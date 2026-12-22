@@ -2,7 +2,7 @@ import {puzzleSymbols,puzzleFeaturePosition,puzzleUnlocked} from './puzzles.mjs'
 import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
-import {drawClearing} from './camp.mjs';
+import {drawClearing,CAMP_HEROES} from './camp.mjs';
 import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs';
 
 // Sprite palettes and pixel-art character data.
@@ -1918,18 +1918,32 @@ export function drawCamp(canvas,id,pet='husky') {
 }
 
 export function drawCampsite(canvas,id,pet) {
-  drawClearing(canvas.getContext('2d'),spriteImage(id,1,1,0,false),spriteImage(pet,1,-1,0,false),id==='druid'||id==='necromancer');
+  drawClearing(canvas.getContext('2d'),spriteImage(pet,1,-1,0,false));
 }
 
-// These heroes are painted on the same cleared ambient layer as camp lights.
-// The static layer retains their ground shadow, not a duplicate staff/sprite.
+// All classes gather around the existing campfire. Their animated staffs and
+// the selection marker are painted on the ambient layer, not the fixed map.
 export function drawCampStaffs(ctx,id,elapsed=0) {
-  if (id!=='druid' && id!=='necromancer') return;
-  const frame=id==='necromancer' ? staffCycle[Math.floor(elapsed*6.3)%staffCycle.length] : 0;
-  const image=spriteImage(id,1,1,0,false,frame);
-  const left=88-Math.floor(image.width/2),top=185-image.height;
-  ctx.drawImage(image,left,top);
-  if (id==='druid') drawDruidGemGlow(ctx,left,top,1,1,elapsed);
+  for (const hero of CAMP_HEROES) {
+    const {id:classId,x,y}=hero;
+    if (classId===id) {
+      for(let i=-4;i<=4;i++) {
+        const r=Math.round(13*Math.sqrt(1-i*i/16));
+        ctx.fillStyle='#f9ce75';
+        ctx.fillRect(x-r,y+i,2*r+1,1);
+      }
+      for(let i=-2;i<=2;i++) {
+        const r=Math.round(11*Math.sqrt(1-i*i/9));
+        ctx.fillStyle='#533e38';
+        ctx.fillRect(x-r,y+i,2*r+1,1);
+      }
+    }
+    const frame=classId==='necromancer' ? staffCycle[Math.floor(elapsed*6.3)%staffCycle.length] : 0;
+    const image=spriteImage(classId,1,1,0,false,frame);
+    const left=x-Math.floor(image.width/2),top=y-image.height;
+    ctx.drawImage(image,left,top);
+    if (classId==='druid') drawDruidGemGlow(ctx,left,top,1,1,elapsed);
+  }
 }
 
 // Original 16-pixel potion bottle silhouettes, sized for the bottom HUD.

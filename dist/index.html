@@ -134,7 +134,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 178</small>
+    <small class="build-version">Web · 180</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -307,16 +307,7 @@
     <p class="route-note">Reach a region with this hero to unlock it. Skipped floors simulate workshop upgrades and supplies, not gold, loot, ingredients or XP.</p>
     <footer class="dialog-actions"><button id="route-back" class="quiet">Back</button><button id="route-start" class="primary">Start</button></footer>
   </dialog>
-  <dialog id="class-picker" aria-labelledby="class-title">
-    <section id="choose-hero">
-    <h2 id="class-title" tabindex="-1">Choose your class</h2>
-    <div id="class-companion" class="companion"></div>
-    <p>Random corpse · Max 1 per room<br>Roll 4–6 to activate your skill</p>
-    <button type="button" class="quiet auto-roll" id="class-auto-roll" aria-pressed="true">Auto roll ON</button>
-    <small id="auto-hint">Auto Roll handles dice only. Shop, replay and salvage settings are in Camp and Menu.</small>
-    <div class="class-options" id="class-options"></div>
-    <form method="dialog" class="dialog-actions"><button class="quiet">Cancel</button></form>
-    </section>
+  <dialog id="class-picker" aria-labelledby="camp-title">
     <section id="camp" hidden>
       <header class="shop-header">
         <h2 id="camp-title" tabindex="-1">Camp</h2>
@@ -327,14 +318,16 @@
         <div class="camp-map">
           <canvas id="clearing" width="240" height="352" aria-hidden="true"></canvas>
           <canvas id="camp-ambient" width="240" height="352" aria-hidden="true"></canvas>
-          <button class="place" id="visit-hero"><span>Hero’s tent</span></button>
-          <button class="place" id="visit-smith"><span>Aiden’s forge</span></button>
-          <button class="place" id="visit-kennel"><span>Cole's Kennel<small id="pet-ready"></small></span></button>
-          <button class="place" id="visit-skills"><span>Riley's Skill Mastery<small id="training-ready"></small></span></button>
-          <button class="place" id="visit-garden"><span>Natalie's Greenhouse</span></button>
-          <button class="place" id="visit-gambler" type="button"><span>Nathan’s Cabin</span></button>
+          <div id="camp-heroes" role="group" aria-label="Choose your class"></div>
+          <button class="place" id="visit-hero" aria-label="Hero’s tent" title="Hero’s tent"><span>Hero’s tent</span></button>
+          <button class="place" id="visit-smith" aria-label="Aiden’s forge" title="Aiden’s forge"><span>Aiden’s forge</span></button>
+          <button class="place" id="visit-kennel" aria-label="Cole's Kennel" title="Cole's Kennel"><span>Cole's Kennel<small id="pet-ready"></small></span></button>
+          <button class="place" id="visit-skills" aria-label="Riley's Skill Mastery" title="Riley's Skill Mastery"><span>Riley's Skill Mastery<small id="training-ready"></small></span></button>
+          <button class="place" id="visit-garden" aria-label="Natalie's Greenhouse" title="Natalie's Greenhouse"><span>Natalie's Greenhouse</span></button>
+          <button class="place" id="visit-gambler" aria-label="Nathan’s Cabin" title="Nathan’s Cabin" type="button"><span>Nathan’s Cabin</span></button>
         </div>
-        <div id="party"></div>
+        <div id="party" aria-live="polite"></div>
+        <div id="camp-class-detail"></div>
       </div>
       <div id="gambler-room" hidden>
         <div class="gambler-prize" id="gambler-prize-panel">
@@ -487,7 +480,6 @@
           </div>
       <footer class="dialog-actions" id="camp-actions">
         <button class="quiet" id="camp-back" hidden>Back to camp</button>
-        <button id="back-classes" class="quiet">Change class</button>
         <button id="descend" class="primary" aria-haspopup="dialog">Choose region</button>
       </footer>
     </section>
@@ -530,7 +522,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 178</small>
+    <small class="build-version">Web · 180</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">

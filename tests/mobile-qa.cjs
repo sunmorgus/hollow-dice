@@ -33,9 +33,8 @@ assert(['localhost','127.0.0.1'].includes(new URL(base).hostname),'Local QA only
    const [scroll,client]=await page.locator(selector).evaluate(el=>[el.scrollWidth,el.clientWidth]);
    assert(scroll<=client+2,selector+' horizontal overflow '+scroll+'/'+client);
   };
-  await check('#back-classes');await check('#descend');await noOverflow('#camp-content');
-  await page.locator('#back-classes').click();
-  await page.locator('#class-options button').filter({hasText:'Amazon'}).click();
+  await check('#camp-heroes button:nth-child(2)');await check('#descend');await noOverflow('#camp-content');
+  await page.locator('#camp-heroes button:nth-child(2)').click();
   await check('#descend');
   const campMs=await page.evaluate(()=>{const t=performance.now();document.getElementById('visit-hero').click();return performance.now()-t});
   await check('#camp-back');await noOverflow('#camp-content');

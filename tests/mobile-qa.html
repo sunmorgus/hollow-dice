@@ -30,8 +30,8 @@ for(const [width,height,textSize] of [[320,568,16],[390,844,22],[430,932,16]]) {
   const check=s=>{const b=$(s).getBoundingClientRect();assert(b.width>0 && b.height>=43 && b.x>=-1 && b.y>=-1 && b.right<=width+1 && b.bottom<=height+1,s+' offscreen '+JSON.stringify(b));const hit=d.elementFromPoint(b.x+b.width/2,b.y+b.height/2);assert(hit && $(s).contains(hit),s+' covered by '+hit?.id)};
   const overflow=s=>{const e=$(s);assert(e.scrollWidth<=e.clientWidth+2,s+' horizontal overflow '+e.scrollWidth+'/'+e.clientWidth)};
   await pause(100);
-  check('#back-classes');check('#descend');overflow('#camp-content');
-  click('#back-classes');click(button('#class-options button',/Amazon/i));check('#descend');
+  check('#camp-heroes button:nth-child(2)');check('#descend');overflow('#camp-content');
+  click('#camp-heroes button:nth-child(2)');check('#descend');
   const t=performance.now();click('#visit-hero');const renderMs=performance.now()-t;
   check('#camp-back');overflow('#camp-content');if(new URLSearchParams(location.search).get('hero')===String(width)){log('Visual hero screen · '+width);break}assert(d.querySelectorAll('#stock button').length===30,'page limit');
   assert(win.getComputedStyle($('#stock')).overflowY==='visible','nested stock scrolling');

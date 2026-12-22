@@ -7,7 +7,7 @@ import { drawItem } from './item-art.mjs';
 import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
-import {drawCampAmbient} from './camp.mjs';
+import {drawCampAmbient,CAMP_HEROES} from './camp.mjs';
 import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs';
 import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK} from './gambler.mjs';
 
@@ -569,8 +569,7 @@ const automationHelp = {
   salvage:'Salvage gear up to the selected rarity when a run ends; equipped and enhanced gear is protected',
 };
 const automationButtons = Object.fromEntries(Object.keys(automationLabels).map(mode=>[
-  mode, [byId('menu-auto-'+mode),byId('camp-auto-'+mode),
-    ...(mode==='roll' ? [byId('class-auto-roll')] : [])],
+  mode, [byId('menu-auto-'+mode),byId('camp-auto-'+mode)],
 ]));
 const salvageSelectors=[byId('menu-salvage-tier'),byId('camp-salvage-tier')];
 byId('camp-menu-button').addEventListener('click',()=>{
@@ -953,49 +952,49 @@ function start(classId,automatic=false,startFloor=run.startFloor ?? 1,checkpoint
   if (!catchingUp) render();
 }
 
-const classCards = {};
-for (const [id,info] of Object.entries(HERO_CLASSES)) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'quiet class-option';
-  const portrait = document.createElement('canvas');
-  portrait.width = portrait.height = 112;
-  portrait.setAttribute('aria-hidden','true');
-  drawClassPortrait(portrait,id);
-  const label = document.createElement('strong');
-  label.textContent = info.name;
-  const weapon = document.createElement('span');
-  weapon.textContent = info.weapon+' · '+(info.range ? 'Ranged' : 'Melee');
-  const stats = document.createElement('span');
-  const action = document.createElement('span');
-  const depth = node("span","");
-  classCards[id] = {stats,action,depth};
-  button.append(portrait,label,weapon,stats,action,depth);
-  button.addEventListener('click',() => openCamp(id));
-  byId('class-options').append(button);
+const campHeroButtons = {};
+for (const {id,x,y} of CAMP_HEROES) {
+  const info=heroClass(id),button=document.createElement('button');
+  button.type='button';
+  button.className='camp-hero-choice';
+  button.style.setProperty('--hero-x',(x/240*100)+'%');
+  button.style.setProperty('--hero-y',(y/352*100)+'%');
+  button.setAttribute('aria-label','Select '+info.name);
+  button.setAttribute('aria-pressed','false');
+  const label=document.createElement('span');
+  label.textContent='0';
+  button.append(label);
+  button.addEventListener('click',()=>{
+    if (screen==='ready' && campRoom==='hub' && selectedClass!==id) {
+      selectedClass=profile.lastClass=id;
+      recentDrop=null;
+      updateCampHeroSelection();
+      syncCampAnimation();
+      persist();
+      button.focus({preventScroll:true});
+    }
+  });
+  campHeroButtons[id]=button;
+  byId('camp-heroes').append(button);
 }
 
-function chooseClass() {
-  stopCampAnimation();
-  classPicker.classList.toggle('at-forge',false);
-  classPicker.classList.toggle('in-tent',false);
-  persist();
-  byId('camp').hidden = true;
-  byId('choose-hero').hidden = false;
-  classPicker.setAttribute('aria-labelledby','class-title');
-  for (const [id,{stats,action,depth}] of Object.entries(classCards)) {
-    depth.textContent = 'Deepest floor '+(record.classBests[id] ?? '—');
-    const perks = classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks,profile.mastery[id].masterSkill);
-    const base = startingStats(id,perks);
-    const skill = skillStats(id,perks);
-    stats.textContent = `${formatStat('attack',base.attack)} ATK · ${base.health} HP · ${base.accuracy}% ACC`;
-    action.textContent = skill.name+' · '+skill.reward;
-    action.style.color = skill.color;
+function updateCampHeroSelection() {
+  for (const [id,button] of Object.entries(campHeroButtons)) {
+    const active=id===selectedClass;
+    button.dataset.selected=String(active);
+    const best=record.classBests[id]??0;
+    button.lastChild.textContent=String(best);
+    button.setAttribute('aria-label','Select '+heroClass(id).name+' · deepest floor '+best);
+    button.title=heroClass(id).name+' · deepest floor '+best;
+    button.setAttribute('aria-pressed',String(active));
   }
-  greet('class-companion','choose');
-  if (!classPicker.open) classPicker.showModal();
-  classPicker.scrollTop = 0;
-  byId('class-title').focus({preventScroll:true});
+  const id=selectedClass,info=heroClass(id);
+  byId('party').textContent=info.name+' · '+companions[profile.pet].name;
+  const {ranks,xp,masterSkill}=profile.mastery[id];
+  byId('training-ready').textContent=(ranks.some(n=>xp>=masteryCosts[n]) || (masteryComplete(id,ranks) && !masterSkill && xp>=masterSkillCost)) ? 'Train now' : '';
+  const perks=classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks,profile.mastery[id].masterSkill);
+  const base=startingStats(id,perks),skill=skillStats(id,perks);
+  byId('camp-class-detail').textContent=info.weapon+' · '+formatStat('attack',base.attack)+' ATK · '+base.health+' HP · '+base.accuracy+'% ACC · Deepest floor '+(record.classBests[id]??'—')+' · '+skill.name;
 }
 
 // Camp, greenhouse, and class progression.
@@ -1445,7 +1444,6 @@ function visitCamp(room,itemId=null) {
   byId('camp-hub').hidden=!hub;
   byId('camp-menu-button').hidden=!hub;
   byId('camp-back').hidden=hub;
-  byId('back-classes').hidden=!hub;
   byId('descend').hidden=!hub;
   byId('camp-content').scrollTop=0;
   byId('camp-back').textContent='Back to camp';
@@ -1459,13 +1457,11 @@ function visitCamp(room,itemId=null) {
   byId('smith-room').hidden=!smith;
   byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' : '';
   if (hub) {
-    const {ranks,xp,masterSkill}=profile.mastery[selectedClass];
-    byId('training-ready').textContent=(ranks.some(n=>xp>=masteryCosts[n]) || (masteryComplete(selectedClass,ranks) && !masterSkill && xp>=masterSkillCost)) ? 'Train now' : '';
     const training=profile.training[profile.pet];
     byId('pet-ready').textContent=training.xp>=petGoals[training.rank] ? 'Train now' : '';
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
     syncCampAnimation(true);
-    byId('party').textContent=name+' · '+companions[profile.pet].name;
+    updateCampHeroSelection();
   } else if (room==='skills') {
     renderSkills();
   } else if (room==='garden') {
@@ -1531,8 +1527,7 @@ function returnToCamp(securedDrops=null) {
     simulationTime = 0;
     render();
   }
-  if (profile.lastClass) openCamp(profile.lastClass,drops);
-  else chooseClass();
+  openCamp(profile.lastClass ?? 'knight',drops);
 }
 
 function settleSafeStop() {
@@ -1645,7 +1640,6 @@ function openCamp(id,drops=null) {
   profile.lastClass = id;
   selectedClass = id;
   recentDrop = drops?.filter(id=>profile.owned.includes(id)).sort((a,b)=>catalog[b].tier-catalog[a].tier)[0] ?? null;
-  byId('choose-hero').hidden = true;
   byId('camp').hidden = false;
   classPicker.setAttribute('aria-labelledby','camp-title');
   if (!classPicker.open) classPicker.showModal();
@@ -2182,7 +2176,6 @@ function renderWork(compare,item,temper,offer,rank) {
   panel.append(make);
 }
 
-byId('back-classes').addEventListener('click',chooseClass);
 const route=byId('route');
 let selectedRegion=0,nightMode=false;
 const chosenFloor=()=>1+12*selectedRegion+(nightMode?60:0);

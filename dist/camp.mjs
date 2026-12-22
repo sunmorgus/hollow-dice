@@ -1,6 +1,12 @@
 // The fixed map is painted on camp entry; ambient motion is a separate canvas.
 // Building footprints match the percentage hit areas in style.css.
-export function drawClearing(ctx,hero,pet,animateHero=false) {
+export const CAMP_HEROES = [
+  {id:"knight",x:62,y:196}, {id:"amazon",x:89,y:170},
+  {id:"barbarian",x:120,y:148}, {id:"necromancer",x:151,y:170},
+  {id:"druid",x:178,y:196},
+];
+
+export function drawClearing(ctx,pet) {
   const ink='#151326',wood='#67383a',oak='#b46641',sun='#ffd17b',cream='#fff4b4';
   let seed=141;
   const rand=n=>Math.floor(((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)*n);
@@ -251,10 +257,9 @@ export function drawClearing(ctx,hero,pet,animateHero=false) {
   line(111,180,129,184,'#30222b',3);
   line(110,184,127,180,'#6f4435',3);
   box(110,184,4,2,'#a9734a');box(127,183,3,2,'#a9734a');
-  for(const [image,x] of [[hero,88],[pet,152]]) {
-    oval(x,185,12,3,ink);
-    if (image!==hero || !animateHero) ctx.drawImage(image,x-Math.floor(image.width/2),185-image.height);
-  }
+  for(const {x,y} of CAMP_HEROES) oval(x,y,11,3,ink);
+  oval(120,218,10,3,ink);
+  ctx.drawImage(pet,120-Math.floor(pet.width/2),218-pet.height);
 }
 
 
