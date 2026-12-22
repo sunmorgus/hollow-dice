@@ -15,13 +15,13 @@
       "iconURL": "https://raw.githubusercontent.com/sunmorgus/hollow-dice/main/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png",
       "versions": [
         {
-          "version": "1.0.19",
-          "buildVersion": "19",
-          "date": "2026-12-22T02:39:27Z",
-          "localizedDescription": "Hollow Dice 1.0.19",
-          "downloadURL": "https://github.com/sunmorgus/hollow-dice/releases/download/v1.0.19/HollowDice-1.0.19.ipa",
+          "version": "1.0.20",
+          "buildVersion": "20",
+          "date": "2026-12-22T02:47:45Z",
+          "localizedDescription": "Hollow Dice 1.0.20",
+          "downloadURL": "https://github.com/sunmorgus/hollow-dice/releases/download/v1.0.20/HollowDice-1.0.20.ipa",
           "size": 1115016,
-          "sha256": "f345435902dd7ada0cba0963a4831edfae55213b8d23a81ebfdd93be755688d5"
+          "sha256": "9b289e349720ef565bb561bf1cf211aaa0960e06f15a1f65e9abd39d6a3dcd92"
         }
       ]
     }
