@@ -1225,7 +1225,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 
 
 /* The five original heroes are always gathered around the camp's own fire. */
-.camp-hero-choice {
+#camp-heroes .camp-hero-choice {
+  clip-path:none; overflow:visible;
   position:absolute; z-index:2; left:var(--hero-x); top:var(--hero-y);
   transform:translate(-50%,-88%); width:13%; height:11%;
   min-width:0; min-height:44px; margin:0; padding:0;
@@ -1242,8 +1243,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .camp-hero-choice[data-selected="true"] span {
   color:#ffe4a1; background:#503c30; box-shadow:0 0 0 1px #f3c97c;
 }
-.camp-hero-choice:is(:hover,:focus-visible):enabled {
-  background:#ffe5a514; border-color:#f3c97c; box-shadow:none;
+#camp-heroes .camp-hero-choice:is(:hover,:focus-visible):enabled {
+  background:transparent; border-color:#f3c97c77; box-shadow:none;
 }
 .camp-hero-choice:active {transform:translate(-50%,-88%)}
 #camp-class-detail {text-align:center;font-size:.75rem;line-height:1.35;color:var(--muted)}

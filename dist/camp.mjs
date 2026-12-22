@@ -1,9 +1,9 @@
 // The fixed map is painted on camp entry; ambient motion is a separate canvas.
 // Building footprints match the percentage hit areas in style.css.
 export const CAMP_HEROES = [
-  {id:"knight",x:62,y:196}, {id:"amazon",x:89,y:170},
+  {id:"knight",x:70,y:191}, {id:"amazon",x:89,y:170},
   {id:"barbarian",x:120,y:148}, {id:"necromancer",x:151,y:170},
-  {id:"druid",x:178,y:196},
+  {id:"druid",x:170,y:191},
 ];
 
 export function drawClearing(ctx,pet) {
