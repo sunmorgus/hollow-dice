@@ -277,6 +277,25 @@ export function drawCampAmbient(ctx,elapsed=0) {
     }
   };
 
+  let daylight=0;
+  const dayNightStart=8*60,phaseDuration=12*60,transitionDuration=60;
+  if(elapsed>=dayNightStart) {
+    const cycleTime=elapsed-dayNightStart;
+    const phase=Math.floor(cycleTime/phaseDuration);
+    const from=phase===0?0:phase%2===1?1:-.7;
+    const to=phase%2===0?1:-.7;
+    const progress=Math.min(1,(cycleTime%phaseDuration)/transitionDuration);
+    const eased=progress*progress*(3-2*progress);
+    daylight=from+(to-from)*eased;
+  }
+  if(daylight>0) {
+    box(0,0,240,352,`rgba(255, 225, 175, ${(daylight*.14).toFixed(3)})`);
+    box(0,0,240,24,`rgba(107, 181, 197, ${(daylight*.92).toFixed(3)})`);
+    oval(180,14,8,8,`rgba(255, 216, 112, ${daylight.toFixed(3)})`);
+  } else if(daylight<0) {
+    box(0,0,240,352,`rgba(11, 24, 58, ${(-daylight*.38).toFixed(3)})`);
+  }
+
   // A wispy cloud crosses the upper sky, followed by a quiet interval.
   const cloudTime=(t+1)%39;
   if (cloudTime>=5 && cloudTime<22) {
