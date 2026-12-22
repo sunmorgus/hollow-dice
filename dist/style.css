@@ -1254,3 +1254,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #camp-hub .camp-map .place span {display:none}
 #camp-hub .camp-map .place:is(:hover,:focus-visible):enabled {outline:1px solid #f3c97c77;outline-offset:-3px}
 .camp-hero-choice span {font-size:clamp(10px,3.7cqi,16px);min-width:1.45em;text-align:center}
+
+
+/* Leave the lower camp's central path clear for class details. */
+#camp-hub .camp-map :is(#visit-skills,#visit-garden) {top:59%;height:17%}
+.camp-class-panel {
+  position:absolute;z-index:1;left:50%;top:57%;transform:translateX(-50%);
+  width:43%;padding:4px 3px;background:#17212aeb;border:1px solid #9b7960;
+  box-shadow:0 2px 0 #111720;text-align:center;pointer-events:none;
+  font-size:clamp(9px,2.65cqi,13px);line-height:1.25;overflow-wrap:anywhere;
+}
+.camp-class-panel #party {display:block;margin:0 0 3px;font-size:1.12em;line-height:1.15;color:var(--gold)}
+.camp-class-panel #camp-class-detail {white-space:pre-line;font-size:inherit;line-height:inherit}
+#camp-class-skill {margin-top:3px;font-size:inherit}

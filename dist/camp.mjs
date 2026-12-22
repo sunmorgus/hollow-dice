@@ -61,7 +61,7 @@ export function drawClearing(ctx,pet) {
     box(x,y,1+rand(4),1,['#365348','#192738','#293f48','#406050'][rand(4)]);
   }
   // Well-worn paths meet in a ring of flagstones.
-  for(const [u,v] of [[120,65],[48,134],[193,134],[48,231],[193,231],[120,348]]) {
+  for(const [u,v] of [[120,65],[48,134],[193,134],[48,265],[193,265],[120,348]]) {
     for(let i=0;i<=100;i++) {
       const x=120+(u-120)*i/100,y=178+(v-178)*i/100;
       oval(x,y,9+rand(4),6,'#45343f');
@@ -240,11 +240,11 @@ export function drawClearing(ctx,pet) {
   }
   tent(120,68,false);
   lodge(48,135,false);lodge(192,135,true);
-  tent(48,231,true);greenhouse(192,231);
+  tent(48,265,true);greenhouse(192,265);
   gamblingCabin(120,324);
   for(const x of [83,157]) {
     box(x,104,3,17,wood);lantern(x+1,103);
-    box(x,226,3,17,wood);lantern(x+1,225);
+    box(x,260,3,17,wood);lantern(x+1,259);
   }
   for(const x of [0,17,33,207,223,239]) pine(x,360,25+rand(14));
   // Ring of stones around the fire, flanked by the current party.
@@ -258,8 +258,8 @@ export function drawClearing(ctx,pet) {
   line(110,184,127,180,'#6f4435',3);
   box(110,184,4,2,'#a9734a');box(127,183,3,2,'#a9734a');
   for(const {x,y} of CAMP_HEROES) oval(x,y,11,3,ink);
-  oval(120,218,10,3,ink);
-  ctx.drawImage(pet,120-Math.floor(pet.width/2),218-pet.height);
+  oval(218,151,10,3,ink);
+  ctx.drawImage(pet,218-Math.floor(pet.width/2),151-pet.height);
 }
 
 
@@ -315,7 +315,7 @@ export function drawCampAmbient(ctx,elapsed=0) {
   }
 
   // Two cloth flags wave independently; their poles belong to the map.
-  for (const [x,y,c,edge,phase] of [[120,14,'#e45830','#ff9556',0],[48,177,'#da789e','#ffc0c2',1.4]]) {
+  for (const [x,y,c,edge,phase] of [[120,14,'#e45830','#ff9556',0],[48,211,'#da789e','#ffc0c2',1.4]]) {
     for (let i=0;i<15;i++) {
       const wave=Math.round(Math.sin(i*.48-t*4+phase)*Math.min(2.5,i*.3));
       const h=i>9 ? 6-Math.min(i-9,4) : 7;
@@ -344,8 +344,8 @@ export function drawCampAmbient(ctx,elapsed=0) {
     oval(x,y,r,Math.max(1,Math.floor(r*.58)),'#c3a4b5'+opacity);
   }
   // Warm, staggered pulses from the lanterns and lodge windows.
-  const lamps=[[93,61],[147,61],[21,224],[75,224],[177,216],
-    [84,103],[158,103],[84,225],[158,225],[91,313],[149,313]];
+  const lamps=[[93,61],[147,61],[21,258],[75,258],[177,250],
+    [84,103],[158,103],[84,259],[158,259],[91,313],[149,313]];
   const windows=[[24,120],[72,120],[168,120],[216,120],[101,307],[139,307]];
   for (const [i,[x,y]] of [...lamps,...windows].entries()) {
     const pulse=(Math.sin(t*2.6+i*1.79)+1)/2;

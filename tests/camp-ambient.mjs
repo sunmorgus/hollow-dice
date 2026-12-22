@@ -15,7 +15,7 @@ assert.deepEqual(frame(0),first,'still frame is deterministic');
 assert.notDeepEqual(first,next);
 const region=(paint,x1,y1,x2,y2)=>paint.filter(([,x,y,w,h])=>x+w>x1&&x<x2&&y+h>y1&&y<y2);
 for(const [name,bounds] of [
-  ['hero flag',[120,12,138,25]],['skills flag',[48,174,67,189]],
+  ['hero flag',[120,12,138,25]],['skills flag',[48,208,67,223]],
   ['chimney',[20,34,58,79]],['lantern',[78,93,91,113]],['campfire',[105,145,135,184]],['cabin chimney',[144,240,164,267]],['cabin lantern',[85,305,98,322]]
 ]) {
   assert.notDeepEqual(region(first,...bounds),region(next,...bounds),name+' must animate');

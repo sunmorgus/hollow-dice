@@ -989,12 +989,14 @@ function updateCampHeroSelection() {
     button.setAttribute('aria-pressed',String(active));
   }
   const id=selectedClass,info=heroClass(id);
-  byId('party').textContent=info.name+' · '+companions[profile.pet].name;
+  byId('party').textContent=info.name;
   const {ranks,xp,masterSkill}=profile.mastery[id];
   byId('training-ready').textContent=(ranks.some(n=>xp>=masteryCosts[n]) || (masteryComplete(id,ranks) && !masterSkill && xp>=masterSkillCost)) ? 'Train now' : '';
   const perks=classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks,profile.mastery[id].masterSkill);
   const base=startingStats(id,perks),skill=skillStats(id,perks);
-  byId('camp-class-detail').textContent=info.weapon+' · '+formatStat('attack',base.attack)+' ATK · '+base.health+' HP · '+base.accuracy+'% ACC · '+skill.name;
+  byId('camp-class-detail').textContent=info.weapon+' · '+(info.range?'Ranged':'Melee')+'\n'+formatStat('attack',base.attack)+' ATK · '+base.health+' HP · '+base.accuracy+'% ACC';
+  byId('camp-class-skill').textContent=skill.name+' · '+skill.reward;
+  byId('camp-class-skill').style.color=skill.color;
 }
 
 // Camp, greenhouse, and class progression.
@@ -1458,6 +1460,9 @@ function visitCamp(room,itemId=null) {
   byId('camp-status').textContent=storageFailed ? 'Storage unavailable. Changes last only this session.' : '';
   if (hub) {
     const training=profile.training[profile.pet];
+    const kennelName="Cole's Kennel · "+companions[profile.pet].name;
+    byId('visit-kennel').title=kennelName;
+    byId('visit-kennel').setAttribute('aria-label',kennelName);
     byId('pet-ready').textContent=training.xp>=petGoals[training.rank] ? 'Train now' : '';
     drawCampsite(byId('clearing'),selectedClass,profile.pet);
     syncCampAnimation(true);
