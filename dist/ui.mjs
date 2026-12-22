@@ -969,9 +969,6 @@ for (const {id,x,y} of CAMP_HEROES) {
   button.style.setProperty('--hero-y',(y/352*100)+'%');
   button.setAttribute('aria-label','Select '+info.name);
   button.setAttribute('aria-pressed','false');
-  const label=document.createElement('span');
-  label.textContent='0';
-  button.append(label);
   button.addEventListener('click',()=>{
     if (screen==='ready' && campRoom==='hub' && selectedClass!==id) {
       selectedClass=profile.lastClass=id;
@@ -990,14 +987,11 @@ function updateCampHeroSelection() {
   for (const [id,button] of Object.entries(campHeroButtons)) {
     const active=id===selectedClass;
     button.dataset.selected=String(active);
-    const best=record.classBests[id]??0;
-    button.lastChild.textContent=String(best);
-    button.setAttribute('aria-label','Select '+heroClass(id).name+' · deepest floor '+best);
-    button.title=heroClass(id).name+' · deepest floor '+best;
     button.setAttribute('aria-pressed',String(active));
   }
   const id=selectedClass,info=heroClass(id);
   byId('party').textContent=info.name;
+  byId('camp-class-record').textContent='Deepest floor · '+(record.classBests[id]??0);
   const {ranks,xp,masterSkill}=profile.mastery[id];
   byId('training-ready').textContent=(ranks.some(n=>xp>=masteryCosts[n]) || (masteryComplete(id,ranks) && !masterSkill && xp>=masterSkillCost)) ? 'Train now' : '';
   const perks=classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks,profile.mastery[id].masterSkill);

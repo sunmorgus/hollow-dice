@@ -1234,26 +1234,20 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   display:flex; align-items:flex-end; justify-content:center;
   cursor:pointer; touch-action:manipulation;
 }
-.camp-hero-choice span {
-  position:absolute; top:93%; left:50%; transform:translateX(-50%);
-  white-space:nowrap; padding:1px 3px; color:#e1d6bb;
-  font-size:clamp(8px,2.55cqi,12px); line-height:1.2;
-  text-shadow:1px 1px #111520; background:#151824dd;
+#camp-heroes .camp-hero-choice:hover:enabled {
+  background:transparent; border-color:transparent; box-shadow:none;
 }
-.camp-hero-choice[data-selected="true"] span {
-  color:#ffe4a1; background:#503c30; box-shadow:0 0 0 1px #f3c97c;
-}
-#camp-heroes .camp-hero-choice:is(:hover,:focus-visible):enabled {
-  background:transparent; border-color:#f3c97c77; box-shadow:none;
+#camp-heroes .camp-hero-choice:focus-visible:enabled {
+  background:transparent; border-color:transparent; box-shadow:inset 0 0 0 2px #fff0b7;
 }
 .camp-hero-choice:active {transform:translate(-50%,-88%)}
 #camp-class-detail {text-align:center;font-size:.75rem;line-height:1.35;color:var(--muted)}
+#camp-class-record {margin-top:2px;color:var(--gold)}
 #party {margin:7px 0 2px;color:var(--gold)}
 
 /* Leave the buildings visible and tappable without permanent text placards. */
 #camp-hub .camp-map .place span {display:none}
 #camp-hub .camp-map .place:is(:hover,:focus-visible):enabled {outline:1px solid #f3c97c77;outline-offset:-3px}
-.camp-hero-choice span {font-size:clamp(10px,3.7cqi,16px);min-width:1.45em;text-align:center}
 
 
 /* Leave the lower camp's central path clear for class details. */
