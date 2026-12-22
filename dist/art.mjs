@@ -1389,6 +1389,20 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x),Math.round(y),w,h);
   }
+  function worldDie(x,y,face,progress,color='#ffe3ab',size=18) {
+    const p=reducedMotion?1:Math.max(0,Math.min(1,progress));
+    const bounce=(1-p)*Math.sin(p*Math.PI*2);
+    const settled=p<.85?1+Math.floor(p*12)%6:face;
+    ctx.save();
+    ctx.translate(x+Math.round(8*bounce),y-Math.round(10*(1-p)));
+    ctx.rotate(-2.25*(1-p)+.35*bounce);
+    const h=size/2;
+    box(-h,-h,size,size,'#23162c');box(-h+2,-h+2,size-4,size-4,color);
+    const step=size>=24?6:4,dot=size>=24?4:3;
+    for(const n of [[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][settled-1])
+      box((n%3-1)*step-dot/2,(Math.floor(n/3)-1)*step-dot/2,dot,dot,'#391e42');
+    ctx.restore();
+  }
   const region=regionIndex(run?.floor??1);
   const theme=landscapes[region];
   if (theme.kind === 'lava') {
@@ -1588,15 +1602,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       ctx.globalAlpha = 1;
       continue;
     }
-    // Show the settled roll just below the drop.
-    box(x-9,y+1,18,18,'#18131f');
-    box(x-7,y+3,14,14,color);
-    const face = body.roll;
-    const pip = (dx,dy) => box(x+dx-1,y+dy+9,3,3,'#211927');
-    if (face%2) pip(0,0);
-    if (face >= 2) { pip(-4,-4); pip(4,4); }
-    if (face >= 4) { pip(4,-4); pip(-4,4); }
-    if (face === 6) { pip(-4,0); pip(4,0); }
+    worldDie(x,y+9,body.roll,(3-body.time)/.9,color);
     ctx.globalAlpha = 1;
   }
   for (const item of run.enemies) {
@@ -1751,12 +1757,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         if(item.reflect>0||item.plating>0||item.open>0){
           box(pos.x-14,pos.y,28,3,item.reflect>0?'#e9a5ff':item.open>0?'#f8833c':'#c8e1ec');
         }
-        if(item.die){
-          box(pos.x-13,pos.y-45,26,26,'#23162c');
-          box(pos.x-11,pos.y-43,22,22,'#ffe3ab');
-          for(const n of [[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][item.die-1])
-            box(pos.x-8+n%3*6,pos.y-40+Math.floor(n/3)*6,4,4,'#391e42');
-        }
+        if(item.die)worldDie(pos.x,pos.y-32,item.die,(1.25-(item.castTimer??0))/.9,'#ffe3ab',26);
         if (item.venom || item.novaPoison) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
         if (item.blastMarked) box(pos.x+9,pos.y-12,4,5,elementColors.blast);
         if (item.frozen>0) {
@@ -1860,7 +1861,11 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     ctx.globalAlpha = Math.min(1,effect.time*4);
     const top = y-41-(.72-effect.time)*27;
     const rect=combatTextPlacement(combatLabels,x,top-image.combatBaseline,image.width,image.height,width,height);
-    if (rect) ctx.drawImage(image,rect.x,rect.y,rect.w,rect.h);
+    if (rect) {
+      ctx.drawImage(image,rect.x,rect.y,rect.w,rect.h);
+      const revival=/^d6 ([1-6]) · (Revive|Failed)$/.exec(effect.text);
+      if(revival)worldDie(x,y-12,Number(revival[1]),(.72-effect.time)/.58,effect.color);
+    }
   }
   ctx.globalAlpha = 1;
 }

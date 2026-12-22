@@ -50,7 +50,18 @@ const pips = Array.from({length:9},() => document.createElement('span'));
 rolledDie.append(...pips);
 const bannerPips = pips.map(() => document.createElement('span'));
 byId('skill-die').append(...bannerPips);
-let rolling = false;
+let rolling = false, lastBannerRoll=null;
+const DICE_TUMBLE_MS=900;
+function showBannerRoll(notice){
+  if(!notice?.roll)return;
+  showPips(notice.roll,bannerPips);
+  if(lastBannerRoll===notice)return;
+  lastBannerRoll=notice;
+  const die=byId('skill-die');
+  die.classList.toggle('dice-tumble',false);
+  void die.offsetWidth;
+  die.classList.toggle('dice-tumble',true);
+}
 
 function showPips(value,dots = pips) {
   dots.forEach((pip,index) => pip.classList.toggle('lit',pipLayouts[value-1].includes(index)));
@@ -77,11 +88,13 @@ const automation = {
   shop: stored?.autoShop ?? legacyAuto,
   replay: stored?.autoReplay ?? legacyAuto,
   salvage: stored?.autoSalvage ?? false,
+  puzzle: stored?.stopAtPuzzle === true,
   potion: stored?.autoPotion ?? stored?.run?.autoPotion ?? true,
   salvageTier: Number.isInteger(stored?.autoSalvageTier) && stored.autoSalvageTier>=0 && stored.autoSalvageTier<=3 ? stored.autoSalvageTier : 0,
 };
 run.autoRoll = automation.roll;
 run.autoPotion = automation.potion;
+const puzzleAuto = () => automation.roll && !automation.puzzle;
 const backgroundPlay = () => automation.roll || automation.shop || automation.replay;
 let screen = run.phase === 'lost' ? 'lost' : stored?.run ? 'play' : 'ready';
 let offlineAt = Number.isSafeInteger(stored?.offlineAt) ? stored.offlineAt : null;
@@ -154,7 +167,7 @@ function persist(checkpoint) {
     offlineAt = offlineEligible() ? Math.trunc(checkpoint ?? waitStart ?? Date.now()) : null;
     localStorage.setItem(key,JSON.stringify({
       importId:stored?.importId,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
-      autoPotion:automation.potion,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,lastRunFloor,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
+      autoPotion:automation.potion,stopAtPuzzle:automation.puzzle,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,lastRunFloor,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       offlineAt,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
@@ -181,7 +194,7 @@ function liveActivityState() {
   let phase='running';
   if (screen==='lost' || run.phase==='lost') phase='defeat';
   else if (screen==='ready') phase='ready';
-  else if (menu.open || (puzzleActive(run)&&!automation.roll)) phase='paused';
+  else if (menu.open || (puzzleActive(run)&&!puzzleAuto())) phase='paused';
   else if (run.phase==='shop') phase='shop';
   else if (run.phase==='skill' || run.phase==='encounter') phase='dice';
   else if (legendary) phase='legendary';
@@ -524,7 +537,7 @@ function renderSkillBanner() {
     banner.hidden = false;
     banner.style.setProperty('--skill',roll === 1 ? '#ff9276' : roll === 2 ? '#ccbdba' : '#ffda78');
     byId('skill-die').hidden = false;
-    showPips(roll,bannerPips);
+    showBannerRoll(run.bossNotice);
     byId('skill-name').textContent = name+' · Rolled '+roll;
     byId('skill-detail').textContent = result;
     return;
@@ -539,13 +552,14 @@ function renderSkillBanner() {
   const missed = notice?.roll < 4;
   banner.style.setProperty('--skill',missed ? '#ccbdba' : color);
   byId('skill-die').hidden = !notice?.roll;
-  if (notice?.roll) showPips(notice.roll,bannerPips);
+  if (notice?.roll) showBannerRoll(notice);
   byId('skill-name').textContent = !notice?.roll && !primarySkill() && run.weaponSurgeTime>0 ? 'Attack surge' : name+(notice?.roll ? ' · Rolled '+notice.roll : '');
   byId('skill-detail').textContent = missed ? 'No effect'+(active ? ' · '+active : '') : active || notice.result;
 }
 
-const automationLabels = {roll:'Auto Roll',shop:'Auto Shop',replay:'Auto Replay',salvage:'Auto Salvage',potion:'Auto Potions'};
+const automationLabels = {roll:'Auto Roll',shop:'Auto Shop',replay:'Auto Replay',salvage:'Auto Salvage',potion:'Auto Potions',puzzle:'Stop at Puzzle Room'};
 const automationHelp = {
+  puzzle:'Pause at puzzle rooms even during offline Auto Play. Solve manually to resume.',
   roll:'Automatically roll hero skill and boss tactic dice',
   shop:'Automatically buy dungeon workshop boosts and continue',
   replay:'Automatically restart the same class, difficulty and region after defeat',
@@ -750,7 +764,7 @@ function renderPuzzle() {
   const lanterns=p.kind==='lanterns';
   byId('puzzle-intro').textContent=lanterns?'Light the rune lanterns to break my seal.':'Find the hidden key to break my seal.';
   byId('puzzle-clue').textContent=puzzleClue(p);
-  byId('puzzle-progress').textContent=(lanterns?'Lanterns lit: '+p.progress+'/'+p.solution.length:'Find the key beneath a carving')+(automation.roll?' · Auto-solving':'');
+  byId('puzzle-progress').textContent=(lanterns?'Lanterns lit: '+p.progress+'/'+p.solution.length:'Find the key beneath a carving')+(puzzleAuto()?' · Auto-solving':automation.puzzle?' · Paused for puzzle':'');
   byId('puzzle-feedback').textContent=run.message;
   const reward=puzzleReward(run.floor);
   byId('puzzle-reward').textContent='On escape · +'+reward.gold+' gold · +'+reward.mats+' mats';
@@ -770,9 +784,9 @@ function renderPuzzle() {
   hint.disabled=!!p.hintUsed;
   hint.textContent=p.hintUsed?'Hint used':'Ask '+companions[profile.pet].name;
   const auto=byId('puzzle-auto');
-  auto.textContent='Auto Roll '+(automation.roll?'ON':'OFF');
-  auto.setAttribute('aria-pressed',String(automation.roll));
-  auto.title=automation.roll?'Auto Roll will solve this puzzle. Tap to solve manually.':'Turn on Auto Roll to solve automatically.';
+  auto.textContent=automation.puzzle?'Auto-solve this room':'Auto Roll '+(automation.roll?'ON':'OFF');
+  auto.setAttribute('aria-pressed',String(puzzleAuto()));
+  auto.title=automation.puzzle?'Solve this puzzle only; keep stopping at future puzzles.':automation.roll?'Auto Roll will solve this puzzle. Tap to solve manually.':'Turn on Auto Roll to solve automatically.';
   if(!puzzleDialog.open){
     drawPuzzlePortrait(byId('puzzle-master-portrait'));
     puzzleDialog.showModal();
@@ -788,7 +802,10 @@ byId('puzzle-hint').addEventListener('click',()=>{
   persist();
   renderPuzzle();
 });
-byId('puzzle-auto').addEventListener('click',()=>setAutomation('roll',!automation.roll));
+byId('puzzle-auto').addEventListener('click',()=>{
+  if(automation.puzzle&&puzzleActive(run)){while(puzzleActive(run))tapPuzzle(run,run.puzzle.solution[run.puzzle.progress]);persist();render();}
+  else setAutomation('roll',!automation.roll);
+});
 byId('puzzle-menu').addEventListener('click',openMenu);
 puzzleDialog.addEventListener('cancel',event=>event.preventDefault());
 
@@ -1169,7 +1186,77 @@ function renderGamblerDice(side,state,animate=false) {
   const total=byId('gambler-'+side+'-total');
   total.dataset.score=(state[side+'Total']>21?'bust':state[side+'Total']===21?'perfect':'normal');
 }
-let gamblerChoice='gold', pendingDealer=null;
+let gamblerChoice='gold', pendingDealer=null, gamblerRolling=null, nathanVisit=-1;
+const nathanGreetings=[
+  'Built this cabin myself. Mum’s greenhouse is next on the damn list.',
+  'Mum always says I have a green thumb. Shame the hair doesn’t grow like the plants.',
+  'My hairline? Two arches. That’s fine craftsmanship, thank you very much.',
+  'Been planting all morning. Pull up a chair and let’s roll some damn dice.',
+  'Natalie grows the herbs, I build the planters. Someone has to do the heavy lifting!'
+];
+function prizeArt(canvas,prize){
+  const id=({gold:'tithe',forge:'iron',potion:'brew',gear:'knight-iron',treasure:'high-roller-3'})[prize];
+  canvas.width=canvas.height=prize==='potion'?16:24;
+  if(prize==='potion')drawPotionIcon(canvas,'mend');
+  else if(prize==='gold'||prize==='forge'||prize==='herb'){
+    const ctx=canvas.getContext('2d');
+    const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+    if(prize==='gold'){
+      rect(5,5,12,3,'#38201d');rect(7,3,8,4,'#e3ae54');rect(4,8,16,12,'#39241e');
+      rect(6,9,12,10,'#a56837');rect(7,10,3,7,'#deaa5f');rect(7,7,10,2,'#edc378');
+      rect(12,15,8,7,'#53351d');rect(13,16,6,5,'#efbb47');rect(14,17,2,3,'#fff1a2');
+    }else if(prize==='forge'){
+      rect(3,4,18,6,'#191b28');rect(5,5,14,4,'#aab7c3');rect(8,9,8,7,'#6f7a8b');
+      rect(5,16,14,5,'#202437');rect(6,17,12,3,'#b3bdc4');rect(8,9,2,6,'#c2c8cf');
+    }else{
+      rect(11,5,2,16,'#567850');rect(5,6,6,5,'#8ed6a0');rect(13,3,6,6,'#a0e3a8');
+      rect(4,13,7,5,'#80b77f');rect(13,11,7,5,'#6dc084');rect(10,20,4,2,'#a8d5a0');
+    }
+  }else drawItem(canvas,catalog[id]?.base||id,catalog[id]?.art);
+}
+const rewardDialog=byId('gambler-reward-dialog');
+function rewardRow(name,detail,draw,color='#eecb90'){
+  const row=node('div');row.className='reward-item';row.style.setProperty('--reward-color',color);
+  const art=node('canvas');art.width=art.height=24;art.setAttribute('aria-hidden','true');draw(art);
+  const captions=node('div');captions.append(node('strong',name),node('small',detail));row.append(art,captions);return row;
+}
+function showRewardDialog(state,rows=null){
+  const claimed=Array.isArray(rows);
+  byId('gambler-reward-title').textContent=claimed?'Rewards claimed!':state.streak===MAX_STREAK?'Five-win streak!':state.playerTotal===21?'Perfect 21!':'Victory!';
+  byId('gambler-reward-subtitle').textContent=GAMBLER_PRIZES[state.prize].name+' · '+state.streak+' / '+MAX_STREAK+' wins';
+  prizeArt(byId('gambler-reward-art'),state.prize);
+  byId('gambler-reward-items').replaceChildren(...(claimed?rows:[rewardRow(prizePreview(state,state.prize),'Prize on the table',art=>prizeArt(art,state.prize))]));
+  byId('gambler-reward-note').textContent=claimed?'Added to your camp inventory.':state.streak===MAX_STREAK?'You cleared the whole streak. Claim your prize!':'Claim your prize now or risk it in another round.';
+  byId('gambler-reward-claim').hidden=claimed;
+  byId('gambler-reward-continue').hidden=claimed||state.streak>=MAX_STREAK;
+  byId('gambler-reward-close').hidden=!claimed;
+  if(!rewardDialog.open)rewardDialog.showModal();
+}
+function claimNathan(){
+  if(campRoom!=='gambler'||gamblerRolling===profile.gambler||profile.gambler?.phase!=='claim')return;
+  const previous={gold:profile.gold,scrap:profile.scrap,copies:{...profile.copies},potions:{...profile.potions},ingredients:{...profile.ingredients}};
+  const state=claimGamble(profile,catalog);persist();renderGambler();
+  const rows=[];
+  for(const [key,label,prize] of [['gold','Gold','gold'],['scrap','Scrap','forge']]){
+    const n=profile[key]-previous[key];if(n>0)rows.push(rewardRow('+'+n+' '+label,'Camp resources',art=>prizeArt(art,prize)));
+  }
+  for(const [id,count] of Object.entries(profile.potions)){const n=count-(previous.potions[id]||0);if(n>0)rows.push(rewardRow(POTION_RECIPES[id].name+' ×'+n,'Potion',art=>{art.width=art.height=16;drawPotionIcon(art,id)},'#cda4ef'))}
+  for(const [id,count] of Object.entries(profile.ingredients)){const n=count-(previous.ingredients[id]||0);if(n>0)rows.push(rewardRow(ingredientInfo[id].name+' ×'+n,'Ingredient',art=>prizeArt(art,'herb'),'#9de9a9'))}
+  for(const [id,count] of Object.entries(profile.copies)){
+    const n=count-(previous.copies[id]||0),gear=catalog[id];
+    if(n>0&&gear)rows.push(rewardRow(gear.name+' ×'+n,tiers[gear.tier].name+' · '+(gear.gamblerExclusive?'Nathan’s exclusive':gear.slot),art=>drawItem(art,gear.base,gear.art),tiers[gear.tier].color));
+  }
+  showRewardDialog(state,rows);
+}
+function challengeNathan(){
+  if(campRoom!=='gambler'||gamblerRolling===profile.gambler||profile.gambler?.phase!=='claim'||profile.gambler.streak>=MAX_STREAK)return;
+  if(rewardDialog.open)rewardDialog.close();
+  continueGamble(profile);persist();renderGambler();
+}
+byId('gambler-reward-claim').addEventListener('click',claimNathan);
+byId('gambler-reward-continue').addEventListener('click',challengeNathan);
+byId('gambler-reward-close').addEventListener('click',()=>rewardDialog.close());
+
 function prizePreview(state,prize){
   const n=state.streak||0;
   const bonus=state.perfect?' · '+state.perfect+' bonus scrap':'';
@@ -1187,51 +1274,62 @@ function renderGambler(animatedSide=null) {
   byId('gambler-prize').disabled=locked;
   byId('gambler-preview').textContent=offer.description+(pending&&state.streak<MAX_STREAK?' Next win: '+prizePreview({...state,streak:Math.min(MAX_STREAK,state.streak+1)},prize):'');
   byId('gambler-streak').textContent='Streak '+(locked?state.streak||0:0)+' / '+MAX_STREAK;
-  drawItem(byId('gambler-prize-icon'),({gold:'tithe',forge:'iron',potion:'brew',gear:'knight-iron',treasure:'high-roller'})[prize],
-    (catalog[({gold:'tithe',forge:'iron',potion:'brew',gear:'knight-iron',treasure:'high-roller-3'})[prize]]||{}).art);
+  prizeArt(byId('gambler-prize-icon'),prize);
   for(const side of ['player','dealer']){
     byId('gambler-'+side+'-total').textContent=String(state[side+'Total']||0);
     byId('gambler-'+side+'-rolls').textContent=state[side+'Rolls']?.length ? state[side+'Rolls'].join(' · ') : 'No rolls';
     renderGamblerDice(side,state,animatedSide===side);
   }
   const dealer=active&&state.turn==='dealer';
-  byId('gambler-roll').disabled=!active||dealer;
-  byId('gambler-stand').disabled=!active||dealer||(state.rules===2&&!state.playerTotal);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(animatedSide&&!reduced){
+    gamblerRolling=state;
+    setTimeout(()=>{
+      if(gamblerRolling===state)gamblerRolling=null;
+      if(campRoom!=='gambler'||profile.gambler!==state)return;
+      renderGambler();
+      if(pending&&state.outcome!=='Push')showRewardDialog(state);
+    },DICE_TUMBLE_MS+100);
+  }
+  const animating=gamblerRolling===state;
+  byId('gambler-roll').disabled=!active||dealer||animating;
+  byId('gambler-stand').disabled=!active||dealer||animating||(state.rules===2&&!state.playerTotal);
   byId('gambler-actions').hidden=!active;
   byId('gambler-wagers').hidden=locked;
   for(const wager of [10,25,50]){
     const button=byId('gambler-wager-'+wager);
-    button.hidden=prize!=='gold';button.disabled=locked||profile.gold<wager;
+    button.hidden=prize!=='gold';button.disabled=locked||animating||profile.gold<wager;
   }
   const start=byId('gambler-prize-start');
-  start.hidden=prize==='gold';start.disabled=locked||profile.gold<offer.cost;
+  start.hidden=prize==='gold';start.disabled=locked||animating||profile.gold<offer.cost;
   start.textContent='Play for '+offer.cost+'g';
   byId('gambler-claim-actions').hidden=!pending;
-  byId('gambler-claim').disabled=!pending;
-  byId('gambler-continue').disabled=!pending||state.streak>=MAX_STREAK;
+  byId('gambler-claim').disabled=!pending||animating;
+  byId('gambler-continue').disabled=!pending||animating||state.streak>=MAX_STREAK;
   byId('gambler-continue').hidden=state.streak>=MAX_STREAK;
   byId('gambler-risk').hidden=state.streak>=MAX_STREAK;
   byId('gambler-pending').textContent=pending?'Claim now: '+prizePreview(state,prize):'';
-  let message='Choose a prize and entry fee.', line='Pull up a chair. Closest to 21 wins.';
+  let message='Choose a prize and entry fee.', line=nathanGreetings[nathanVisit%nathanGreetings.length];
   if(active){
-    if(dealer){message='Nathan’s turn';line='My turn. Let’s see what the dice say.'}
-    else {const safe=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i+j+2)).flat().filter(sum=>state.playerTotal+sum<=21).length;message=state.wager+'g entry · Your turn · '+Math.round(safe/36*100)+'% safe roll';line=state.playerTotal>=18?'That’s close to 21. What’ll it be?':'Roll when you’re ready.'}
+    if(dealer){message='Nathan’s turn';line='Alright, my damn turn. Let’s see what these dice can do.'}
+    else {const safe=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i+j+2)).flat().filter(sum=>state.playerTotal+sum<=21).length;message=state.wager+'g entry · Your turn · '+Math.round(safe/36*100)+'% safe roll';line=state.playerTotal>=18?'Damn, that’s close to 21. What’ll it be?':'Roll when you’re ready. These dice aren’t going to plant themselves.'}
   }else if(pending){
     message=state.outcome==='Push'?'Tie · Prize preserved':'Victory!'+(state.playerTotal===21?' Perfect 21!':'');
-    line=state.outcome==='Push'?'Even odds this time. Your prize stays on the table.':'Well played. Your prize is waiting.';
+    line=state.outcome==='Push'?'Even odds this time. Your prize stays on the table.':'Damn, well played! Your prize is waiting.';
   }else if(state.phase==='settled'){
     message=state.outcome==='Claimed'?'Claimed: '+state.rewardText:state.outcome==='Push'?'Tie · Entry returned':state.payout>0?state.outcome+' · '+state.payout+'g returned':state.outcome+' · Entry lost';
-    line=state.outcome==='Claimed'?'Enjoy your spoils.':state.outcome==='Push'?'A tie. Here’s your entry back.':state.outcome==='Bust'?'Over 21. That’s the round.':'The dice have spoken.';
+    line=state.outcome==='Claimed'?'Enjoy your spoils. I’ve got some planters to build.':state.outcome==='Push'?'A tie. Here’s your entry back.':state.outcome==='Bust'?'Shit, over 21. That’s the round.':'The dice have spoken.';
   }
   byId('gambler-result').textContent=message;
   byId('gambler-dialogue').textContent=line;
+  if(animatedSide&&reduced&&pending&&state.outcome!=='Push')showRewardDialog(state);
   if(dealer&&campRoom==='gambler'&&pendingDealer!==state){
     pendingDealer=state;
     setTimeout(()=>{
       if(pendingDealer===state)pendingDealer=null;
       if(campRoom!=='gambler'||profile.gambler!==state)return;
       gamblerDealerRoll(profile);persist();renderGambler('dealer');
-    },matchMedia('(prefers-reduced-motion: reduce)').matches?80:650);
+    },reduced?80:DICE_TUMBLE_MS+300);
   }
 }
 byId('gambler-prize').addEventListener('change',()=>{
@@ -1241,18 +1339,20 @@ byId('gambler-prize').addEventListener('change',()=>{
   renderGambler();
 });
 function beginGambler(wager,prize){
-  if(campRoom!=='gambler')return;
+  if(campRoom!=='gambler'||gamblerRolling===profile.gambler)return;
   startGamble(profile,wager,Math.random,prize,selectedClass);persist();renderGambler();
 }
 for(const wager of [10,25,50])byId('gambler-wager-'+wager).addEventListener('click',()=>beginGambler(wager,'gold'));
 byId('gambler-prize-start').addEventListener('click',()=>beginGambler(GAMBLER_PRIZES[gamblerChoice].cost,gamblerChoice));
-byId('gambler-roll').addEventListener('click',()=>{if(campRoom!=='gambler')return;gamblerRoll(profile);persist();renderGambler('player')});
-byId('gambler-stand').addEventListener('click',()=>{if(campRoom!=='gambler')return;gamblerStand(profile);persist();renderGambler()});
-byId('gambler-claim').addEventListener('click',()=>{if(campRoom!=='gambler')return;claimGamble(profile,catalog);persist();renderGambler()});
-byId('gambler-continue').addEventListener('click',()=>{if(campRoom!=='gambler')return;continueGamble(profile);persist();renderGambler()});
+byId('gambler-roll').addEventListener('click',()=>{if(campRoom!=='gambler'||gamblerRolling===profile.gambler)return;gamblerRoll(profile);persist();renderGambler('player')});
+byId('gambler-stand').addEventListener('click',()=>{if(campRoom!=='gambler'||gamblerRolling===profile.gambler)return;gamblerStand(profile);persist();renderGambler()});
+byId('gambler-claim').addEventListener('click',claimNathan);
+byId('gambler-continue').addEventListener('click',challengeNathan);
 function visitCamp(room,itemId=null) {
   closeItemDetail(false);
   stopCampAnimation();
+  if(rewardDialog.open)rewardDialog.close();
+  if(room==='gambler'&&campRoom!=='gambler')nathanVisit++;
   campRoom=room;
   forgeProject=null;
   byId('forge').open=false;
@@ -2093,7 +2193,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Fixed-step simulation and rendering loop.
 function playingDungeon() {
-  return screen==='play' && run.phase==='running' && (!puzzleActive(run)||automation.roll) && !news.open && !bossIntro.open && !druidIntro.open && !menu.open && !guide.open &&
+  return screen==='play' && run.phase==='running' && (!puzzleActive(run)||puzzleAuto()) && !news.open && !bossIntro.open && !druidIntro.open && !menu.open && !guide.open &&
     !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
 }
 const MAX_OFFLINE_SECONDS = 4*60*60;
@@ -2102,7 +2202,7 @@ function offlineEligible() {
   if (blocked) return false;
   if (screen==='lost') return run.phase==='lost' && automation.replay && !run.stopAfterBoss;
   if (screen!=='play') return false;
-  return (run.phase==='running' && automation.roll) ||
+  return (run.phase==='running' && automation.roll && (!puzzleActive(run)||puzzleAuto())) ||
     (run.phase==='shop' && automation.shop);
 }
 function catchUpOffline(now=Date.now()) {
@@ -2118,7 +2218,7 @@ function catchUpOffline(now=Date.now()) {
       if (run.phase==='running' && automation.roll) {
         const classId=run.classId;
         const startingFloor=run.floor;
-        const result=simulateOffline(run,remaining,speed);
+        const result=simulateOffline(run,remaining,speed,automation.puzzle);
         run=result.run;
         if (run.floor>startingFloor) record=floorRecord(record,{floor:run.floor,classId});
         remaining-=result.elapsed;
@@ -2168,17 +2268,20 @@ function frame(time) {
   const dt = Math.min((time - (last || time))/1000,document.hidden ? 60 : .1);
   last = time;
   lastPaint = Number.isFinite(elapsed) ? time-elapsed%paintInterval : time;
+  let newDiceNotice=false;
   if (active) {
+    const previousCorpseNotice=run.corpseNotice;
     const previousBossNotice = run.bossNotice;
     const previousPuzzle=run.puzzle?.state;
     const previousPuzzleProgress=run.puzzle?.progress;
     simulationTime += dt * speed;
-    while (simulationTime >= step && run.phase === 'running' && (!puzzleActive(run)||automation.roll) && !safeStopReached(run)) {
+    while (simulationTime >= step && run.phase === 'running' && (!puzzleActive(run)||puzzleAuto()) && !safeStopReached(run)) {
       run = tick(run,step);
       const gary = profile.pet==='demon' ? advanceGaryPose(run,step) : undefined;
       if (run.ally) advanceAllyPose(run,step,gary);
       simulationTime -= step;
     }
+    newDiceNotice=previousBossNotice!==run.bossNotice||previousCorpseNotice!==run.corpseNotice;
     if (floor !== run.floor) record = floorRecord(record,run);
     if (settleSafeStop()) return;
     if (run.phase === 'lost') {
@@ -2195,7 +2298,7 @@ function frame(time) {
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
   const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,run.potionInventory?.mend,run.potionInventory?.ward,run.potionInventory?.munchie,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.puzzle?.state,run.puzzle?.progress,run.message].join('|');
-  if (signature !== shown) {
+  if (signature !== shown || (screen==='play'&&run.phase==='running'&&newDiceNotice)) {
     shown = signature;
     render(remaining);
   }
@@ -2316,7 +2419,7 @@ rollAction.addEventListener('click',() => {
   renderEncounter();
   const timer = setInterval(() => {
     frame++;
-    if (frame < 6) {
+    if (frame < 10) {
       showPips(frame%6+1);
       return;
     }
@@ -2325,7 +2428,7 @@ rollAction.addEventListener('click',() => {
     rollStage.classList.remove('is-rolling');
     renderEncounter();
     rollAction.focus({preventScroll:true});
-  },75);
+  },DICE_TUMBLE_MS/10);
 });
 shop.addEventListener('cancel',event => event.preventDefault());
 byId('leave-shop').addEventListener('click',continueFromShop);

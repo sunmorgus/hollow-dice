@@ -118,6 +118,7 @@
           <button type="button" class="quiet" id="menu-auto-replay" aria-pressed="false">Auto Replay OFF</button>
           <button type="button" class="quiet" id="menu-auto-salvage" aria-pressed="false">Auto Salvage OFF</button>
           <button type="button" class="quiet" id="menu-auto-potion" aria-pressed="true">Auto Potions ON</button>
+          <button type="button" class="quiet" id="menu-auto-puzzle" aria-pressed="false">Stop at Puzzle Room OFF</button>
         </div>
         <label class="salvage-tier" for="menu-salvage-tier">Salvage up to
           <select id="menu-salvage-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
@@ -133,7 +134,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 177</small>
+    <small class="build-version">Web · 178</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -348,7 +349,7 @@
         </div>
         <section class="gambler-card" aria-label="Nathan">
           <img src="nathan.webp" loading="lazy" width="144" height="144" alt="Nathan in his candlelit cabin">
-          <div><strong>Nathan</strong><p id="gambler-dialogue">Pull up a chair. Closest to 21 without going over wins.</p></div>
+          <div><strong>Nathan</strong><small class="nathan-bio">Hard-working builder, avid gardener, Natalie’s son. Knows his way around a hammer and a swear jar.</small><p id="gambler-dialogue">Pull up a chair. Closest to 21 without going over wins.</p></div>
         </section>
         <div class="gambler-table">
           <div class="gambler-totals">
@@ -491,6 +492,18 @@
       </footer>
     </section>
   </dialog>
+  <dialog id="gambler-reward-dialog" aria-labelledby="gambler-reward-title">
+    <div class="reward-halo"><canvas id="gambler-reward-art" width="24" height="24" aria-hidden="true"></canvas></div>
+    <h2 id="gambler-reward-title" tabindex="-1">Victory!</h2>
+    <p id="gambler-reward-subtitle"></p>
+    <div id="gambler-reward-items" class="reward-items"></div>
+    <p id="gambler-reward-note"></p>
+    <footer class="reward-buttons">
+      <button type="button" id="gambler-reward-claim" class="primary">Claim rewards</button>
+      <button type="button" id="gambler-reward-continue" class="quiet">Challenge Nathan again</button>
+      <button type="button" id="gambler-reward-close" class="primary" hidden>Back to the table</button>
+    </footer>
+  </dialog>
   <dialog id="item-detail" aria-labelledby="item-detail-title">
     <h2 id="item-detail-title" tabindex="-1">Gear details</h2>
     <div id="compare" aria-live="polite" hidden></div>
@@ -507,6 +520,7 @@
         <button type="button" class="quiet" id="camp-auto-replay" aria-pressed="false">Auto Replay OFF</button>
         <button type="button" class="quiet" id="camp-auto-salvage" aria-pressed="false">Auto Salvage OFF</button>
           <button type="button" class="quiet" id="camp-auto-potion" aria-pressed="true">Auto Potions ON</button>
+          <button type="button" class="quiet" id="camp-auto-puzzle" aria-pressed="false">Stop at Puzzle Room OFF</button>
       </div>
       <label class="salvage-tier" for="camp-salvage-tier">Salvage up to
         <select id="camp-salvage-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
@@ -516,7 +530,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 177</small>
+    <small class="build-version">Web · 178</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">

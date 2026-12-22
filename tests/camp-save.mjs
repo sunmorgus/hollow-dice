@@ -1194,3 +1194,46 @@ assert(ui['gambler-roll'].disabled);
 const dealerTimer=[...pending].at(-1);pending.delete(dealerTimer);dealerTimer();
 assert(saved.profile.gambler.dealerTotal>0);
 console.log('Nathan room, exact dice display, round persistence and settlement passed');
+
+// Puzzle stop is independent of Auto Roll, including closed-app catch-up.
+saved={profile:puzzleProfile,run:snapshot(puzzleRun),autoRoll:true,stopAtPuzzle:true,autoShop:true,autoReplay:true,speed:1,offlineAt:now-60000};
+pending.clear();
+ui=await reload();
+assert.equal(saved.run.puzzle.state,'active');
+assert.equal(saved.run.puzzle.progress,0);
+assert(ui['puzzle-dialog'].open);
+assert.match(ui['puzzle-progress'].textContent,/Paused for puzzle/);
+ui['puzzle-auto'].click();
+assert.equal(saved.run.puzzle.state,'solved');
+assert(saved.autoRoll&&saved.stopAtPuzzle);
+assert(!ui['puzzle-dialog'].open);
+console.log('Stop at Puzzle Room preserves combat auto roll, offline pause and one-room solve');
+
+// Deterministic victory displays pending prize, then actual claimed gold and bonus scrap.
+const winner=readProfile({gold:100,lastClass:'knight'});
+startGamble(winner,10);
+for(let n=0;n<3;n++){let j=0;gamblerRoll(winner,()=>j++%2===0?0:.99)}
+assert.equal(winner.gambler.playerTotal,21);
+motionReduced=true;
+saved={camp:true,run:null,profile:winner};
+pending.clear();
+ui=await reload();
+ui['visit-gambler'].click();
+const realRandom=Math.random;
+Math.random=()=>.99;
+for(let n=0;n<2;n++){const timer=[...pending].at(-1);pending.delete(timer);timer()}
+Math.random=realRandom;
+assert.equal(saved.profile.gambler.phase,'claim');
+assert(ui['gambler-reward-dialog'].open);
+assert.match(ui['gambler-reward-title'].textContent,/Perfect 21/);
+assert.equal(saved.profile.gold,90);
+ui['gambler-reward-claim'].click();
+assert.equal(saved.profile.gold,110);
+assert.equal(saved.profile.scrap,1);
+assert.equal(ui['gambler-reward-title'].textContent,'Rewards claimed!');
+assert.equal(ui['gambler-reward-items'].children.length,2);
+ui['gambler-reward-claim'].click();
+assert.equal(saved.profile.gold,110);
+ui['gambler-reward-close'].click();
+assert(!ui['gambler-reward-dialog'].open);
+console.log('Victory and actual reward splash, exact-once claim and close passed');

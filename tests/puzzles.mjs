@@ -91,3 +91,17 @@ assert.equal(run.gold,puzzleReward(9).gold);
 assert.equal(run.mats,puzzleReward(9).mats);
 console.log('Seeded puzzle frequency: '+(100*count/3000).toFixed(1)+'% · '+lanterns+' lanterns / '+relics+' relics');
 console.log('Puzzle navigation, clues, wrong taps, trained companion hint, manual pause, offline solve, save and backup, exactly-once exit reward and workshop passed');
+
+// The offline simulator stops at the puzzle activation boundary, not on the
+// next shop or after automatically solving the room.
+let paused=fixture('lanterns',9).run;paused.autoRoll=true;
+paused.puzzle.state='waiting';paused.puzzle.progress=0;paused.puzzle.autoTime=0;
+Object.assign(paused.hero,paused.puzzle.master);
+const halt=simulateOffline(paused,120,2,true);
+assert.equal(halt.run.puzzle.state,'active');
+assert.equal(halt.run.puzzle.progress,0);
+assert(halt.elapsed<120);
+assert.equal(simulateOffline(halt.run,120,2,true).elapsed,0);
+assert.equal(halt.run.autoRoll,true);
+assert.equal(simulateOffline(halt.run,120,2,false).run.puzzle.state,'rewarded');
+console.log('Offline stop at puzzle activation, no lost progress and resume passed');

@@ -1208,3 +1208,26 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .gambler-claim-actions p {margin:0;color:#ffda90;font-size:.95rem}
 .gambler-claim-actions small {font-size:.8rem;color:#d6b4a6}
 .gambler-claim-actions button {min-height:44px}
+
+/* One dice motion across the cabin, manual rolls and automatic skill banners. */
+.gambler-die.tumble,.is-rolling .rolled-die,.rolled-die.dice-tumble {animation:hall-tumble .9s cubic-bezier(.15,.75,.35,1) both}
+.gambler-die.tumble:nth-child(2){animation-delay:.08s}
+@media(prefers-reduced-motion:reduce){.gambler-die.tumble,.is-rolling .rolled-die,.rolled-die.dice-tumble{animation:none}}
+.nathan-bio {display:block;font-size:.75rem;color:#cbb59e;line-height:1.35;margin-top:3px}
+#gambler-reward-dialog {width:min(92vw,405px);border:2px solid #d6af63;text-align:center;background:radial-gradient(ellipse at 50% 4%,#58412f 0%,#292132 40%,#171925 78%);box-shadow:inset 0 0 0 4px #3a302d,0 0 32px #d19c3940}
+#gambler-reward-dialog::backdrop {background:#090812bd}
+#gambler-reward-title {color:#ffe3a1;margin:6px 0;text-shadow:2px 2px #704924}
+#gambler-reward-subtitle {font-size:.9rem;color:#d5c8b7;margin:4px 0 14px}
+.reward-halo {display:grid;place-items:center;width:100px;height:100px;margin:4px auto 8px;border:2px solid #dbb472;background:radial-gradient(circle,#85602b 0%,#3d2d2a 68%);box-shadow:0 0 30px #e9a84150,inset 0 0 0 5px #32272b;clip-path:var(--cut)}
+.reward-halo canvas {width:72px;height:72px;object-fit:contain;image-rendering:pixelated}
+.reward-items {display:grid;gap:5px;margin:10px 0;text-align:left}
+.reward-item {display:flex;align-items:center;gap:10px;border:1px solid var(--reward-color);background:#191923;padding:7px;min-width:0}
+.reward-item canvas {width:40px;height:40px;flex:none;image-rendering:pixelated;background:#26232e;border:1px solid #534a4d}
+.reward-item strong {display:block;color:var(--reward-color);font-size:.9rem;overflow-wrap:anywhere}
+.reward-item small {display:block;color:#c7b8a7;font-size:.75rem;margin-top:3px}
+#gambler-reward-note {color:#d4b79a;font-size:.85rem;margin:10px 0}
+.reward-buttons {display:grid;gap:6px}
+.reward-buttons button {min-height:44px}
+#gambler-reward-dialog [hidden] {display:none!important}
+@media(prefers-reduced-motion:no-preference){#gambler-reward-dialog[open] .reward-halo{animation:reward-reveal .75s cubic-bezier(.15,.8,.35,1) both}
+@keyframes reward-reveal {from{opacity:.3;transform:scale(.65) rotate(-8deg)}60%{opacity:1;transform:scale(1.08) rotate(2deg)}to{transform:none}}}

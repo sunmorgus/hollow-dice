@@ -58,6 +58,7 @@ function validate(data) {
   check(p.version===3 && same(p,normalized));
   check([data.camp,data.autoRoll,data.autoShop,data.autoReplay,data.autoSalvage].every(v=>typeof v==='boolean'));
   check(data.autoPotion===undefined || typeof data.autoPotion==='boolean');
+  check(data.stopAtPuzzle===undefined || typeof data.stopAtPuzzle==='boolean');
   check([1,1.5,2].includes(data.speed) && count(data.autoRuns) && [0,1,2,3].includes(data.autoSalvageTier));
   check(data.lastRunFloor==null || (count(data.lastRunFloor) && data.lastRunFloor>0));
   const r=data.run=migrateGear(data.run);
