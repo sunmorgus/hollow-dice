@@ -1,5 +1,5 @@
-import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs';
-import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs';
+import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=183';
+import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=183';
 
 export const sizeLimit=2*1024*1024;
 const format='hollow-dice', version=1;
@@ -89,6 +89,7 @@ function validate(data) {
   if (!lost) validateRecord(data.recordBeforeRun);
   const c=r.checkpoint;
   check(r.autoPotion===undefined || typeof r.autoPotion==='boolean');
+  if (r.unsecuredPotions!==undefined) check(Object.entries(r.unsecuredPotions).every(([id,n])=>['mend','ward','munchie'].includes(id)&&count(n)&&n<=(r.potionInventory?.[id]??0)));
   check(r.stopAfterBoss===undefined || (count(r.stopAfterBoss) && r.stopAfterBoss>0 && r.stopAfterBoss%BOSS_INTERVAL===0 && r.stopAfterBoss>=r.floor-1 && r.stopAfterBoss<r.floor+BOSS_INTERVAL));
   if (c?.ingredients) check(['moonmint','emberroot'].every(id=>count(c.ingredients[id]) && c.ingredients[id]<=(r.ingredients?.earned?.[id]??0)));
   if (c) check(count(c.floor) && c.floor<=r.floor && c.floor%BOSS_INTERVAL===0 &&

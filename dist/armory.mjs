@@ -680,6 +680,7 @@ export function forfeitSummary(run) {
     gold:Math.max(0,run.gold-checkpoint.gold),
     drops:Math.max(0,(run.drops?.length ?? 0)-checkpoint.drops),
     ingredients:Object.fromEntries(Object.keys(ingredients).map(id=>[id,Math.max(0,(run.ingredients?.earned?.[id]??0)-(checkpoint.ingredients?.[id]??0))])),
+    potions:Object.fromEntries(Object.keys(POTION_RECIPES).map(id=>[id,Math.min(run.potionInventory?.[id]??0,run.unsecuredPotions?.[id]??0)])),
     forgeXp:total.cleared-secured.cleared,
     masteryXp:total.mastery-secured.mastery,
   };
@@ -692,7 +693,7 @@ export function forfeitRun(profile,run) {
   for (const [id,count] of Object.entries(lostIngredients)) {
     if (profile.ingredients) profile.ingredients[id]=Math.max(0,(profile.ingredients[id]??0)-count);
   }
-  returnUnusedPotions(profile,run);
+  returnUnusedPotions(profile,run,true);
   profile.gold=Math.max(0,profile.gold-gold);
   const drops=(run.drops ?? []).slice(0,checkpoint.drops);
   if (checkpoint.floor) {
@@ -904,12 +905,15 @@ export function preparePotions(profile) {
   }
   return prepared;
 }
-export function returnUnusedPotions(profile,run) {
+export function returnUnusedPotions(profile,run,forfeit=false) {
   if (!profile?.potions || !run?.potionInventory) return;
   for (const id of Object.keys(POTION_RECIPES)) {
-    profile.potions[id]=(profile.potions[id]??0)+(run.potionInventory[id]??0);
+    const count=run.potionInventory[id]??0;
+    const lost=forfeit?Math.min(count,run.unsecuredPotions?.[id]??0):0;
+    profile.potions[id]=(profile.potions[id]??0)+count-lost;
     run.potionInventory[id]=0;
   }
+  run.unsecuredPotions={};
 }
 export function bankIngredients(profile,run) {
   if (!profile?.ingredients || !run) return;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readProfile,craftPotion,preparePotions,bankIngredients,POTION_RECIPES,forfeitRun,finishRun} from '../dist/armory.mjs';
-import {startRun,snapshot,restore,tick,activateCraftedPotions,consumePotion,BOSS_INTERVAL,heroStats} from '../dist/game.mjs';
+import {startRun,snapshot,restore,tick,activateCraftedPotions,consumePotion,BOSS_INTERVAL,heroStats,wildPotionAt,WILD_POTION_CHANCE,leaveShop} from '../dist/game.mjs';
 
 const profile=readProfile({gold:300,ingredients:{moonmint:4,emberroot:3}});
 assert(craftPotion(profile,'mend'));
@@ -111,3 +111,56 @@ const defeated=startRun(6,'knight',null,1,{ward:2});
 defeated.phase='lost';finishRun(wallet,defeated);finishRun(wallet,defeated);
 assert.equal(wallet.potions.ward,3);
 console.log('Auto potion toggle, manual consumption, shield depletion, checkpoint ingredients and unused potion refunds passed');
+
+
+// Wild potions are deterministic bonus loot, with a separate RNG stream.
+assert.equal(WILD_POTION_CHANCE,1/200);
+const distribution={mend:0,ward:0,munchie:0};
+for(let seed=0;seed<50000;seed++) {
+  const id=wildPotionAt(seed,17,{x:10.5,y:4.5});
+  if(id) distribution[id]++;
+}
+const finds=Object.values(distribution).reduce((a,b)=>a+b,0);
+assert(finds>=190 && finds<=310,JSON.stringify(distribution));
+assert(Object.values(distribution).every(n=>n>45),JSON.stringify(distribution));
+let wild;
+for(let seed=1;seed<=5000;seed++) {
+  const candidate=startRun(seed,'knight',null,1,{ward:1});
+  if(wildPotionAt(seed,1,candidate.hero)==='ward'){wild=candidate;break;}
+}
+assert(wild,'find a seeded ward chest');
+wild.autoPotion=false;
+const wildChest={x:wild.hero.x,y:wild.hero.y,reward:'Gold cache',opened:false};
+wild.chests=[wildChest];wild.goal={kind:'chest',target:wildChest};
+tick(wild,1/60,()=>.5);
+assert(wildChest.opened);
+assert.equal(wild.potionInventory.ward,2);
+assert.equal(wild.unsecuredPotions.ward,1);
+assert.equal(wild.potionFind.id,'ward');
+assert.equal(wild.ingredients.earned.moonmint,1);
+wild.goal={kind:'chest',target:wildChest};
+tick(wild,1/60,()=>.5);
+assert.equal(wild.potionInventory.ward,2,'opened chest cannot pay twice');
+wild=restore(JSON.parse(JSON.stringify(snapshot(wild))));
+assert.equal(wild.unsecuredPotions.ward,1);
+assert.equal(wild.potionInventory.ward,2);
+const abandoned=readProfile({});
+assert(forfeitRun(abandoned,structuredClone(wild)));
+assert.equal(abandoned.potions.ward,1,'forfeit refunds crafted but not unsecured finds');
+const consumed=structuredClone(wild);
+assert(consumePotion(consumed,'ward'));
+assert.equal(consumed.unsecuredPotions.ward,0,'wild stock consumed first');
+const afterBoss=structuredClone(wild);
+afterBoss.floor=6;afterBoss.phase='shop';
+const secured=leaveShop(afterBoss);
+assert.equal(secured.floor,7);
+assert.equal(secured.unsecuredPotions.ward??0,0);
+const wallet2=readProfile({});
+assert(forfeitRun(wallet2,secured));
+assert.equal(wallet2.potions.ward,2,'after boss both bottles are secured');
+const defeatedWild=structuredClone(wild);
+defeatedWild.phase='lost';
+const wallet3=readProfile({});
+finishRun(wallet3,defeatedWild);finishRun(wallet3,defeatedWild);
+assert.equal(wallet3.potions.ward,2,'defeat returns unused bottles exactly once');
+console.log('Wild potion drop rarity, three recipes, seeded pick-up, no duplicate, reload, checkpoint, forfeit and defeat refunds passed',distribution);

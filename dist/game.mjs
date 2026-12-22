@@ -1,7 +1,7 @@
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop } from './armory.mjs';
+import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=183';
 // Core combat rules, character stats, and simulation constants.
 const GRID = 3;
 const CELL = 12;
@@ -259,6 +259,16 @@ function rng(seed) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return Math.floor(state / 4294967296 * max);
   };
+}
+
+// Rare bonus loot uses its own chest-specific seeded stream, leaving combat,
+// dungeon layout, regular drops, and the offline replay RNG unchanged.
+export const WILD_POTION_CHANCE=1/200;
+export function wildPotionAt(seed,floor,chest) {
+  const roll=rng(seed ^ Math.imul(floor,0x27d4eb2d) ^ Math.imul(Math.round(chest.x*100),0x85ebca6b) ^ Math.imul(Math.round(chest.y*100),0xc2b2ae35) ^ 0x8b71d05a);
+  if (roll(1/WILD_POTION_CHANCE)!==0) return null;
+  const types=Object.keys(POTION_RECIPES);
+  return types[roll(types.length)];
 }
 
 // The opening stretch leads to the shop, then bats and archers on floor 5.
@@ -639,7 +649,7 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     ward:Math.max(0,Number.isSafeInteger(profile?.potions?.ward)?profile.potions.ward:0),
     munchie:Math.max(0,Number.isSafeInteger(profile?.potions?.munchie)?profile.potions.munchie:0),
   };
-  return loadFloor(prepareRegion({seed,classId,petSkill,ranks,masterSkill,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,munchieAttacks:0,
+  return loadFloor(prepareRegion({seed,classId,petSkill,ranks,masterSkill,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,unsecuredPotions:{},munchieAttacks:0,
     ingredients:{earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}},
     startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}},startFloor));
@@ -655,13 +665,14 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
 function markBossCheckpoint(run) {
   run.checkpoint = {floor:run.floor,gold:run.gold,drops:run.drops?.length ?? 0,ingredients:{...run.ingredients?.earned}};
+  run.unsecuredPotions={};
 }
 
 export function restore(data,random) {
@@ -693,6 +704,8 @@ export function restore(data,random) {
     ward:Math.max(0,Number.isSafeInteger(data.potionInventory?.ward)?data.potionInventory.ward:0),
     munchie:Math.max(0,Number.isSafeInteger(data.potionInventory?.munchie)?data.potionInventory.munchie:0),
   };
+  restored.unsecuredPotions=Object.fromEntries(Object.keys(POTION_RECIPES).map(id=>[id,
+    Math.min(restored.potionInventory[id],Math.max(0,Number.isSafeInteger(data.unsecuredPotions?.[id])?data.unsecuredPotions[id]:0))]));
   restored.munchieAttacks=Math.max(0,Number.isSafeInteger(data.munchieAttacks)?data.munchieAttacks:0);
   restored.ingredients={
     earned:{
@@ -2478,6 +2491,8 @@ export function consumePotion(run,id) {
     } else run.message=`Mellow Haze · +${amount} HP`;
   }
   run.potionInventory[id]--;
+  // Consume a fresh find first, preserving previously secured/crafted stock.
+  if (run.unsecuredPotions?.[id]>0) run.unsecuredPotions[id]--;
   return true;
 }
 export function activateCraftedPotions(run) {
@@ -2498,6 +2513,7 @@ function advanceRun(run,dt,random) {
   activateCraftedPotions(run);
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
   if (run.gearNotice && (run.gearNotice.time -= dt) <= 0) run.gearNotice = null;
+  if (run.potionFind && (run.potionFind.time-=dt)<=0) run.potionFind=null;
   if (run.bossNotice && (run.bossNotice.time -= dt) <= 0) run.bossNotice = null;
   if (run.dropNotice && (run.dropNotice.time -= dt) <= 0) run.dropNotice = null;
   if (run.corpseNotice && (run.corpseNotice.time -= dt) <= 0) run.corpseNotice = null;
@@ -2640,6 +2656,7 @@ function advanceRun(run,dt,random) {
   if (kind === 'enemy' && inRoom(target,room)) {
     moveToward(hero,target,Math.min(dt * 4.8,distance - CHASE_DISTANCE),distance);
   } else if (kind === 'chest' && distance < .48 && run.path.length <= 1) {
+    if(target.opened){run.goal=null;run.path=[];return run;}
     if(target.mimic){
       target.mimic=false;
       helper(run,'mimic',target,18+run.floor,{raised:false,cooldown:.3});
@@ -2679,6 +2696,17 @@ function advanceRun(run,dt,random) {
     if (target.reward === 'Iron charm') run.power += 1;
     flash(run,target,reward,'#ffcf76');
     run.message = hasTonic ? `${reward} · +1 mat` : `Chest opened · ${reward} · +1 mat`;
+    const potion=wildPotionAt(run.seed,run.floor,target);
+    if (potion) {
+      run.potionInventory ??={mend:0,ward:0,munchie:0};
+      run.potionInventory[potion]=(run.potionInventory[potion]??0)+1;
+      run.unsecuredPotions ??={};
+      run.unsecuredPotions[potion]=(run.unsecuredPotions[potion]??0)+1;
+      run.potionFind={id:potion,time:3};
+      run.message='Rare find · '+POTION_RECIPES[potion].name;
+      flash(run,target,'+'+POTION_RECIPES[potion].name,'#d4b7ff');
+      emitHapticFeedback('loot');
+    }
     run.goal = null;
     run.path = [];
   } else if (kind === 'puzzle' && distance < .48 && run.path.length <= 1) {

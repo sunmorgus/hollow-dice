@@ -2,13 +2,13 @@ import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint}
 import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
-import {setupBackups} from './backup-ui.mjs';
+import {setupBackups} from './backup-ui.mjs?v=183';
 import { drawItem } from './item-art.mjs';
-import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs';
+import { canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=183';
 import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
-import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=182';
-import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=182';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=183';
+import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=183';
+import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=183';
 import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK} from './gambler.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
@@ -740,6 +740,14 @@ for (const id of potionIds) {
 }
 function renderPotionBelt() {
   byId('potion-belt').hidden=screen!=='play';
+  const found=run.potionFind?.id;
+  const notice=byId('potion-find');
+  notice.hidden=screen!=='play'||!POTION_RECIPES[found];
+  if (!notice.hidden && notice.dataset.id!==found) {
+    notice.dataset.id=found;
+    drawPotionIcon(byId('potion-find-art'),found);
+    byId('potion-find-name').textContent=POTION_RECIPES[found].name+' · +1';
+  }
   for (const id of potionIds) {
     const count=run.potionInventory?.[id]??0;
     const button=byId('potion-'+id);
@@ -2375,7 +2383,7 @@ function frame(time) {
     updatePetTimer();
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,run.potionInventory?.mend,run.potionInventory?.ward,run.potionInventory?.munchie,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.puzzle?.state,run.puzzle?.progress,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,run.potionFind?.id,run.potionInventory?.mend,run.potionInventory?.ward,run.potionInventory?.munchie,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.puzzle?.state,run.puzzle?.progress,run.message].join('|');
   if (signature !== shown || (screen==='play'&&run.phase==='running'&&newDiceNotice)) {
     shown = signature;
     render(remaining);
@@ -2548,7 +2556,8 @@ byId('restart').addEventListener('click',() => {
     ? `Boss checkpoint: floor ${checkpoint.floor}. Keep ${checkpoint.gold} gold, ${checkpoint.drops} gear drops and ${kept.cleared} forge XP${kept.mastery ? ' plus '+kept.mastery+' mastery XP' : ''}. `
     : 'No boss defeated yet. ';
   const ingredientLoss=Object.entries(loss.ingredients).filter(([,n])=>n).map(([id,n])=>n+' '+ingredientInfo[id].name).join(', ');
-  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. ${companions[profile.pet].name} keeps ${kept.cleared} pet XP and loses ${loss.forgeXp}. Materials and workshop upgrades reset.${ingredientLoss ? ' Lose '+ingredientLoss+' since the checkpoint.' : ''} Unused crafted potions return to camp.${recordLoss}`;
+  const potionLoss=Object.entries(loss.potions).filter(([,n])=>n).map(([id,n])=>n+' '+POTION_RECIPES[id].name).join(', ');
+  byId('forfeit').textContent = secured+`You’ll lose ${loss.gold} gold, ${loss.drops} gear ${loss.drops===1 ? 'drop' : 'drops'} and ${loss.forgeXp} forge XP${loss.masteryXp ? ' plus '+loss.masteryXp+' mastery XP' : ''} since the last checkpoint. ${companions[profile.pet].name} keeps ${kept.cleared} pet XP and loses ${loss.forgeXp}. Materials and workshop upgrades reset.${ingredientLoss ? ' Lose '+ingredientLoss+' since the checkpoint.' : ''} Unused crafted and secured potions return to camp.${potionLoss ? ' Lose '+potionLoss+' found since the checkpoint.' : ''}${recordLoss}`;
   reset.showModal();
 });
 byId('confirm').addEventListener('click',event => {
