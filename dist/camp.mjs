@@ -55,7 +55,7 @@ export function drawClearing(ctx,hero,pet,animateHero=false) {
     box(x,y,1+rand(4),1,['#365348','#192738','#293f48','#406050'][rand(4)]);
   }
   // Well-worn paths meet in a ring of flagstones.
-  for(const [u,v] of [[120,65],[48,134],[193,134],[48,247],[193,247],[120,348]]) {
+  for(const [u,v] of [[120,65],[48,134],[193,134],[48,231],[193,231],[120,348]]) {
     for(let i=0;i<=100;i++) {
       const x=120+(u-120)*i/100,y=178+(v-178)*i/100;
       oval(x,y,9+rand(4),6,'#45343f');
@@ -234,8 +234,8 @@ export function drawClearing(ctx,hero,pet,animateHero=false) {
   }
   tent(120,68,false);
   lodge(48,135,false);lodge(192,135,true);
-  tent(48,247,true);greenhouse(192,247);
-  gamblingCabin(120,340);
+  tent(48,231,true);greenhouse(192,231);
+  gamblingCabin(120,324);
   for(const x of [83,157]) {
     box(x,104,3,17,wood);lantern(x+1,103);
     box(x,226,3,17,wood);lantern(x+1,225);
@@ -310,7 +310,7 @@ export function drawCampAmbient(ctx,elapsed=0) {
   }
 
   // Two cloth flags wave independently; their poles belong to the map.
-  for (const [x,y,c,edge,phase] of [[120,14,'#e45830','#ff9556',0],[48,193,'#da789e','#ffc0c2',1.4]]) {
+  for (const [x,y,c,edge,phase] of [[120,14,'#e45830','#ff9556',0],[48,177,'#da789e','#ffc0c2',1.4]]) {
     for (let i=0;i<15;i++) {
       const wave=Math.round(Math.sin(i*.48-t*4+phase)*Math.min(2.5,i*.3));
       const h=i>9 ? 6-Math.min(i-9,4) : 7;
@@ -333,15 +333,15 @@ export function drawCampAmbient(ctx,elapsed=0) {
   // Nathan's chimney smoke rises above his cabin.
   for (let i=0;i<5;i++) {
     const p=(t*.33+i/5)%1;
-    const x=147+p*12+Math.sin(p*6+i)*2,y=279-p*28;
+    const x=147+p*12+Math.sin(p*6+i)*2,y=263-p*22;
     const r=2+Math.floor(p*4);
     const opacity=Math.round((1-p)*132).toString(16).padStart(2,'0');
     oval(x,y,r,Math.max(1,Math.floor(r*.58)),'#c3a4b5'+opacity);
   }
   // Warm, staggered pulses from the lanterns and lodge windows.
-  const lamps=[[93,61],[147,61],[21,240],[75,240],[177,232],
-    [84,103],[158,103],[84,225],[158,225],[91,329],[149,329]];
-  const windows=[[24,120],[72,120],[168,120],[216,120],[101,323],[139,323]];
+  const lamps=[[93,61],[147,61],[21,224],[75,224],[177,216],
+    [84,103],[158,103],[84,225],[158,225],[91,313],[149,313]];
+  const windows=[[24,120],[72,120],[168,120],[216,120],[101,307],[139,307]];
   for (const [i,[x,y]] of [...lamps,...windows].entries()) {
     const pulse=(Math.sin(t*2.6+i*1.79)+1)/2;
     const r=5+Math.round(pulse*4);
