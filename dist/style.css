@@ -718,7 +718,7 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #visit-smith,#visit-skills {left:1%}
 #visit-kennel,#visit-garden {right:1%}
 #visit-skills,#visit-garden {top:56.85%}
-#camp-hub .camp-map #visit-gambler {top:76%;left:32%;width:36%;height:22%;z-index:1}
+#camp-hub .camp-map #visit-gambler {top:80%;left:32%;width:36%;height:18%;z-index:1}
 #back-classes,.forge-link {margin-top:6px;font-size:.8rem}
 #kennel-room #pets button {flex-direction:column;font-size:.8rem}
 #kennel-room #pets canvas {width:min(64px,90%);height:auto}

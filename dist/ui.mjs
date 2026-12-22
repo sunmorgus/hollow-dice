@@ -218,6 +218,7 @@ function liveActivityState() {
 }
 const capacitor=globalThis.Capacitor;
 const nativeIOS=capacitor?.getPlatform?.()==='ios' && capacitor.isNativePlatform?.()===true;
+if (nativeIOS) byId('game-logo').src='icon-ios.png';
 const liveActivityPlugin=nativeIOS ? capacitor.Plugins?.HollowDiceActivity : null;
 function showAppVersion(version) {
   for (const label of document.querySelectorAll('.build-version')) {

@@ -1252,3 +1252,10 @@ assert.equal(saved.profile.gold,110);
 ui['gambler-reward-close'].click();
 assert(!ui['gambler-reward-dialog'].open);
 console.log('Victory and actual reward splash, exact-once claim and close passed');
+
+const previousCapacitor=globalThis.Capacitor;
+globalThis.Capacitor={getPlatform:()=> 'ios',isNativePlatform:()=>true,Plugins:{}};
+ui=await reload();
+assert.equal(ui['game-logo'].src,'icon-ios.png');
+globalThis.Capacitor=previousCapacitor;
+console.log('Native iOS uses the purple app icon in the masthead');

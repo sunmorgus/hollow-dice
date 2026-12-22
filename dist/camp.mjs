@@ -235,7 +235,7 @@ export function drawClearing(ctx,hero,pet,animateHero=false) {
   tent(120,68,false);
   lodge(48,135,false);lodge(192,135,true);
   tent(48,247,true);greenhouse(192,247);
-  gamblingCabin(120,324);
+  gamblingCabin(120,340);
   for(const x of [83,157]) {
     box(x,104,3,17,wood);lantern(x+1,103);
     box(x,226,3,17,wood);lantern(x+1,225);

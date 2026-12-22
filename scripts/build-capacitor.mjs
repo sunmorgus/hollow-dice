@@ -1,11 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 // The web bundle is already a complete static app. This script also makes the
 // native build target explicit so a clean checkout is packaged without a server.
 const root = resolve(import.meta.dirname, '..');
 await mkdir(resolve(root, 'dist'), { recursive: true });
+await copyFile(
+  resolve(root,'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'),
+  resolve(root,'dist/icon-ios.png')
+);
 let revision = process.env.GITHUB_SHA;
 if (!revision) {
   try { revision = execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(); }
