@@ -28,5 +28,6 @@ const sceneLighting=paint=>paint.filter(([color])=>typeof color==='string'&&colo
 assert.equal(sceneLighting(frame(8*60-1)).length,0,'day/night rotation waits eight minutes');
 assert(sceneLighting(frame(9*60)).some(([color])=>color.includes('107, 181, 197')),'day phase brightens the sky');
 assert(sceneLighting(frame(21*60)).some(([color])=>color.includes('11, 24, 58')),'night phase darkens the camp');
+assert(sceneLighting(frame(33*60)).some(([color])=>color.includes('107, 181, 197')),'day returns after the night phase');
 assert(first.length<1000,'ambient layer should be much cheaper than repainting the full map');
 console.log('Pixel-aligned camp flags, chimney smoke, lanterns, fire and intermittent cloud passed');
