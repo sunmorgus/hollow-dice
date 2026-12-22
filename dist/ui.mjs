@@ -9,7 +9,7 @@ import { floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollS
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs';
 import {drawCampAmbient} from './camp.mjs';
 import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs';
-import {startGamble,gamblerRoll,gamblerStand} from './gambler.mjs';
+import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK} from './gambler.mjs';
 
 // Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
@@ -1144,7 +1144,7 @@ itemDialog.addEventListener('cancel',event=>{
   closeItemDetail();
 });
 const diePips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-function renderGamblerDice(side,state) {
+function renderGamblerDice(side,state,animate=false) {
   const target=byId('gambler-'+side+'-dice');
   const pair=state[side+'Dice']?.at(-1);
   const sum=state[side+'Rolls']?.at(-1);
@@ -1152,7 +1152,7 @@ function renderGamblerDice(side,state) {
   if (pair && pair.every(n=>diePips[n])) {
     for (const n of pair) {
       const die=document.createElement('div');
-      die.className='gambler-die';die.setAttribute('role','img');die.setAttribute('aria-label',String(n));
+      die.className='gambler-die'+(animate?' tumble':'');die.setAttribute('role','img');die.setAttribute('aria-label',String(n));
       for (let j=0;j<9;j++) {
         const pip=document.createElement('i');
         if(diePips[n].includes(j)) pip.className='pip';
@@ -1169,51 +1169,87 @@ function renderGamblerDice(side,state) {
   const total=byId('gambler-'+side+'-total');
   total.dataset.score=(state[side+'Total']>21?'bust':state[side+'Total']===21?'perfect':'normal');
 }
-function renderGambler() {
-  const state=profile.gambler ?? {phase:'ready',wager:0,playerRolls:[],dealerRolls:[],playerTotal:0,dealerTotal:0};
+let gamblerChoice='gold', pendingDealer=null;
+function prizePreview(state,prize){
+  const n=state.streak||0;
+  const bonus=state.perfect?' · '+state.perfect+' bonus scrap':'';
+  if(prize==='gold')return (state.wager*(n+1))+' gold'+bonus;
+  if(prize==='forge')return (3*n)+' scrap'+bonus;
+  if(prize==='potion')return n+' random potion'+(n===1?'':'s')+' + '+n+' Moonmint'+bonus;
+  return n+' '+(prize==='gear'?'Uncommon/Rare':'Rare/Epic')+' gear'+(prize==='treasure'&&n===MAX_STREAK?' + exclusive Epic gear':'')+bonus;
+}
+function renderGambler(animatedSide=null) {
+  const state=profile.gambler, active=state.phase==='active', pending=state.phase==='claim';
+  const locked=active||pending, prize=locked?(state.prize||'gold'):gamblerChoice;
+  const offer=GAMBLER_PRIZES[prize];
   byId('wallet').textContent=profile.gold+' gold';
-  byId('gambler-player-total').textContent=String(state.playerTotal||0);
-  byId('gambler-dealer-total').textContent=String(state.dealerTotal||0);
-  byId('gambler-player-rolls').textContent=state.playerRolls?.length ? state.playerRolls.join(' · ') : 'No rolls';
-  byId('gambler-dealer-rolls').textContent=state.dealerRolls?.length ? state.dealerRolls.join(' · ') : 'No rolls';
-  renderGamblerDice('player',state);
-  renderGamblerDice('dealer',state);
-  const active=state.phase==='active';
-  byId('gambler-roll').disabled=!active;
-  byId('gambler-stand').disabled=!active;
-  for (const button of byId('gambler-wagers').querySelectorAll('[data-gambler-wager]')) {
-    const wager=Number(button.dataset.gamblerWager);
-    button.disabled=active || profile.gold<wager;
+  byId('gambler-prize').value=prize;
+  byId('gambler-prize').disabled=locked;
+  byId('gambler-preview').textContent=offer.description+(pending&&state.streak<MAX_STREAK?' Next win: '+prizePreview({...state,streak:Math.min(MAX_STREAK,state.streak+1)},prize):'');
+  byId('gambler-streak').textContent='Streak '+(locked?state.streak||0:0)+' / '+MAX_STREAK;
+  drawItem(byId('gambler-prize-icon'),({gold:'tithe',forge:'iron',potion:'brew',gear:'knight-iron',treasure:'high-roller'})[prize],
+    (catalog[({gold:'tithe',forge:'iron',potion:'brew',gear:'knight-iron',treasure:'high-roller-3'})[prize]]||{}).art);
+  for(const side of ['player','dealer']){
+    byId('gambler-'+side+'-total').textContent=String(state[side+'Total']||0);
+    byId('gambler-'+side+'-rolls').textContent=state[side+'Rolls']?.length ? state[side+'Rolls'].join(' · ') : 'No rolls';
+    renderGamblerDice(side,state,animatedSide===side);
   }
-  if (active) {
-    byId('gambler-result').textContent=`${state.wager}g wagered · Roll again or stand`;
-  } else if (state.phase==='settled') {
-    const profit=state.payout-state.wager;
-    if (profit>0) byId('gambler-result').textContent=`${state.outcome} · +${profit}g profit · ${state.payout}g returned`;
-    else if (state.outcome==='Push'||state.outcome==='Natural push') byId('gambler-result').textContent=`${state.outcome} · Wager returned`;
-    else byId('gambler-result').textContent=`${state.outcome} · Lost ${state.wager}g`;
-  } else {
-    byId('gambler-result').textContent='Choose a wager to begin.';
+  const dealer=active&&state.turn==='dealer';
+  byId('gambler-roll').disabled=!active||dealer;
+  byId('gambler-stand').disabled=!active||dealer||(state.rules===2&&!state.playerTotal);
+  byId('gambler-actions').hidden=!active;
+  byId('gambler-wagers').hidden=locked;
+  for(const wager of [10,25,50]){
+    const button=byId('gambler-wager-'+wager);
+    button.hidden=prize!=='gold';button.disabled=locked||profile.gold<wager;
+  }
+  const start=byId('gambler-prize-start');
+  start.hidden=prize==='gold';start.disabled=locked||profile.gold<offer.cost;
+  start.textContent='Play for '+offer.cost+'g';
+  byId('gambler-claim-actions').hidden=!pending;
+  byId('gambler-claim').disabled=!pending;
+  byId('gambler-continue').disabled=!pending||state.streak>=MAX_STREAK;
+  byId('gambler-continue').hidden=state.streak>=MAX_STREAK;
+  byId('gambler-risk').hidden=state.streak>=MAX_STREAK;
+  byId('gambler-pending').textContent=pending?'Claim now: '+prizePreview(state,prize):'';
+  let message='Choose a prize and entry fee.', line='Pull up a chair. Closest to 21 wins.';
+  if(active){
+    if(dealer){message='Nathan’s turn';line='My turn. Let’s see what the dice say.'}
+    else {const safe=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i+j+2)).flat().filter(sum=>state.playerTotal+sum<=21).length;message=state.wager+'g entry · Your turn · '+Math.round(safe/36*100)+'% safe roll';line=state.playerTotal>=18?'That’s close to 21. What’ll it be?':'Roll when you’re ready.'}
+  }else if(pending){
+    message=state.outcome==='Push'?'Tie · Prize preserved':'Victory!'+(state.playerTotal===21?' Perfect 21!':'');
+    line=state.outcome==='Push'?'Even odds this time. Your prize stays on the table.':'Well played. Your prize is waiting.';
+  }else if(state.phase==='settled'){
+    message=state.outcome==='Claimed'?'Claimed: '+state.rewardText:state.outcome==='Push'?'Tie · Entry returned':state.payout>0?state.outcome+' · '+state.payout+'g returned':state.outcome+' · Entry lost';
+    line=state.outcome==='Claimed'?'Enjoy your spoils.':state.outcome==='Push'?'A tie. Here’s your entry back.':state.outcome==='Bust'?'Over 21. That’s the round.':'The dice have spoken.';
+  }
+  byId('gambler-result').textContent=message;
+  byId('gambler-dialogue').textContent=line;
+  if(dealer&&campRoom==='gambler'&&pendingDealer!==state){
+    pendingDealer=state;
+    setTimeout(()=>{
+      if(pendingDealer===state)pendingDealer=null;
+      if(campRoom!=='gambler'||profile.gambler!==state)return;
+      gamblerDealerRoll(profile);persist();renderGambler('dealer');
+    },matchMedia('(prefers-reduced-motion: reduce)').matches?80:650);
   }
 }
-for (const button of byId('gambler-wagers').querySelectorAll('[data-gambler-wager]')) {
-  button.addEventListener('click',()=>{
-    const wager=Number(button.dataset.gamblerWager);
-    startGamble(profile,wager);
-    persist();
-    renderGambler();
-  });
+byId('gambler-prize').addEventListener('change',()=>{
+  if(['active','claim'].includes(profile.gambler.phase))return;
+  const value=byId('gambler-prize').value;
+  if(Object.hasOwn(GAMBLER_PRIZES,value))gamblerChoice=value;
+  renderGambler();
+});
+function beginGambler(wager,prize){
+  if(campRoom!=='gambler')return;
+  startGamble(profile,wager,Math.random,prize,selectedClass);persist();renderGambler();
 }
-byId('gambler-roll').addEventListener('click',()=>{
-  gamblerRoll(profile);
-  persist();
-  renderGambler();
-});
-byId('gambler-stand').addEventListener('click',()=>{
-  gamblerStand(profile);
-  persist();
-  renderGambler();
-});
+for(const wager of [10,25,50])byId('gambler-wager-'+wager).addEventListener('click',()=>beginGambler(wager,'gold'));
+byId('gambler-prize-start').addEventListener('click',()=>beginGambler(GAMBLER_PRIZES[gamblerChoice].cost,gamblerChoice));
+byId('gambler-roll').addEventListener('click',()=>{if(campRoom!=='gambler')return;gamblerRoll(profile);persist();renderGambler('player')});
+byId('gambler-stand').addEventListener('click',()=>{if(campRoom!=='gambler')return;gamblerStand(profile);persist();renderGambler()});
+byId('gambler-claim').addEventListener('click',()=>{if(campRoom!=='gambler')return;claimGamble(profile,catalog);persist();renderGambler()});
+byId('gambler-continue').addEventListener('click',()=>{if(campRoom!=='gambler')return;continueGamble(profile);persist();renderGambler()});
 function visitCamp(room,itemId=null) {
   closeItemDetail(false);
   stopCampAnimation();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {encodeBackup,decodeBackup,replaceSave} from '../dist/backups.mjs';
-import {readProfile,bank,finishRun,equip} from '../dist/armory.mjs';
+import {readProfile,bank,finishRun,equip,catalog} from '../dist/armory.mjs';
 import {floorRecord,restore,snapshot,startRun,tick,leaveShop} from '../dist/game.mjs';
 
 const profile=readProfile({lastClass:'amazon',pet:'beagle',owned:['wind','iron'],copies:{wind:2},gold:100,forgeXp:12});
@@ -117,13 +117,17 @@ const legacyCamp=structuredClone(camp);
 delete legacyCamp.profile.gambler;
 const migratedGambler=(await decodeBackup(await encodeBackup(JSON.stringify(legacyCamp)))).data.profile.gambler;
 assert.equal(migratedGambler.phase,'ready');
-const {startGamble,gamblerStand}=await import('../dist/gambler.mjs');
+const {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,claimGamble}=await import('../dist/gambler.mjs');
 const gamblingCamp=structuredClone(camp);
 startGamble(gamblingCamp.profile,10,()=>.2);
+gamblerRoll(gamblingCamp.profile,()=>.2);
 assert.equal(gamblingCamp.profile.gambler.phase,'active');
 const activeGamble=(await decodeBackup(await encodeBackup(JSON.stringify(gamblingCamp)))).data;
 assert.deepEqual(activeGamble.profile.gambler,gamblingCamp.profile.gambler);
 gamblerStand(activeGamble.profile,()=>.6);
+const dealerBackup=(await decodeBackup(await encodeBackup(JSON.stringify(activeGamble)))).data;
+assert.equal(dealerBackup.profile.gambler.turn,'dealer');
+while(activeGamble.profile.gambler.phase==='active')gamblerDealerRoll(activeGamble.profile,()=>.6);
 const settledGamble=(await decodeBackup(await encodeBackup(JSON.stringify(activeGamble)))).data;
 assert.deepEqual(settledGamble.profile.gambler,activeGamble.profile.gambler);
 console.log('Legacy camp backups and active/settled Gambler’s Tent round trips passed');
@@ -132,4 +136,19 @@ delete oldGamble.profile.gambler.playerDice;
 delete oldGamble.profile.gambler.dealerDice;
 const migratedFaces=(await decodeBackup(await encodeBackup(JSON.stringify(oldGamble)))).data.profile.gambler;
 assert.deepEqual(migratedFaces.playerDice,[null]);
-assert.deepEqual(migratedFaces.dealerDice,[null]);
+assert.deepEqual(migratedFaces.dealerDice,[]);
+
+// A pending streak survives backup/import, and claims cannot be repeated.
+const pendingGame=structuredClone(camp);
+startGamble(pendingGame.profile,10);
+for(let n=0;n<3;n++)gamblerRoll(pendingGame.profile,(()=>{let i=0;return ()=>i++%2===0?0:.99})());
+while(pendingGame.profile.gambler.phase==='active')gamblerDealerRoll(pendingGame.profile,()=>.99);
+assert.equal(pendingGame.profile.gambler.phase,'claim');
+const pendingImport=(await decodeBackup(await encodeBackup(JSON.stringify(pendingGame)))).data;
+assert.deepEqual(pendingImport.profile.gambler,pendingGame.profile.gambler);
+claimGamble(pendingImport.profile,catalog);
+const claimedImport=(await decodeBackup(await encodeBackup(JSON.stringify(pendingImport)))).data;
+const goldAfter=claimedImport.profile.gold;
+claimGamble(claimedImport.profile,catalog);
+assert.equal(claimedImport.profile.gold,goldAfter);
+console.log('Pending streak and claimed rewards survive import without double payout');

@@ -1170,3 +1170,41 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #puzzle-reward {color:var(--gold)}
 .puzzle-controls {display:flex;flex-wrap:wrap;gap:6px}
 .puzzle-controls button {min-height:44px;flex:1 1 auto;padding:6px}
+
+/* Nathan's cabin: the felt arena is the focus, with distinct player/dealer dice. */
+#gambler-room {max-width:560px;margin:auto}
+#gambler-room [hidden]{display:none!important}
+.gambler-prize {padding:9px;border:2px solid #83694a;background:#211b24;margin-bottom:8px;display:grid;gap:5px}
+.gambler-prize-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;color:#eecb90;font-size:.8rem}
+.gambler-prize-heading strong {color:#d9b2f6}
+.gambler-prize label {font-size:.8rem;color:#ddd1bc}
+.gambler-prize select {width:100%;min-height:40px;color:#f2e5c7;border:1px solid #977e57;background:#372d28;font:inherit;padding:5px}
+.gambler-prize-preview {display:flex;align-items:center;gap:8px}
+.gambler-prize-preview canvas {width:36px;height:36px;image-rendering:pixelated;flex:none}
+.gambler-prize-preview p {font-size:.82rem;margin:0;line-height:1.35}
+.gambler-card {grid-template-columns:96px 1fr;background:linear-gradient(110deg,#322524,#201c28);border-color:#ad8057;margin-bottom:0;border-bottom:0}
+.gambler-card img {max-height:96px}
+.gambler-totals {grid-template-columns:1fr;gap:0;background:radial-gradient(ellipse at center,#365746,#172e30);padding:8px;min-height:255px}
+.gambler-hand {grid-template-columns:1fr auto;gap:5px;align-items:center;text-align:left;padding:8px 6px}
+.gambler-hand:first-child {border-right:0}
+.gambler-hand b {text-align:right;font-size:1.8rem}
+.gambler-hand b small {font-size:.85rem;color:#b6c0ad}
+.gambler-hand .gambler-dice {grid-column:1/-1;height:61px;gap:14px}
+.gambler-hand>span {grid-column:1/-1;text-align:center;min-height:16px}
+.gambler-hand b span[data-score="bust"] {color:#f18e88}
+.gambler-hand b span[data-score="perfect"] {color:#aef0c4}
+.gambler-die {width:49px;height:49px;padding:6px;gap:4px}
+.gambler-hand.dealer .gambler-die {background:#a95b48;border-color:#592f2c;box-shadow:3px 4px #101a22,inset -3px -3px #723f37}
+.gambler-hand.player .gambler-die {background:#4e8e9a;border-color:#234653;box-shadow:3px 4px #101a22,inset -3px -3px #326370}
+.gambler-die i.pip {background:#f9ebcb}
+.gambler-die.tumble {animation:hall-tumble .48s cubic-bezier(.15,.75,.35,1) both}
+.gambler-die.tumble:nth-child(2){animation-delay:.07s;animation-direction:normal}
+@keyframes hall-tumble {0%{transform:translate(-24px,-24px) rotate(-130deg) scale(.7)}45%{transform:translate(12px,8px) rotate(33deg) scale(1.08)}75%{transform:translate(-3px,-4px) rotate(-8deg)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.gambler-die.tumble{animation:none}}
+.gambler-result {border-block:1px dashed #90aa84;padding:9px 4px;margin:0;min-height:36px;color:#fbe0a2;display:grid;place-items:center;overflow-wrap:anywhere}
+.gambler-actions,.gambler-wagers {gap:8px}
+.gambler-prize-start,#gambler-prize-start {grid-column:1/-1}
+.gambler-claim-actions {display:grid;gap:6px;margin-top:10px;text-align:center;border:1px solid #af8055;padding:8px;background:#251d2d}
+.gambler-claim-actions p {margin:0;color:#ffda90;font-size:.95rem}
+.gambler-claim-actions small {font-size:.8rem;color:#d6b4a6}
+.gambler-claim-actions button {min-height:44px}

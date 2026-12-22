@@ -133,7 +133,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 176</small>
+    <small class="build-version">Web · 177</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -336,30 +336,47 @@
         <div id="party"></div>
       </div>
       <div id="gambler-room" hidden>
+        <div class="gambler-prize" id="gambler-prize-panel">
+          <div class="gambler-prize-heading"><span>THE PRIZE BOARD</span><strong id="gambler-streak">Streak 0 / 5</strong></div>
+          <label for="gambler-prize">Choose your prize</label>
+          <select id="gambler-prize">
+            <option value="gold">Gold Purse</option><option value="forge">Forge Cache · 25g</option>
+            <option value="potion">Alchemist’s Satchel · 60g</option><option value="gear">Adventurer’s Chest · 75g</option>
+            <option value="treasure">Treasure Chest · 150g</option>
+          </select>
+          <div class="gambler-prize-preview"><canvas id="gambler-prize-icon" width="24" height="24"></canvas><p id="gambler-preview"></p></div>
+        </div>
         <section class="gambler-card" aria-label="Nathan">
-          <img src="nathan.webp" loading="lazy" width="144" height="144" alt="Nathan at his candlelit dice table, wearing his glasses and knit cap">
-          <div><strong>Nathan</strong><small>Dice dealer</small><p>“Pull up a chair. Closest to 21 without going over wins.”</p></div>
+          <img src="nathan.webp" loading="lazy" width="144" height="144" alt="Nathan in his candlelit cabin">
+          <div><strong>Nathan</strong><p id="gambler-dialogue">Pull up a chair. Closest to 21 without going over wins.</p></div>
         </section>
         <div class="gambler-table">
           <div class="gambler-totals">
-            <div class="gambler-hand"><strong>You</strong><b id="gambler-player-total">0</b><div class="gambler-dice" id="gambler-player-dice" aria-label="Your latest dice"></div><span id="gambler-player-rolls">No rolls</span></div>
-            <div class="gambler-hand"><strong>Nathan</strong><b id="gambler-dealer-total">0</b><div class="gambler-dice" id="gambler-dealer-dice" aria-label="Nathan’s latest dice"></div><span id="gambler-dealer-rolls">No rolls</span></div>
+            <div class="gambler-hand dealer"><strong>Nathan</strong><b><span id="gambler-dealer-total">0</span><small> / 21</small></b><div class="gambler-dice" id="gambler-dealer-dice" aria-label="Nathan’s latest dice"></div><span id="gambler-dealer-rolls">No rolls</span></div>
+            <div id="gambler-result" class="gambler-result" role="status"></div>
+            <div class="gambler-hand player"><strong>Your hero</strong><b><span id="gambler-player-total">0</span><small> / 21</small></b><div class="gambler-dice" id="gambler-player-dice" aria-label="Your latest dice"></div><span id="gambler-player-rolls">No rolls</span></div>
           </div>
         </div>
-        <p id="gambler-result" class="gambler-result" role="status"></p>
         <div id="gambler-wagers" class="gambler-wagers" role="group" aria-label="Choose a wager">
-          <button type="button" data-gambler-wager="10">Wager 10g</button>
-          <button type="button" data-gambler-wager="25">Wager 25g</button>
-          <button type="button" data-gambler-wager="50">Wager 50g</button>
+          <button type="button" id="gambler-wager-10">Play 10g</button>
+          <button type="button" id="gambler-wager-25">Play 25g</button>
+          <button type="button" id="gambler-wager-50">Play 50g</button>
+          <button type="button" id="gambler-prize-start" class="primary" hidden>Play</button>
         </div>
-        <div class="gambler-actions" role="group" aria-label="Play blackjack">
-          <button type="button" id="gambler-roll" class="primary">Roll two dice</button>
+        <div id="gambler-actions" class="gambler-actions" role="group" aria-label="Play dice">
           <button type="button" id="gambler-stand" class="quiet">Stand</button>
+          <button type="button" id="gambler-roll" class="primary">Roll 2 dice</button>
+        </div>
+        <div id="gambler-claim-actions" class="gambler-claim-actions" hidden>
+          <p id="gambler-pending"></p>
+          <button type="button" id="gambler-claim" class="primary">Claim rewards</button>
+          <button type="button" id="gambler-continue" class="quiet">Challenge Nathan again</button>
+          <small id="gambler-risk">No additional entry fee. A loss forfeits unclaimed prizes.</small>
         </div>
         <details class="gambler-payouts">
-          <summary>Rules &amp; payouts</summary>
-          <p>Each roll adds two six-sided dice. Nathan reveals his opening pair, then stands on 17 or more. Go over 21 and you bust. A win returns twice your wager. Ties return the wager; losses lose it.</p>
-          <p>Stakes: 10g / 25g / 50g. Winning profit: 10g / 25g / 50g.</p>
+          <summary>Rules &amp; prize odds</summary>
+          <p>Start at zero. Roll two fair six-sided dice, then stand when satisfied. At 21 you stand automatically. Nathan rolls until he matches or exceeds your score. Over 21 busts. On a first-round tie your entry fee is refunded; a streak tie preserves the pending prize. Every win adds one prize bundle, and every winning 21 adds one bonus scrap. Claim at any win or challenge again for free; a loss forfeits the pending prize. Five wins ends the streak.</p>
+          <p>Gear prizes suit the hero who entered and never include K.A.R.L. or Legendary gear. Five Treasure Chest wins award one of four exclusive Epic items (equal odds). All stakes use earned game gold. With a first-round strategy of standing at 16 or higher, simulated odds were about 39% wins, 11% ties and 50% losses; your choices change these odds.</p>
         </details>
       </div>
       <div id="skills-room" hidden>
@@ -499,7 +516,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 176</small>
+    <small class="build-version">Web · 177</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">

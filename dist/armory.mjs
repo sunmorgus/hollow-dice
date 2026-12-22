@@ -1,5 +1,5 @@
 import {expandGear,elements} from './equipment.mjs';
-import {normalizeGamblerDice} from './gambler.mjs';
+import {defaultGambler} from './gambler.mjs';
 // Camp progression, companions, and potion recipes.
 // IDs are permanent save keys. Each class can use the same owned item independently.
 export const slots = ['Weapon','Armor','Helm','Ring','Secondary'];
@@ -401,6 +401,16 @@ karl.bonus.siphon=1;
 karl.description+=' · '+traits.Weapon[1];
 supers.push(karl.id);
 
+// Nathan's unique Epic prizes are not included in dungeon/stock pools.
+for(const [id,slot,name,bonus,shape,palette,detail] of [
+  ['loaded-dice','Ring','Loaded Dice',{critChance:10,crit:3},'might','violet','dice'],
+  ['fortunes-favor','Ring','Fortune’s Favor',{accuracy:7,chestGold:8},'precision','jade','coin'],
+  ['lucky-coin','Ring','Lucky Coin',{chestGold:14},'might','sun','coin'],
+  ['high-roller','Armor','High Roller’s Vest',{health:14,defense:8},'scale','copper','guard']
+]){
+  design(id+'-3',slot,name,400,bonus,null,shape,palette,detail);
+  Object.assign(catalog[id+'-3'],{base:id,tier:3,gamblerExclusive:true});
+}
 // Slot-specific affixes are deterministic by rarity, including existing owned designs.
 export const equipmentProcs={
   Weapon:{key:'weaponSurge',chance:[5,7,9,11,13,15],amount:.15,duration:3},
@@ -807,19 +817,7 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const {xp,ranks,masterSkill}=saved?.mastery?.[owner]??{};
     mastery[owner]={xp:Number.isSafeInteger(xp) && xp>=0 ? xp : 0,ranks:masteryRanks(owner,ranks),masterSkill:advancedUnlocked(owner,ranks,masterSkill)};
   }
-  const gambler = saved?.gambler && typeof saved.gambler === 'object'
-    ? {phase:saved.gambler.phase==='active'||saved.gambler.phase==='settled' ? saved.gambler.phase : 'ready',
-      roundId:Number.isSafeInteger(saved.gambler.roundId)&&saved.gambler.roundId>=0?saved.gambler.roundId:0,
-      wager:Number.isSafeInteger(saved.gambler.wager)&&saved.gambler.wager>0?saved.gambler.wager:0,
-      playerRolls:Array.isArray(saved.gambler.playerRolls)?saved.gambler.playerRolls.filter(Number.isSafeInteger):[],
-      dealerRolls:Array.isArray(saved.gambler.dealerRolls)?saved.gambler.dealerRolls.filter(Number.isSafeInteger):[],
-      playerTotal:Number.isSafeInteger(saved.gambler.playerTotal)&&saved.gambler.playerTotal>=0?saved.gambler.playerTotal:0,
-      dealerTotal:Number.isSafeInteger(saved.gambler.dealerTotal)&&saved.gambler.dealerTotal>=0?saved.gambler.dealerTotal:0,
-      outcome:typeof saved.gambler.outcome==='string'?saved.gambler.outcome:'',
-      payout:Number.isSafeInteger(saved.gambler.payout)&&saved.gambler.payout>=0?saved.gambler.payout:0}
-    : {phase:'ready',roundId:0,wager:0,playerRolls:[],dealerRolls:[],playerTotal:0,dealerTotal:0,outcome:'',payout:0};
-  gambler.playerDice=normalizeGamblerDice(gambler.playerRolls,saved?.gambler?.playerDice);
-  gambler.dealerDice=normalizeGamblerDice(gambler.dealerRolls,saved?.gambler?.dealerDice);
+  const gambler=defaultGambler(saved);
   const profile = {version:3,training:petProgress(saved?.training),mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts,gambler};
   // The old claim flag was also set for legitimate owners. Never delete on load.
   if (copies['wayfarer-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {

@@ -23,7 +23,7 @@ assert.equal(salvageCommons(p).count,318);
 assert.equal(salvageCommons(p).gold,0);
 const restored=readProfile(JSON.parse(JSON.stringify(p)));
 assert.equal(restored.gold,5740);
-assert.equal(restored.owned.length,1540);
+assert.equal(restored.owned.length,1544);
 assert.equal(restored.commonsFirst,true);
 assert.deepEqual(restored.loadouts,JSON.parse(before).loadouts);
 assert.deepEqual(restored.stock,p.stock);

@@ -1170,9 +1170,10 @@ assert(!ui['puzzle-dialog'].open&&ui.shop.open);
 console.log('Puzzle dialog manual inputs, hint, reload, Auto Roll toggle and offline workshop reward passed');
 
 // Nathan's room keeps an in-progress game intact while navigating and after reload.
-const {startGamble}=await import('../dist/gambler.mjs');
+const {startGamble,gamblerRoll}=await import('../dist/gambler.mjs');
 const nathanProfile=readProfile({gold:100,lastClass:'knight'});
 startGamble(nathanProfile,10,()=>.2);
+gamblerRoll(nathanProfile,()=>.2);
 saved={camp:true,run:null,profile:nathanProfile};
 ui=await reload();
 ui['visit-gambler'].click();
@@ -1188,6 +1189,8 @@ ui['visit-gambler'].click();
 assert.equal(ui['gambler-player-dice'].children.length,2);
 assert.equal(saved.profile.gold,90);
 ui['gambler-stand'].click();
-assert.equal(saved.profile.gambler.phase,'settled');
+assert.equal(saved.profile.gambler.turn,'dealer');
 assert(ui['gambler-roll'].disabled);
+const dealerTimer=[...pending].at(-1);pending.delete(dealerTimer);dealerTimer();
+assert(saved.profile.gambler.dealerTotal>0);
 console.log('Nathan room, exact dice display, round persistence and settlement passed');
