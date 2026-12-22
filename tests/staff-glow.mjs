@@ -19,6 +19,10 @@ assert.deepEqual(glow(1,0),glow(1,0));
 assert.notDeepEqual(glow(1,0),glow(1,.86));
 assert.deepEqual(glow(1,0).at(-1).slice(1),[58,26,4,2]);
 assert.deepEqual(glow(-1,0).at(-1).slice(1),[14,26,4,2]);
+assert(glow(1,0).every(([color])=>{
+  const [red,green,blue]=[1,3,5].map(index=>parseInt(color.slice(index,index+2),16));
+  return blue>red&&blue>green;
+}),'Druid gem glow stays blue');
 for(const id of ['druid','necromancer']){
   const base=recorder();
   drawCampsite({getContext:()=>base},id,'husky');

@@ -372,7 +372,8 @@ function greet(id,context) {
   if (!reminder) lineIndex[context] = index+1;
 }
 
-const formatStat = (stat,value) => stat === 'accuracy' ? `${value}%` : String(value);
+const formatStat = (stat,value) => stat === 'accuracy' ? `${value}%`
+  : stat === 'attack' ? String(Math.round(value)) : String(value);
 
 const gearGlyphs = {attack:'⚔',health:'\ue005',accuracy:'\ue006',defense:'⛨'};
 
@@ -986,7 +987,7 @@ function chooseClass() {
     const perks = classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks,profile.mastery[id].masterSkill);
     const base = startingStats(id,perks);
     const skill = skillStats(id,perks);
-    stats.textContent = `${base.attack} ATK · ${base.health} HP · ${base.accuracy}% ACC`;
+    stats.textContent = `${formatStat('attack',base.attack)} ATK · ${base.health} HP · ${base.accuracy}% ACC`;
     action.textContent = skill.name+' · '+skill.reward;
     action.style.color = skill.color;
   }
@@ -1189,11 +1190,89 @@ function renderGamblerDice(side,state,animate=false) {
 let gamblerChoice='gold', pendingDealer=null, gamblerRolling=null, nathanVisit=-1;
 const nathanGreetings=[
   'Built this cabin myself. Mum’s greenhouse is next on the damn list.',
-  'Mum always says I have a green thumb. Shame the hair doesn’t grow like the plants.',
-  'My hairline? Two arches. That’s fine craftsmanship, thank you very much.',
-  'Been planting all morning. Pull up a chair and let’s roll some damn dice.',
-  'Natalie grows the herbs, I build the planters. Someone has to do the heavy lifting!'
+  'Mum’s got the green thumb. Mine’s mostly calluses and splinters. Hell of a trade.',
+  'Hairline’s got two arches. That’s fine craftsmanship, you damn philistine.',
+  'Been planting all morning; now I’m ready to lose money on dice. Beautiful.',
+  'If Natalie asks, these herbs are for the garden. The wager’s none of her damn business.',
+  'I built the table from salvaged oak. One leg’s crooked as hell, but so are these dice.',
+  'This cabin’s my pride and joy. That roof took three tries and a whole lot of swearing.',
+  'A good planter needs straight boards. A good gambler needs a lucky bastard of a roll.',
+  'Dirt under my nails and a questionable betting strategy. Welcome to the cabin.',
+  'Don’t tell Mum I’m gambling. She’ll make me weed the greenhouse till winter.',
+  'The dice aren’t loaded. They’re just little plastic bastards with no respect.',
+  'Rain ruined my seedlings. If these dice screw me too, I’m burning the damn table.',
+  'Natalie’s herbs cure everything, they say. There’s no cure for a bad roll, unfortunately.',
+  'I can build a bench, a greenhouse, a whole damn cabin. Can’t build a winning streak.',
+  'Grab a chair. It’s sturdy-ish. I built it after three ciders and one hell of a splinter.',
+  'Every board in here has a story. Most involve me swearing at a saw.'
 ];
+const nathanDialogue={
+  player:[
+    'Your roll. Don’t screw it up; this pot’s growing on me.',
+    'Come on, the dice won’t roll themselves, and I’ve got damn weeds to pull.',
+    'Roll, stand, pray. Same as building a greenhouse in a storm.',
+    'You’re up. Let’s see if fortune’s finally done being a bastard.',
+    'No pressure, but that wager’s sitting there looking awfully vulnerable.',
+    'Go on then. Make a choice before my coffee goes cold.'
+  ],
+  close:[
+    'Damn, that’s close to 21. What’ll it be: brave or busted?',
+    'One bad roll and this whole hand goes straight to shit.',
+    'That’s a dangerous total. I’d say stand, but I’m a terrible influence.',
+    'You sure? Those dice are vicious little bastards.',
+    'Hold steady. Next roll could make you a legend or a cautionary tale.'
+  ],
+  dealer:[
+    'My turn. Let’s see whether these dice are rotten little bastards.',
+    'All right, let’s see if fortune’s less of a bastard to me.',
+    'I built that dice tray; let’s make it earn its damn keep.',
+    'Hold your breath. I hate giving these dice control.',
+    'Come on, Nathan. Don’t make a complete ass of yourself in front of the guests.'
+  ],
+  win:[
+    'Damn, well played. Your prize is waiting.',
+    'You got me this time, you lucky bastard. Claim the goods before I change my mind.',
+    'Well, shit. That’s a clean win. Respect.',
+    'You earned that one. Try not to spend it all on questionable dice.',
+    'Look at that, you’re better at this than my lousy luck. Take your winnings.',
+    'Fine hand. I’m not even mad—well, maybe a little.'
+  ],
+  perfect:[
+    'Perfect 21? Well, shit. You couldn’t have built a better hand.',
+    'Twenty-one on the nose. That’s damn fine rolling.',
+    'A perfect 21! You lucky, magnificent bastard. Prize is yours.'
+  ],
+  tie:[
+    'A tie? Damn dice won’t even pick a side. Your prize stays.',
+    'Even again. This game’s got the guts to bore us both.',
+    'Push. No winner, no loser, and no damn reason to gloat.',
+    'Tied. At least the dice couldn’t screw either of us this time.',
+    'A draw. Let’s call it a strategic pause, not a curse upon our luck.'
+  ],
+  bust:[
+    'Shit, over 21. That’s the round.',
+    'Over 21. Those dice are ruthless little bastards.',
+    'Ah, busted. The table wins again, the smug wooden bastard.',
+    'Too many pips. Happens to the best of us—and to me twice a day.'
+  ],
+  loss:[
+    'Ah, hell. The dice took your stake. They’re cruel little bastards.',
+    'That’s the round. The house wins; the house is also a man in a shed, so… sorry.',
+    'Bad luck. I’d blame the dice, but I built this table and they’re innocent for once.',
+    'Lost this one. Shit happens; I’ll put the kettle on.'
+  ],
+  claimed:[
+    'Enjoy the spoils. I’ve got some damn planters to finish.',
+    'Good. Get that prize out of my sight before I try to win it back.',
+    'All claimed? Great. Now I can stop pretending this table likes me.',
+    'Take your winnings. I’ll be swearing at the fence if you need me.'
+  ]
+};
+function nathanLine(lines,state){
+  const score=(state?.playerTotal??0)+(state?.dealerTotal??0);
+  const seed=Math.max(0,nathanVisit)*11+(state?.roundId??0)+(state?.streak??0)+score;
+  return lines[seed%lines.length];
+}
 function prizeArt(canvas,prize){
   const id=({gold:'tithe',forge:'iron',potion:'brew',gear:'knight-iron',treasure:'high-roller-3'})[prize];
   canvas.width=canvas.height=prize==='potion'?16:24;
@@ -1309,16 +1388,16 @@ function renderGambler(animatedSide=null) {
   byId('gambler-continue').hidden=state.streak>=MAX_STREAK;
   byId('gambler-risk').hidden=state.streak>=MAX_STREAK;
   byId('gambler-pending').textContent=pending?'Claim now: '+prizePreview(state,prize):'';
-  let message='Choose a prize and entry fee.', line=nathanGreetings[nathanVisit%nathanGreetings.length];
+  let message='Choose a prize and entry fee.', line=nathanLine(nathanGreetings,state);
   if(active){
-    if(dealer){message='Nathan’s turn';line='Alright, my damn turn. Let’s see what these dice can do.'}
-    else {const safe=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i+j+2)).flat().filter(sum=>state.playerTotal+sum<=21).length;message=state.wager+'g entry · Your turn · '+Math.round(safe/36*100)+'% safe roll';line=state.playerTotal>=18?'Damn, that’s close to 21. What’ll it be?':'Roll when you’re ready. These dice aren’t going to plant themselves.'}
+    if(dealer){message='Nathan’s turn';line=nathanLine(nathanDialogue.dealer,state)}
+    else {const safe=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i+j+2)).flat().filter(sum=>state.playerTotal+sum<=21).length;message=state.wager+'g entry · Your turn · '+Math.round(safe/36*100)+'% safe roll';line=nathanLine(state.playerTotal>=18?nathanDialogue.close:nathanDialogue.player,state)}
   }else if(pending){
     message=state.outcome==='Push'?'Tie · Prize preserved':'Victory!'+(state.playerTotal===21?' Perfect 21!':'');
-    line=state.outcome==='Push'?'Even odds this time. Your prize stays on the table.':'Damn, well played! Your prize is waiting.';
+    line=state.outcome==='Push'?nathanLine(nathanDialogue.tie,state):nathanLine(state.playerTotal===21?nathanDialogue.perfect:nathanDialogue.win,state);
   }else if(state.phase==='settled'){
     message=state.outcome==='Claimed'?'Claimed: '+state.rewardText:state.outcome==='Push'?'Tie · Entry returned':state.payout>0?state.outcome+' · '+state.payout+'g returned':state.outcome+' · Entry lost';
-    line=state.outcome==='Claimed'?'Enjoy your spoils. I’ve got some planters to build.':state.outcome==='Push'?'A tie. Here’s your entry back.':state.outcome==='Bust'?'Shit, over 21. That’s the round.':'The dice have spoken.';
+    line=state.outcome==='Claimed'?nathanLine(nathanDialogue.claimed,state):state.outcome==='Push'?nathanLine(nathanDialogue.tie,state):state.outcome==='Bust'?nathanLine(nathanDialogue.bust,state):nathanLine(nathanDialogue.loss,state);
   }
   byId('gambler-result').textContent=message;
   byId('gambler-dialogue').textContent=line;
@@ -1720,7 +1799,7 @@ function renderArmory(message = '') {
   const skill = skillStats(selectedClass,perks);
   byId('scrap').textContent=profile.scrap+' scrap';
   byId('wallet').textContent = profile.gold+' gold';
-  byId('camp-stats').textContent = `${stats.attack} ATK · ${stats.health} HP · ${stats.defense} DEF · ${stats.accuracy}% ACC`;
+  byId('camp-stats').textContent = `${formatStat('attack',stats.attack)} ATK · ${stats.health} HP · ${stats.defense} DEF · ${stats.accuracy}% ACC`;
   byId('camp-skill').textContent = skill.name+' · '+skill.reward;
   byId('camp-skill').style.color = skill.color;
   const inventory=tab==='inventory';
@@ -2149,8 +2228,8 @@ function showRoute(){
   const preview=startRun(0,selectedClass,profile,chosenFloor(),{});
   const stats=heroStats(preview);
   byId('route-prep').textContent=chosenFloor()===1
-    ? 'Start fresh · '+Math.round(stats.attack*10)/10+' ATK · '+preview.maxHp+' HP'
-    : 'Prepared · '+Math.round(stats.attack*10)/10+' ATK · '+preview.hp+'/'+preview.maxHp+' HP · '+preview.defense+' shield · '+preview.mats+' mats';
+    ? 'Start fresh · '+formatStat('attack',stats.attack)+' ATK · '+preview.maxHp+' HP'
+    : 'Prepared · '+formatStat('attack',stats.attack)+' ATK · '+preview.hp+'/'+preview.maxHp+' HP · '+preview.defense+' shield · '+preview.mats+' mats';
 }
 byId('normal').addEventListener('click',()=>{nightMode=false;showRoute();});
 byId('nightmare').addEventListener('click',()=>{if(!nightmareUnlocked(selectedClass))return;nightMode=true;showRoute();});

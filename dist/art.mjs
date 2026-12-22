@@ -1139,8 +1139,8 @@ export function drawDruidGemGlow(ctx,left,top,scale,facing,elapsed=0) {
   const centerY=top+4*scale;
   const radius=5+Math.round(pulse*3);
   const alpha=n=>Math.round(n).toString(16).padStart(2,'0');
-  for (const [r,color] of [[radius,'#57dc7b'+alpha(12+pulse*14)],
-    [radius-2,'#98f6a1'+alpha(19+pulse*20)]]) {
+  for (const [r,color] of [[radius,'#3b82f6'+alpha(12+pulse*14)],
+    [radius-2,'#7dd3fc'+alpha(19+pulse*20)]]) {
     for(let y=-r;y<=r;y++){
       const w=Math.round(Math.sqrt(r*r-y*y));
       ctx.fillStyle=color;
@@ -1148,7 +1148,7 @@ export function drawDruidGemGlow(ctx,left,top,scale,facing,elapsed=0) {
     }
   }
   // Bright core stays the size of the gem rather than lighting the whole hero.
-  ctx.fillStyle=pulse>.65?'#e9ffd1':'#bdf8ac';
+  ctx.fillStyle=pulse>.65?'#eaf6ff':'#b8e0ff';
   ctx.fillRect(Math.round(left+(facing<0?2:24)*scale),Math.round(top+3*scale),2*scale,scale);
 }
 const spriteImages = new Map();

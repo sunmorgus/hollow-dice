@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readProfile,bank} from '../dist/armory.mjs';
-import {startRun,snapshot,restore,workshopPlan,generate} from '../dist/game.mjs';
+import {startRun,snapshot,restore,workshopPlan,generate,heroStats} from '../dist/game.mjs';
 import {createPuzzle,beginPuzzle,puzzleReward} from '../dist/puzzles.mjs';
 
 // Load the real UI with a small in-memory DOM. No gameplay clock runs here.
@@ -1171,6 +1171,17 @@ console.log('Puzzle dialog manual inputs, hint, reload, Auto Roll toggle and off
 
 // Nathan's room keeps an in-progress game intact while navigating and after reload.
 const {startGamble,gamblerRoll}=await import('../dist/gambler.mjs');
+const fractionalRun=startRun(57,'knight');
+fractionalRun.munchieAttacks=5;
+const fractionalAttack=heroStats(fractionalRun).attack;
+assert(!Number.isInteger(fractionalAttack));
+saved={camp:false,run:snapshot(fractionalRun),profile:readProfile({lastClass:'knight'})};
+ui=await reload();
+ui.gear.click();
+assert.equal(ui['gear-stats'].children[1].textContent,String(Math.round(fractionalAttack)));
+assert.doesNotMatch(ui['gear-stats'].children[1].textContent,/\./);
+console.log('Fractional attack bonuses display as whole numbers');
+
 const nathanProfile=readProfile({gold:100,lastClass:'knight'});
 startGamble(nathanProfile,10,()=>.2);
 gamblerRoll(nathanProfile,()=>.2);
@@ -1182,8 +1193,12 @@ assert.match(ui['camp-title'].textContent,/Nathan/);
 assert.equal(ui['gambler-player-dice'].children.length,2);
 assert.equal(ui['gambler-player-dice'].children[0].children.filter(p=>p.className==='pip').length,2);
 assert.equal(ui['gambler-player-total'].textContent,'4');
+const firstNathanLine=ui['gambler-dialogue'].textContent;
 ui['camp-back'].click();
 assert(ui['gambler-room'].hidden);
+ui['visit-gambler'].click();
+assert.notEqual(ui['gambler-dialogue'].textContent,firstNathanLine);
+ui['camp-back'].click();
 ui=await reload();
 ui['visit-gambler'].click();
 assert.equal(ui['gambler-player-dice'].children.length,2);
