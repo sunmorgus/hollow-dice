@@ -1189,83 +1189,83 @@ function renderGamblerDice(side,state,animate=false) {
 }
 let gamblerChoice='gold', pendingDealer=null, gamblerRolling=null, nathanVisit=-1;
 const nathanGreetings=[
-  'Built this cabin myself. Mum’s greenhouse is next on the damn list.',
-  'Mum’s got the green thumb. Mine’s mostly calluses and splinters. Hell of a trade.',
-  'Hairline’s got two arches. That’s fine craftsmanship, you damn philistine.',
-  'Been planting all morning; now I’m ready to lose money on dice. Beautiful.',
-  'If Natalie asks, these herbs are for the garden. The wager’s none of her damn business.',
-  'I built the table from salvaged oak. One leg’s crooked as hell, but so are these dice.',
-  'This cabin’s my pride and joy. That roof took three tries and a whole lot of swearing.',
-  'A good planter needs straight boards. A good gambler needs a lucky bastard of a roll.',
-  'Dirt under my nails and a questionable betting strategy. Welcome to the cabin.',
-  'Don’t tell Mum I’m gambling. She’ll make me weed the greenhouse till winter.',
-  'The dice aren’t loaded. They’re just little plastic bastards with no respect.',
-  'Rain ruined my seedlings. If these dice screw me too, I’m burning the damn table.',
-  'Natalie’s herbs cure everything, they say. There’s no cure for a bad roll, unfortunately.',
-  'I can build a bench, a greenhouse, a whole damn cabin. Can’t build a winning streak.',
-  'Grab a chair. It’s sturdy-ish. I built it after three ciders and one hell of a splinter.',
-  'Every board in here has a story. Most involve me swearing at a saw.'
+  'Built this damn cabin with my own fucking hands. The roof still leaks like a bastard.',
+  'Mum’s got the green thumb. Mine’s got splinters, dirt, and a fucking hairline that quit early.',
+  'Hairline’s got two arches. That’s craftsmanship, if I say so myself, you cheeky bastard.',
+  'Been planting all morning; now I’m ready to lose money on these shitty dice. Beautiful.',
+  'If Natalie asks, these herbs are for the garden. This fucking wager is none of her business.',
+  'I built the table from salvaged oak. One leg’s crooked as shit, and the dice are worse.',
+  'This cabin’s my pride and joy. That roof took three tries and enough swearing to wake the fucking dead.',
+  'A good planter needs straight boards. A good gambler needs a lucky bastard of a roll. Fuck me, I’m overdue.',
+  'Dirt under my nails, mud on my boots, and a fucking terrible betting strategy. Welcome.',
+  'Don’t tell Mum I’m gambling. She’ll make me weed the greenhouse till fucking winter.',
+  'The dice aren’t loaded. They’re just little plastic bastards with no fucking respect.',
+  'Rain ruined my seedlings. If these dice screw me too, I’m setting the damn table on fire. Probably.',
+  'Natalie’s herbs cure everything, they say. Nothing cures a shit roll, though. I fucking checked.',
+  'I can build a bench, a greenhouse, a whole damn cabin. Can’t build a winning streak for shit.',
+  'Grab a chair. It’s sturdy-ish; built it after three ciders and one hell of a fucking splinter.',
+  'Every board in here has a story. Most involve me swearing at a saw and calling it a useless bastard.'
 ];
 const nathanDialogue={
   player:[
-    'Your roll. Don’t screw it up; this pot’s growing on me.',
+    'Your roll. Don’t fuck it up; this pot’s growing on me.',
     'Come on, the dice won’t roll themselves, and I’ve got damn weeds to pull.',
-    'Roll, stand, pray. Same as building a greenhouse in a storm.',
+    'Roll, stand, pray. Same shit as building a greenhouse in a storm.',
     'You’re up. Let’s see if fortune’s finally done being a bastard.',
-    'No pressure, but that wager’s sitting there looking awfully vulnerable.',
-    'Go on then. Make a choice before my coffee goes cold.'
+    'No pressure, but that wager’s sitting there looking vulnerable as hell.',
+    'Go on then. Make a choice before my fucking coffee goes cold.'
   ],
   close:[
     'Damn, that’s close to 21. What’ll it be: brave or busted?',
     'One bad roll and this whole hand goes straight to shit.',
-    'That’s a dangerous total. I’d say stand, but I’m a terrible influence.',
+    'That’s a dangerous total. I’d say stand, but I’m a terrible fucking influence.',
     'You sure? Those dice are vicious little bastards.',
-    'Hold steady. Next roll could make you a legend or a cautionary tale.'
+    'Hold steady. Next roll could make you a legend or a cautionary fucking tale.'
   ],
   dealer:[
     'My turn. Let’s see whether these dice are rotten little bastards.',
-    'All right, let’s see if fortune’s less of a bastard to me.',
+    'All right, let’s see if fortune’s less of a bastard to me this fucking time.',
     'I built that dice tray; let’s make it earn its damn keep.',
-    'Hold your breath. I hate giving these dice control.',
+    'Hold your breath. I hate giving these fucking dice control.',
     'Come on, Nathan. Don’t make a complete ass of yourself in front of the guests.'
   ],
   win:[
-    'Damn, well played. Your prize is waiting.',
-    'You got me this time, you lucky bastard. Claim the goods before I change my mind.',
-    'Well, shit. That’s a clean win. Respect.',
-    'You earned that one. Try not to spend it all on questionable dice.',
-    'Look at that, you’re better at this than my lousy luck. Take your winnings.',
-    'Fine hand. I’m not even mad—well, maybe a little.'
+    'Damn, well played. Your prize is waiting—take the damn thing.',
+    'You got me this time, you lucky bastard. Claim the goods before I change my fucking mind.',
+    'Well, shit. That’s a clean win. Respect, you smug bastard.',
+    'You earned that one. Try not to spend it all on questionable fucking dice.',
+    'Look at that, you’re better at this than my lousy luck. Take your fucking winnings.',
+    'Fine hand. I’m not even mad—well, maybe a little. Shit, maybe a lot.'
   ],
   perfect:[
-    'Perfect 21? Well, shit. You couldn’t have built a better hand.',
-    'Twenty-one on the nose. That’s damn fine rolling.',
-    'A perfect 21! You lucky, magnificent bastard. Prize is yours.'
+    'Perfect 21? Well, shit. You couldn’t have built a better fucking hand.',
+    'Twenty-one on the nose. That’s damn fine rolling, you lucky bastard.',
+    'A perfect 21! You lucky, magnificent bastard. Take the fucking prize.'
   ],
   tie:[
-    'A tie? Damn dice won’t even pick a side. Your prize stays.',
-    'Even again. This game’s got the guts to bore us both.',
+    'A tie? These damn dice won’t even pick a side. Your prize stays, at least.',
+    'Even again. This game’s got the guts to bore us both. What the hell.',
     'Push. No winner, no loser, and no damn reason to gloat.',
-    'Tied. At least the dice couldn’t screw either of us this time.',
-    'A draw. Let’s call it a strategic pause, not a curse upon our luck.'
+    'Tied. At least the dice couldn’t screw either of us this time, the little shits.',
+    'A draw. Let’s call it a strategic pause, not a fucking curse upon our luck.'
   ],
   bust:[
     'Shit, over 21. That’s the round.',
-    'Over 21. Those dice are ruthless little bastards.',
+    'Over 21. Those dice are ruthless little bastards. Fucking hell.',
     'Ah, busted. The table wins again, the smug wooden bastard.',
-    'Too many pips. Happens to the best of us—and to me twice a day.'
+    'Too many pips. Happens to the best of us—and to me twice a damn day.'
   ],
   loss:[
     'Ah, hell. The dice took your stake. They’re cruel little bastards.',
-    'That’s the round. The house wins; the house is also a man in a shed, so… sorry.',
-    'Bad luck. I’d blame the dice, but I built this table and they’re innocent for once.',
-    'Lost this one. Shit happens; I’ll put the kettle on.'
+    'That’s the round. The house wins; the house is a man in a shed, so… sorry as shit.',
+    'Bad luck. I’d blame the dice, but I built this table and they’re innocent for once. Damn it.',
+    'Lost this one. Shit happens; I’ll put the fucking kettle on.'
   ],
   claimed:[
     'Enjoy the spoils. I’ve got some damn planters to finish.',
-    'Good. Get that prize out of my sight before I try to win it back.',
-    'All claimed? Great. Now I can stop pretending this table likes me.',
-    'Take your winnings. I’ll be swearing at the fence if you need me.'
+    'Good. Get that prize out of my sight before I try to win it back, you lucky bastard.',
+    'All claimed? Great. Now I can stop pretending this fucking table likes me.',
+    'Take your winnings. I’ll be swearing at the fence if you need me. Damn fence.'
   ]
 };
 function nathanLine(lines,state){
