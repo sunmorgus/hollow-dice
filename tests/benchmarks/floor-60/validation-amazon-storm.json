@@ -1,0 +1,1076 @@
+{
+  "engineRevision": "2358304551e9e5039b86fb9304d644b130040812",
+  "sourceHashes": {
+    "tests/floor-60-builds.mjs": "ee06ac4fef8c2c45877cd3cdb300ca1825a4b51109865604306dab203e795564",
+    "dist/armory.mjs": "f01e5c2aa45407c2fcbab5b41242152753c7a6cd0826ad32506b39211da26559",
+    "dist/art.mjs": "40ae4595c6deb2181b06c59a28351d62c36bff6f8510f8032bf5c3af8a3b09d1",
+    "dist/backup-ui.mjs": "8f753cbb2079e4894218b80613063802561af441120880d5e2b984259b7b200d",
+    "dist/backups.mjs": "6e315c02a0f67edcd1d7e85656464e9c1cd9307b18f6598ea2c613dda6c9f147",
+    "dist/bestiary.mjs": "a717466addca10088f3f4e5a0a2e0f0f922e4947ce7426680adf11f27a88394c",
+    "dist/camp.mjs": "821484f9a6fbb2400ef4c01d2b73c265690c150c9f33b2541c35e2e78dcee0e0",
+    "dist/depths.mjs": "f229d61dc18668811fb391ab87d6df3f4c4428d66afd4aa0c493fd8dd26ac437",
+    "dist/equipment.mjs": "018d5219eda7e2fee43317d3dde1270f62e726349349aec92f850a16dc7d33a9",
+    "dist/gambler.mjs": "74452f9d51c31a83d208233301c87b31d1d78514c7131409a537a6074eabdf40",
+    "dist/game.mjs": "0deb5a129c2009e4f8ba7aca0ec89e98694fc72372943ba67e1b7b1e41010d3b",
+    "dist/install.mjs": "6588c1bed4a6bc34e9e36c8a487ca4d190606615f220bb1a2f84629e1dba75e7",
+    "dist/item-art.mjs": "1134e26f689e2b7312edbe44af10fa397d3309bccc96943db7da78acd55829ac",
+    "dist/live-activity.mjs": "b82c5b4f9e717c4c4695da4f41919a1518b9bae14d7018da0b68ba6cf762bba3",
+    "dist/puzzles.mjs": "70acfa069504c980fb17600beade3e8440c6367fda142293f71882f25f7500a8",
+    "dist/src/config/class-stats.mjs": "7e246dd34fe69c73c0eec7d6dcf901192928b798d4389feece274bf2912fa068",
+    "dist/src/config/corpse-skills.mjs": "7fc83081cbbfdc3862a46d2fbbd607c227909a9d5d105d5aa3ad75d669549601",
+    "dist/src/config/floor-milestones.mjs": "596aaee2e6453f66d1122667d095b95e65c586ddf4076ebe0aa8c30a9dd4b98f",
+    "dist/src/config/loot-drop-tables.mjs": "908fdb18d346db871c6f54fec92824949aede7e0a114a43882dae511bf33c898",
+    "dist/src/config/rarity-multipliers.mjs": "8840e949e53e281442508c39544b5f56951929a8293120d6a22804b574a5e127",
+    "dist/ui.mjs": "bb89a83a0c00024385db93f8c037eae608be687b787080a5a843289f09cb2ab7"
+  },
+  "config": {
+    "startFloor": 1,
+    "stopFloor": 61,
+    "enhancement": 10,
+    "mastery": [
+      3,
+      3
+    ],
+    "masterSkill": true,
+    "petRank": 3,
+    "startingPotions": 0,
+    "autoRoll": true,
+    "autoPotion": true,
+    "workshop": "workshopPlan"
+  },
+  "first": 20001,
+  "count": 100,
+  "results": [
+    {
+      "name": "amazon-storm",
+      "owner": "amazon",
+      "pet": "demon",
+      "loadout": {
+        "Weapon": "gale-5",
+        "Armor": "bastion-5",
+        "Helm": "hawk-5",
+        "Ring": "haste-5",
+        "Secondary": "quiver-venom-5"
+      },
+      "copies": {
+        "gale-5": 1,
+        "bastion-5": 1,
+        "hawk-5": 1,
+        "haste-5": 1,
+        "quiver-venom-5": 1
+      },
+      "clears": 100,
+      "count": 100,
+      "rate": 1,
+      "ci95": [
+        0.9630051925239981,
+        0.9999999999999999
+      ],
+      "reached60": 100,
+      "meanFloor": 61,
+      "meanClearSeconds": 3598.367333333332,
+      "runs": [
+        {
+          "seed": 20001,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3548.7166666666667,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 301,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20002,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3496.233333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 209,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20003,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3529.766666666667,
+          "hp": 173,
+          "maxHp": 173,
+          "shield": 293,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20004,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3627.8166666666666,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 265,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20005,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3571.9333333333334,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 314,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20006,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3755.3333333333335,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 303,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20007,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3535.133333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 298,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20008,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3395.5666666666666,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 180,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20009,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3448.3166666666666,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 317,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20010,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3618.133333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 255,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20011,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3551.9166666666665,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 281,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20012,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3500.85,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 157,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20013,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3677.016666666667,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 269,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20014,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3703.75,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 310,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20015,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3503.8333333333335,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 291,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20016,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3636.766666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 333,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20017,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3556.5833333333335,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 133,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20018,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3757.516666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 185,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20019,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3611.6833333333334,
+          "hp": 173,
+          "maxHp": 173,
+          "shield": 234,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20020,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3733.133333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 307,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20021,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3696.3166666666666,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 322,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20022,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3574.9166666666665,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 333,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20023,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3599.9166666666665,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 297,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20024,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3724.883333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 199,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20025,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3650.516666666667,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 78,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20026,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3594.5333333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 224,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20027,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3648.233333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 229,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20028,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3558.7166666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 299,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20029,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3587.883333333333,
+          "hp": 148,
+          "maxHp": 165,
+          "shield": 126,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20030,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3579.35,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 274,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20031,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3560.6666666666665,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 206,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20032,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3525.6666666666665,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 162,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20033,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3483.983333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 199,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20034,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3639.8,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 288,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20035,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3548.483333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 223,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20036,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3635.75,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 282,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20037,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3657.9666666666667,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 67,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20038,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3714.0833333333335,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 253,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20039,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3623.383333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 271,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20040,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3495.3333333333335,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 217,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20041,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3575.15,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 287,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20042,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3587.15,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 139,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20043,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3623.983333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 333,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20044,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3512.1,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 265,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20045,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3553.116666666667,
+          "hp": 157,
+          "maxHp": 165,
+          "shield": 307,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20046,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3681,
+          "hp": 148,
+          "maxHp": 165,
+          "shield": 211,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20047,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3755.233333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 246,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20048,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3600.733333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 242,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20049,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3692.366666666667,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 15,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20050,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3634.7833333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 263,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20051,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3752.983333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 283,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20052,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3531.85,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 64,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20053,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3535.116666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 224,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20054,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3580.366666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 138,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20055,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3467.2166666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 227,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20056,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3649.05,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 299,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20057,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3675.4666666666667,
+          "hp": 157,
+          "maxHp": 165,
+          "shield": 241,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20058,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3578.1666666666665,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 283,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20059,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3692.1833333333334,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 317,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20060,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3698.983333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 207,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20061,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3708.133333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 333,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20062,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3477.2166666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 247,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20063,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3598.9333333333334,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 199,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20064,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3613.383333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 274,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20065,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3545.0833333333335,
+          "hp": 173,
+          "maxHp": 173,
+          "shield": 294,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20066,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3606.95,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 206,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20067,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3491.866666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 295,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20068,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3637.866666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 290,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20069,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3466.366666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 169,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20070,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3648.766666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 147,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20071,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3714.1,
+          "hp": 173,
+          "maxHp": 173,
+          "shield": 315,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20072,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3464.7833333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 232,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20073,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3490.616666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 240,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20074,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3500.016666666667,
+          "hp": 150,
+          "maxHp": 165,
+          "shield": 216,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20075,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3614.4166666666665,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 289,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20076,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3656.0833333333335,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 239,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20077,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3557.7166666666667,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 263,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20078,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3551.8,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 242,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20079,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3631.6,
+          "hp": 149,
+          "maxHp": 149,
+          "shield": 204,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20080,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3440.383333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 264,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20081,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3785.6,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 236,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20082,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3709.983333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 263,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20083,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3582.7166666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 274,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20084,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3693.616666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 277,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20085,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3631.7,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 329,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20086,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3508.983333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 277,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20087,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3541.7833333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 235,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20088,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3504.1,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 254,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20089,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3560.516666666667,
+          "hp": 141,
+          "maxHp": 157,
+          "shield": 248,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20090,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3551.8333333333335,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 316,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20091,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3573.1833333333334,
+          "hp": 173,
+          "maxHp": 173,
+          "shield": 195,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20092,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3535.55,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 255,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20093,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3675.25,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 184,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20094,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3640.55,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 313,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20095,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3543.2833333333333,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 190,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20096,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3654.3166666666666,
+          "hp": 148,
+          "maxHp": 165,
+          "shield": 309,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20097,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3520.8166666666666,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 300,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20098,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3727.616666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 291,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20099,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3607.35,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 274,
+          "defeatedBy": null
+        },
+        {
+          "seed": 20100,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3634.516666666667,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 239,
+          "defeatedBy": null
+        }
+      ]
+    }
+  ]
+}

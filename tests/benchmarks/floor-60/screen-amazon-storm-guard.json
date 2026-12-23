@@ -1,0 +1,196 @@
+{
+  "engineRevision": "2358304551e9e5039b86fb9304d644b130040812",
+  "sourceHashes": {
+    "tests/floor-60-builds.mjs": "ee06ac4fef8c2c45877cd3cdb300ca1825a4b51109865604306dab203e795564",
+    "dist/armory.mjs": "f01e5c2aa45407c2fcbab5b41242152753c7a6cd0826ad32506b39211da26559",
+    "dist/art.mjs": "40ae4595c6deb2181b06c59a28351d62c36bff6f8510f8032bf5c3af8a3b09d1",
+    "dist/backup-ui.mjs": "8f753cbb2079e4894218b80613063802561af441120880d5e2b984259b7b200d",
+    "dist/backups.mjs": "6e315c02a0f67edcd1d7e85656464e9c1cd9307b18f6598ea2c613dda6c9f147",
+    "dist/bestiary.mjs": "a717466addca10088f3f4e5a0a2e0f0f922e4947ce7426680adf11f27a88394c",
+    "dist/camp.mjs": "821484f9a6fbb2400ef4c01d2b73c265690c150c9f33b2541c35e2e78dcee0e0",
+    "dist/depths.mjs": "f229d61dc18668811fb391ab87d6df3f4c4428d66afd4aa0c493fd8dd26ac437",
+    "dist/equipment.mjs": "018d5219eda7e2fee43317d3dde1270f62e726349349aec92f850a16dc7d33a9",
+    "dist/gambler.mjs": "74452f9d51c31a83d208233301c87b31d1d78514c7131409a537a6074eabdf40",
+    "dist/game.mjs": "0deb5a129c2009e4f8ba7aca0ec89e98694fc72372943ba67e1b7b1e41010d3b",
+    "dist/install.mjs": "6588c1bed4a6bc34e9e36c8a487ca4d190606615f220bb1a2f84629e1dba75e7",
+    "dist/item-art.mjs": "1134e26f689e2b7312edbe44af10fa397d3309bccc96943db7da78acd55829ac",
+    "dist/live-activity.mjs": "b82c5b4f9e717c4c4695da4f41919a1518b9bae14d7018da0b68ba6cf762bba3",
+    "dist/puzzles.mjs": "70acfa069504c980fb17600beade3e8440c6367fda142293f71882f25f7500a8",
+    "dist/src/config/class-stats.mjs": "7e246dd34fe69c73c0eec7d6dcf901192928b798d4389feece274bf2912fa068",
+    "dist/src/config/corpse-skills.mjs": "7fc83081cbbfdc3862a46d2fbbd607c227909a9d5d105d5aa3ad75d669549601",
+    "dist/src/config/floor-milestones.mjs": "596aaee2e6453f66d1122667d095b95e65c586ddf4076ebe0aa8c30a9dd4b98f",
+    "dist/src/config/loot-drop-tables.mjs": "908fdb18d346db871c6f54fec92824949aede7e0a114a43882dae511bf33c898",
+    "dist/src/config/rarity-multipliers.mjs": "8840e949e53e281442508c39544b5f56951929a8293120d6a22804b574a5e127",
+    "dist/ui.mjs": "bb89a83a0c00024385db93f8c037eae608be687b787080a5a843289f09cb2ab7"
+  },
+  "config": {
+    "startFloor": 1,
+    "stopFloor": 61,
+    "enhancement": 10,
+    "mastery": [
+      3,
+      3
+    ],
+    "masterSkill": true,
+    "petRank": 3,
+    "startingPotions": 0,
+    "autoRoll": true,
+    "autoPotion": true,
+    "workshop": "workshopPlan"
+  },
+  "first": 10001,
+  "count": 12,
+  "results": [
+    {
+      "name": "amazon-storm-guard",
+      "owner": "amazon",
+      "pet": "husky",
+      "loadout": {
+        "Weapon": "gale-5",
+        "Armor": "bastion-5",
+        "Helm": "hawk-5",
+        "Ring": "haste-5",
+        "Secondary": "quiver-venom-5"
+      },
+      "copies": {
+        "gale-5": 1,
+        "bastion-5": 1,
+        "hawk-5": 1,
+        "haste-5": 1,
+        "quiver-venom-5": 1
+      },
+      "clears": 12,
+      "count": 12,
+      "rate": 1,
+      "ci95": [
+        0.7574992425007574,
+        1
+      ],
+      "reached60": 12,
+      "meanFloor": 61,
+      "meanClearSeconds": 3570.6263888888893,
+      "runs": [
+        {
+          "seed": 10001,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3568.25,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 286,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10002,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3541.85,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 317,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10003,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3616.1666666666665,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 317,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10004,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3514.6,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 242,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10005,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3729.3166666666666,
+          "hp": 173,
+          "maxHp": 173,
+          "shield": 267,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10006,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3547.016666666667,
+          "hp": 173,
+          "maxHp": 173,
+          "shield": 251,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10007,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3445.233333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 193,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10008,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3567.8166666666666,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 202,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10009,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3472.6833333333334,
+          "hp": 165,
+          "maxHp": 165,
+          "shield": 301,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10010,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3590.266666666667,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 188,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10011,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3565.9333333333334,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 194,
+          "defeatedBy": null
+        },
+        {
+          "seed": 10012,
+          "floor": 61,
+          "cleared": true,
+          "seconds": 3688.383333333333,
+          "hp": 157,
+          "maxHp": 157,
+          "shield": 258,
+          "defeatedBy": null
+        }
+      ]
+    }
+  ]
+}

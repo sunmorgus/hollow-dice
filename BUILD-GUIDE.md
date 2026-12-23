@@ -1,5 +1,7 @@
 # Hollow Dice equipment builds
 
+For a build tested through the Hollow God, see the [floor-60 clear guide](FLOOR-60-GUIDE.md).
+
 Equipment recommendations based on **4000 simulated runs**, comparing four complete loadouts per class at two progression stages. The two builds below are selected by observed mean floor reached: the Rare and Epic winners, or the Epic runner-up when the same build wins both stages. These are the best observed choices among the tested candidates, not an exhaustive search of the armory.
 
 Small differences can be sampling noise. The [full benchmark report](tests/benchmarks/build-guide/REPORT.md) includes every candidate, confidence intervals, floor caps and reproduction commands. Results apply to the specified stages; they do not establish Super Legendary rankings or performance with other pets and mastery levels.
