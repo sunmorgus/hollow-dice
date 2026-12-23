@@ -1,7 +1,7 @@
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=183';
+import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=184';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
 import {WILD_POTION_CHANCE} from './src/config/loot-drop-tables.mjs';
@@ -1097,6 +1097,7 @@ function advancePet(run,room,dt,random) {
         const e=run.enemies[skill.secondTarget];
         e.poisonTicks=3;
         e.poisonTimer=.4;
+        royalPoopEffect(run,huskyFor(run).pose,e);
         run.petPulse=.8;
         flash(run,huskyFor(run).pose,'Royal Poop!','#bcec78');
       }
@@ -1150,6 +1151,7 @@ function advancePet(run,room,dt,random) {
       if (!target) continue;
       target.poisonTicks=3;
       target.poisonTimer=.4;
+      royalPoopEffect(run,pose,target);
     }
     flash(run,pose,'Royal Poop!','#bcec78');
   } else if (skill.id==='husky') {
@@ -1264,6 +1266,10 @@ function pursue(run,room,dt) {
   spreadPack(pack,hero,room,dt);
   if(diverted.length)spreadPack(diverted,activeDecoy(run),room,dt);
   return ready;
+}
+
+function royalPoopEffect(run,from,target) {
+  run.effects.push({x:target.x,y:target.y,fromX:from.x,fromY:from.y,visual:'royal-poop',duration:1,time:1});
 }
 
 function flash(run, target, text, color) {
@@ -1569,7 +1575,7 @@ function advanceAdvanced(run,room,dt,random) {
     if(s.elapsed>=rule.duration){
       const center={x:s.tx,y:s.ty};
       // Visual and damage share the same impact center.
-      run.effects.push({...center,burst:true,time:.32});
+      run.effects.push({...center,burst:true,visual:'holy-blast',radius:rule.radius,duration:.9,time:.9});
       for(const e of specialFoes(run,room,center,rule.radius))hitEnemy(run,e,{damage:s.damage},random);
       delete run.special;
     }

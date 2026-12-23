@@ -50,9 +50,15 @@ async function backup(r,p){
   corpse(r);steps(r,9);assert.equal(r.special.phase,'active');
   assert(r.enemies.every(e=>e.hp===10000));
   r=await backup(r,p);steps(r,24);
+  const blast=r.effects.find(e=>e.visual==='holy-blast');
+  assert(blast && blast.time>0 && blast.duration===.9);
+  assert.equal(blast.radius,SPECIAL_RULES.knight.radius);
+  assert.equal(blast.x,r.enemies[0].x);
+  assert.equal(blast.y,r.enemies[0].y);
   const damage=Math.round(r.power*SPECIAL_RULES.knight.multiplier);
   assert.deepEqual(r.enemies.map(e=>10000-e.hp),[damage,damage,0]);assert(!r.special);
   steps(r,60);assert.deepEqual(r.enemies.map(e=>10000-e.hp),[damage,damage,0]);
+  assert(!r.effects.some(e=>e.visual==='holy-blast'),'The holy explosion expires without replaying damage');
 }
 {
   let {r,p}=arena('amazon',[[1.5,0],[3,0]]);

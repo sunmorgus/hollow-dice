@@ -2,8 +2,8 @@ import {puzzleSymbols,puzzleFeaturePosition,puzzleUnlocked} from './puzzles.mjs'
 import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
-import {drawClearing,CAMP_HEROES} from './camp.mjs?v=183';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=183';
+import {drawClearing,CAMP_HEROES} from './camp.mjs?v=184';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=184';
 
 // Sprite palettes and pixel-art character data.
 const shades = {
@@ -1177,8 +1177,15 @@ const lightingLayers = new WeakMap();
 const effectImages = new Map();
 const combatFont = '14px "Hollow Pixel", monospace';
 
-function spriteImage(key,scale,facing,hue,hit,frame = 0) {
-  const cacheKey = [key,scale,facing < 0,hue || 0,hit,frame].join(',');
+function actorStatus(item) {
+  const inPoison=item.zones?.some(z=>z.type==='poison' && z.delay<=0 && z.life>0
+    && Math.hypot(item.x-z.x,item.y-z.y)<=z.radius);
+  return {poison:!!(item.poisonTicks>0 || item.venom?.ticks>0 || item.novaPoison?.ticks>0 || item.sick>0 || inPoison),
+    ice:item.frozen>0 || item.chill>0,stun:item.stun>0};
+}
+
+function spriteImage(key,scale,facing,hue,hit,frame = 0,status = '') {
+  const cacheKey = [key,scale,facing < 0,hue || 0,hit,frame,status].join(',');
   const cached = spriteImages.get(cacheKey);
   if (cached) return cached;
   const sway = key==='demon' ? frame : 0;
@@ -1201,6 +1208,14 @@ function spriteImage(key,scale,facing,hue,hit,frame = 0) {
       const offset = !sway ? 0 : col<5 && line<14 ? -sway*(line<12 ? 2 : 1) : col<9 || line>=20 ? 0 : sway;
       ctx.fillRect((x+pad+offset)*scale,line*scale,scale,scale);
     }
+  }
+  if (status) {
+    // Tint only opaque sprite pixels; retain the pose and original shading.
+    ctx.filter='none';
+    ctx.globalCompositeOperation='source-atop';
+    ctx.fillStyle=status==='ice'?'#83dfff99':'#83dc4199';
+    ctx.fillRect(0,0,image.width,image.height);
+    ctx.globalCompositeOperation='source-over';
   }
   // Bound memory across long runs with many enemy color variants.
   if (spriteImages.size >= 96) spriteImages.delete(spriteImages.keys().next().value);
@@ -1535,7 +1550,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       ? staffCycle[Math.floor(time*9) % staffCycle.length]
       : key==='demon' && item.walking && !reducedMotion ? Math.round(Math.sin(item.stride)) : 0;
     // Scale whole pixels from the source sprite for crisp companion art.
-    const image = spriteImage(key,key === pet ? 1 : scale,facing,hue,item.hit > 0,frame);
+    const status=actorStatus(item);
+    const image = spriteImage(key,key === pet ? 1 : scale,facing,hue,item.hit > 0,frame,status.ice?'ice':status.poison?'poison':'');
     const left = Math.round(x+shiftX-(key===pet ? image.width : silhouette)*scale/2);
     const row = Math.round(top);
     if (item.kind === 'boss') {
@@ -1547,6 +1563,42 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     if (key === pet) ctx.drawImage(image,left,row,Math.round(image.width*scale),Math.round(image.height*scale));
     else ctx.drawImage(image,left,row);
     if (key==='druid') drawDruidGemGlow(ctx,left,row,scale,facing,reducedMotion?0:time);
+    const spriteWidth=key===pet?image.width*scale:image.width;
+    if(status.poison){
+      // Bubbles and a sickly ground haze remain readable on green enemies too.
+      box(x-spriteWidth*.4,y-3,spriteWidth*.8,5,'#83dc4155');
+      for(let i=0;i<5;i++){
+        const p=reducedMotion ? .45 : ((time*.65+i*.21)%1);
+        const px=left+(i+.5)*spriteWidth/5;
+        box(px,row+image.height*(1-p),4,4,i%2?'#d2ff91':'#7cdb41');
+        box(px+1,row+image.height*(1-p)-2,2,2,'#e5ffb8');
+      }
+    }
+    if(status.ice){
+      // Frozen foes sit inside a faceted ice shell; chilled heroes keep moving.
+      const right=left+spriteWidth+3;
+      if(item.frozen>0){
+        ctx.save();ctx.beginPath();
+        for(const [i,[px,py]] of [[left-4,row+9],[left+5,row-5],[right-9,row-8],[right+2,row+6],
+          [right,y-5],[right-8,y+3],[left+4,y+3],[left-5,y-6]].entries()){
+          if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+        }
+        ctx.closePath();ctx.fillStyle='#a5efff22';ctx.fill();
+        ctx.strokeStyle='#a5efff';ctx.lineWidth=2;ctx.stroke();
+        ctx.beginPath();ctx.moveTo(left+5,row-5);ctx.lineTo(left+10,y-5);
+        ctx.lineTo(right-8,y+3);ctx.moveTo(right-9,row-8);ctx.lineTo(right-14,y-4);
+        ctx.strokeStyle='#dcfbff88';ctx.stroke();ctx.restore();
+      }
+      for(let i=0;i<3;i++){
+        const px=left+spriteWidth*(i+.5)/3;
+        const py=row+8+(reducedMotion?i*9:(time*12+i*17)%Math.max(12,image.height-10));
+        box(px-4,py,9,2,'#edffff');box(px,py-4,2,10,'#edffff');
+      }
+    }
+    if(status.stun)for(let i=0;i<3;i++){
+      const a=i*Math.PI*2/3+(reducedMotion?0:time*3);
+      box(x+Math.cos(a)*15-2,row-9+Math.sin(a)*4,5,4,'#ffe78e');
+    }
     if (attack) drawAttack(x,y,attack,scale);
     return {x,y:top};
   }
@@ -1760,13 +1812,6 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         if(item.die)worldDie(pos.x,pos.y-32,item.die,(1.25-(item.castTimer??0))/.9,'#ffe3ab',26);
         if (item.venom || item.novaPoison) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
         if (item.blastMarked) box(pos.x+9,pos.y-12,4,5,elementColors.blast);
-        if (item.frozen>0) {
-          for (let i=-2;i<=2;i++) {
-            const h=7+Math.abs(i)*3;
-            box(pos.x+i*6-2,pos.y+20-h,5,h,elementColors.freeze);
-            box(pos.x+i*6-1,pos.y+18-h,2,5,'#e8ffff');
-          }
-        }
         if (item.poisonTicks) {
           for(let i=0;i<item.poisonTicks;i++) box(pos.x-8+i*6,pos.y-(boss?21:14),4,4,'#bcec78');
         }
@@ -1833,8 +1878,15 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const p=active.elapsed/SPECIAL_RULES.knight.duration;
     const [x,y]=coordinates({x:active.x+(active.tx-active.x)*p,y:active.y+(active.ty-active.y)*p});
     const h=reducedMotion?0:Math.sin(Math.PI*p)*32;
-    box(x-5,y-17-h,10,10,'#554c46');box(x-3,y-15-h,6,6,'#e9c675');
-    box(x-1,y-20-h,2,5,'#fff3cc');box(x-3,y-19-h,6,2,'#fff3cc');
+    const [tx,ty]=coordinates({x:active.tx,y:active.ty});
+    const radius=SPECIAL_RULES.knight.radius*TILE;
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12;
+      box(tx+Math.cos(a)*radius-2,ty-12+Math.sin(a)*radius-2,4,4,'#e9c675');
+    }
+    for(let i=1;i<5;i++)box(x-i*hero.facing*5-2,y-14-h,4,4,'#ffe8a577');
+    box(x-8,y-21-h,16,16,'#554c46');box(x-6,y-19-h,12,12,'#e9c675');
+    box(x-2,y-28-h,4,13,'#fff3cc');box(x-6,y-25-h,12,4,'#fff3cc');
   } else if(active?.kind==='necromancer'){
     const [x,y]=coordinates(active),r=active.elapsed/SPECIAL_RULES.necromancer.duration*SPECIAL_RULES.necromancer.range*TILE;
     for(let i=0;i<64;i++){
@@ -1847,6 +1899,38 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   for (const effect of run.effects) {
     if (!visible(effect)) continue;
     const [x,y] = coordinates(effect);
+    if(effect.visual==='royal-poop'){
+      const p=1-effect.time/effect.duration,travel=reducedMotion?1:Math.min(1,p/.35);
+      const [fx,fy]=coordinates({x:effect.fromX,y:effect.fromY});
+      const px=fx+(x-fx)*travel,py=fy+(y-fy)*travel-(reducedMotion?0:Math.sin(travel*Math.PI)*30);
+      ctx.save();ctx.globalAlpha=Math.min(1,effect.time*3);
+      if(travel<1 || reducedMotion){
+        box(px-9,py-9,18,7,'#743c2e');box(px-6,py-14,12,6,'#b0733c');
+        box(px-3,py-18,6,5,'#d49b50');
+        box(px-5,py-23,10,3,'#ffdf78');box(px-5,py-26,2,4,'#ffdf78');box(px+3,py-26,2,4,'#ffdf78');
+      }
+      if(travel===1){
+        const r=reducedMotion?24:12+p*25;
+        box(x-r,y-9,r*2,12,'#8bd34a55');
+        for(let i=0;i<9;i++){
+          const a=i*Math.PI*2/9;
+          box(x+Math.cos(a)*r,y-12+Math.sin(a)*r*.65,5,5,i%2?'#caff83':'#81c94b');
+        }
+      }
+      ctx.restore();continue;
+    }
+    if(effect.visual==='holy-blast'){
+      const p=1-effect.time/effect.duration,r=effect.radius*TILE;
+      ctx.save();ctx.globalAlpha=Math.min(1,effect.time*3);
+      // A sustained golden cross and expanding ring mark the actual blast area.
+      box(x-r,y-12-r,r*2,r*2,'#ffe8a51c');
+      box(x-6,y-12-r,12,r*2,'#fff4c5bb');box(x-r,y-18,r*2,12,'#ffdf8cbb');
+      for(let i=0;i<40;i++){
+        const a=i*Math.PI/20,ring=r*(reducedMotion?1:Math.min(1,.3+p*2));
+        box(x+Math.cos(a)*ring-3,y-12+Math.sin(a)*ring-3,6,6,i%2?'#fff7d8':'#ffc85c');
+      }
+      ctx.restore();continue;
+    }
     if (effect.burst) {
       const radius=reducedMotion?26:10+(1-effect.time/.32)*60;
       ctx.globalAlpha=Math.min(1,effect.time*6);
@@ -1854,6 +1938,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         const a=j*Math.PI/8;
         box(x+radius*Math.cos(a)-2,y-12+radius*Math.sin(a),5,5,j%2?'#ffce68':elementColors.blast);
       }
+      ctx.globalAlpha=1;
       continue;
     }
     const image = effectImage(effect.text,effect.color);
