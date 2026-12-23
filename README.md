@@ -49,7 +49,7 @@ Health carries over between floors. Tonics restore **18–30% of max HP**, cappe
 
 ### Camp and permanent gear
 
-See the [equipment build guide](BUILD-GUIDE.md) for two complete loadouts per class and suggested Super Legendary upgrades.
+See the [equipment build guide](BUILD-GUIDE.md) for two complete loadouts per class, selected from Rare and Epic gear benchmarks, with measured results and reproduction commands.
 
 Your first visit starts with class selection. Camp remembers your last selection, even after a reload. Tap Weapon, Chest, Helm or Ring to filter your inventory or Aiden’s shop. Buying an item equips it immediately. Use **Unequip** or **Equip** to change your build for free. **Classes** returns to class selection. **Enter dungeon** starts a new run with the displayed build.
 

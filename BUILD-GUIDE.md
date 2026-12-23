@@ -1,82 +1,103 @@
 # Hollow Dice equipment builds
 
-Two equipment-focused builds for each class: one built around survival or class skills, and one around damage. These recommendations follow the current item bonuses and combat rules; they are synergy suggestions, not a benchmarked ranking. The first build listed for each class is the recommended starting point.
+Equipment recommendations based on **4000 simulated runs**, comparing four complete loadouts per class at two progression stages. The two builds below are selected by observed mean floor reached: the Rare and Epic winners, or the Epic runner-up when the same build wins both stages. These are the best observed choices among the tested candidates, not an exhaustive search of the armory.
 
-Each row fills all five equipment slots. Item names identify designs; use the rarity you own and compare actual bonuses when choosing between different rarities.
+Small differences can be sampling noise. The [full benchmark report](tests/benchmarks/build-guide/REPORT.md) includes every candidate, confidence intervals, floor caps and reproduction commands. Results apply to the specified stages; they do not establish Super Legendary rankings or performance with other pets and mastery levels.
 
 ## Knight
 
 | Build | Weapon | Chest | Helm | Ring | Shield |
 | --- | --- | --- | --- | --- | --- |
-| **Prayer sustain** | Mercy’s Edge | Chapel Guard | Sentinel’s Visor | Band of Grace | Sun Disc |
 | Fast attacker | Thorn Rapier | Spider Silk | Scout’s Hood | Ring of Haste | Iron Buckler |
+| Recovery fighter | Thorn Rapier | Bastion Plate | Reliquary Helm | Ring of Haste | Mirror Guard |
 
-- **Prayer sustain:** Successful Prayers restore more health and generate substantial shield, helping the Knight survive repeated rooms. Oathkeeper is a useful weapon alternative when healing matters more than shield. Prayer still depends on successful corpse rolls.
-- **Fast attacker:** Combines attack speed and accuracy for consistent damage. Keeping a shield equipped also reduces incoming damage beyond its listed stat bonuses.
+- **Fast attacker:** Highest observed mean floor at both stages. Stacks attack speed and accuracy, with Iron Buckler adding speed and shield damage reduction.
+- **Recovery fighter:** Epic runner-up. Combines Thorn Rapier’s speed with HP, starting shield, stronger Prayer healing and tonic healing.
+
+| Build | Rare mean floor | Rare floor 12 clear | Epic mean floor | Epic floor 24 clear |
+| --- | ---: | ---: | ---: | ---: |
+| Fast attacker | 12.49 | 57% | 29.79 | 83% |
+| Recovery fighter | 12.07 | 48% | 27.67 | 80% |
 
 ## Amazon
 
 | Build | Weapon | Chest | Helm | Ring | Quiver |
 | --- | --- | --- | --- | --- | --- |
-| **Multishot room clearer** | Storm Recurve | Spider Silk | Hawk Mask | Ring of Haste | Rupture Split Quiver |
-| Fire arrows | Ashfall | Wildfire Hide | Cinder Hood | Sparkcoil | Cinder Quiver |
+| Armored frost archer | Storm Recurve | Bastion Plate | Falcon Crest | Ring of Haste | Glacier Quiver |
+| Multishot explosions | Storm Recurve | Spider Silk | Hawk Mask | Ring of Haste | Rupture Split Quiver |
 
-- **Multishot room clearer:** Extra arrows hit a different enemy, while Rupture marks targets for corpse explosions. Strong against groups; multishot provides no extra arrow against a lone boss.
-- **Fire arrows:** Stacks Burn ammunition and fire-arrow damage. Cinder Quiver also adds fire damage to ordinary landed shots, so it remains useful between Burns.
+- **Armored frost archer:** Highest observed mean floor at both stages. Combines multishot, extra Burn charges and speed with Bastion Plate’s survival stats and Freeze against regular enemies.
+- **Multishot explosions:** Epic runner-up. Combines extra arrows against a second target with corpse explosions. Multishot adds no arrow against a lone boss.
+
+| Build | Rare mean floor | Rare floor 12 clear | Epic mean floor | Epic floor 24 clear |
+| --- | ---: | ---: | ---: | ---: |
+| Armored frost archer | 14.37 | 87% | 37.00 | 100% |
+| Multishot explosions | 11.79 | 39% | 36.94 | 100% |
+
+The Epic results frequently reach the floor-37 cap: Armored frost archer 100/100; Multishot explosions 99/100. These measurements do not establish which build goes deepest beyond that limit.
 
 ## Barbarian
 
-| Build | Main weapon | Chest | Helm | Ring | Off-hand |
+| Build | Weapon | Chest | Helm | Ring | Off-hand |
 | --- | --- | --- | --- | --- | --- |
-| **Reliable dual wield** | Wolfbite | Ranger’s Coat | Scout’s Hood | Ring of Haste | Hook Axe |
-| Extended Shout | Thunderhead | Bear Mantle | Tusk Mask | Fury Knot | Storm Hatchet |
+| Accurate dual wield | Wolfbite | Ranger’s Coat | Scout’s Hood | Ring of Haste | Hook Axe |
+| Tonic dual wield | Bloodied Axe | Spider Silk | Hawk Mask | Amber Seal | Siege Cleaver |
 
-- **Reliable dual wield:** Barbarian starts with only 65% accuracy. This setup addresses misses while adding speed and off-hand follow-up attacks.
-- **Extended Shout:** Stacks stronger Shouts and more empowered swings. Tusk Mask adds valuable accuracy. Misses consume Shout charges, and another successful Shout resets the remaining swing count rather than adding to it.
+- **Accurate dual wield:** Highest observed mean floor at both stages. Addresses the Barbarian’s 65% starting accuracy while adding speed and off-hand follow-ups.
+- **Tonic dual wield:** Epic runner-up. Combines longer Shouts, speed, critical chance, armor penetration and stronger tonic healing.
+
+| Build | Rare mean floor | Rare floor 12 clear | Epic mean floor | Epic floor 24 clear |
+| --- | ---: | ---: | ---: | ---: |
+| Accurate dual wield | 12.28 | 46% | 35.53 | 100% |
+| Tonic dual wield | 10.18 | 6% | 29.17 | 83% |
+
+The Epic results frequently reach the floor-37 cap: Accurate dual wield 73/100; Tonic dual wield 18/100. These measurements do not establish which build goes deepest beyond that limit.
 
 ## Necromancer
 
 | Build | Weapon | Chest | Helm | Ring | Tome |
 | --- | --- | --- | --- | --- | --- |
-| **Minion commander** | Marrow Wand | Grave Shroud | Lich’s Cowl | Pact Seal | Glacier Tome |
 | Direct-damage caster | Hexfire Staff | Spider Silk | Hawk Mask | Ring of Haste | Cinder Tome |
+| Minion commander | Marrow Wand | Grave Shroud | Lich’s Cowl | Pact Seal | Glacier Tome |
 
-- **Minion commander:** Builds minion health, damage and attack speed together. Prioritize an **Uncommon-or-better Pact Seal**: it summons or fully heals your minion when entering a boss floor. Glacier Tome adds Freeze to the hero’s projectiles for control against regular enemies.
-- **Direct-damage caster:** Faster, armor-piercing fireballs with additional fire damage. Less dependent on keeping the skeleton alive.
+- **Direct-damage caster:** Highest observed mean floor at both stages. Combines faster armor-piercing fireballs with critical chance and additional fire damage.
+- **Minion commander:** Epic runner-up. Stacks minion HP, damage and attack speed. Uncommon-or-better Pact Seal raises or fully heals the minion on boss-floor entry.
+
+| Build | Rare mean floor | Rare floor 12 clear | Epic mean floor | Epic floor 24 clear |
+| --- | ---: | ---: | ---: | ---: |
+| Direct-damage caster | 10.47 | 3% | 27.12 | 79% |
+| Minion commander | 10.12 | 4% | 26.41 | 75% |
+
+The leading Necromancer builds are close: the paired mean-floor comparisons with the runner-up include zero at both stages. Treat these as alternatives, not a clear winner.
 
 ## Druid
 
 | Build | Weapon | Chest | Helm | Ring | Focus |
 | --- | --- | --- | --- | --- | --- |
-| **Howl shield stacker** | Wildwood | Living Leafmail | Pelt of the Stag | Groveheart Band | Glacier Focus |
 | Fast nature caster | Sunbranch | Spider Silk | Mossweaver Hood | Ring of Haste | Cinder Wildstone |
+| Tonic frost caster | Sunbranch | Bastion Plate | Hawk Mask | Amber Seal | Glacier Focus |
 
-- **Howl shield stacker:** Nearly every piece improves shield per successful Howl. Glacier Focus adds crowd control, although **Freeze does not stop bosses**. Shield generation depends on successful corpse rolls.
-- **Fast nature caster:** Stacks attack speed with extra fire damage per landed hit. A damage-focused alternative while developing mastery.
+- **Fast nature caster:** Highest observed mean floor at Rare. Stacks attack speed with additional fire damage per landed hit.
+- **Tonic frost caster:** Highest observed mean floor at Epic. Combines speed, critical chance, defensive armor, stronger tonic healing and Freeze against regular enemies.
 
-## Equipment progression
+| Build | Rare mean floor | Rare floor 12 clear | Epic mean floor | Epic floor 24 clear |
+| --- | ---: | ---: | ---: | ---: |
+| Fast nature caster | 11.85 | 41% | 28.63 | 83% |
+| Tonic frost caster | 11.38 | 28% | 31.34 | 93% |
 
-Compare actual item bonuses when rarities differ substantially; a stronger item can be worth using before the full build is assembled. The skill-focused builds benefit from their signature effects, especially the boss-entry effect on an Uncommon-or-better Pact Seal.
+## Benchmark conditions
 
-Once Super Legendaries become available, consider these upgrades:
+Each candidate uses 100 seeds (1001–1100) per stage, starting on floor 1 at 60 simulation ticks per second. All five equipment slots are filled. Auto Roll, Auto Potion and the game’s automatic workshop plan are enabled. No potions are supplied at entry; naturally found potions, tonics, puzzle rewards and other run rewards remain enabled. Dropped equipment is not equipped during a run. Each seed starts from a fresh profile, so no XP, gold or other rewards carry between runs.
 
-| Base design | Super Legendary | Best fit |
-| --- | --- | --- |
-| Storm Recurve | Eye of the Storm | Amazon multishot |
-| Wolfbite | Fenrir’s Maw | Barbarian dual wield |
-| Thunderhead | Worldbreaker | Barbarian Shout |
-| Hexfire Staff | Soulfire | Necromancer direct damage or minion hybrid |
-| Glacier Tome | Book of Endless Winter | Necromancer minions and casting speed |
-| Bastion Plate | Last Citadel | Shared survival chest |
-| Hawk Mask | Starwatch | Shared accuracy and critical hits |
-| Ring of Haste | Hourglass of Eternity | Shared attack speed and damage |
+| Stage | Gear | Mastery | Pet | Stop condition |
+| --- | --- | --- | --- | --- |
+| Rare | All Rare, +0 | Both branches rank 0; no advanced skill | Untrained Thteve | Defeat or entry to floor 19 |
+| Epic | All Epic, +10 | Both branches rank 3; advanced skill unlocked | Rank 1 Thteve | Defeat or entry to floor 37 |
 
-The shared pieces are worth comparing against class-specific gear rather than treating every slot as fixed.
+Mean floor reached counts a death on that floor; it does not mean that floor was cleared. A boss clear means reaching the following floor, including any deaths before the boss in the denominator. Runs stopped at the floor cap contribute the cap to the mean, making capped means lower bounds on unrestricted depth. Comparisons use the same initial seeds, but gear changes how random events unfold; they do not force identical combat rolls. Clear-time averages, where reported, include only successful runs.
 
-## Implementation references
+Item names in the loadout tables identify designs; use the stated rarity and enhancement level to reproduce the measurements. Freeze does not stop bosses. Upgrading, substituting equipment or changing mastery and pets can change the ranking.
 
-- [Base items, rarity variants and Super Legendaries](dist/armory.mjs)
-- [Expanded equipment, shields, off-hands and elemental secondaries](dist/equipment.mjs)
-- [Combat and equipment effects](dist/game.mjs)
-- [Starting class stats](dist/src/config/class-stats.mjs)
-- [Corpse skill values](dist/src/config/corpse-skills.mjs)
+## Reproduce
+
+See the [full benchmark report](tests/benchmarks/build-guide/REPORT.md#reproduce) for commands and all four candidates per class. The benchmark uses the real [combat engine](dist/game.mjs), [item catalog](dist/armory.mjs) and [expanded equipment](dist/equipment.mjs).
