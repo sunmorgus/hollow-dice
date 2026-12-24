@@ -4,6 +4,8 @@ Hollow Dice is a browser-based dungeon crawler. Your hero explores, fights, and 
 
 [Play Hollow Dice](https://hollow-dice.sunmorgus.chatgpt.site) · The hosted game requires ChatGPT sign-in.
 
+[Illustrated bestiary](BESTIARY.md) · Enemy types, summoned creatures, boss mechanics, and the full boss schedule.
+
 ## Choose a pet
 
 Tap Thteve the husky, Hummer the beagle or Lord Gary the bearded dragon demon below the campfire. Your pick follows every class, appears on the start, class selection, pause and defeat screens, and stays selected between runs. Each pet has its own dialogue. Pets are cosmetic and can accompany a Necromancer’s summoned minion.
@@ -114,7 +116,7 @@ Unused swings carry across floors. Another successful Shout resets the count to 
 | When | What happens |
 | --- | --- |
 | After every 4th floor | Aiden’s workshop opens. |
-| Every 6th floor | Fight a random champion from the unlocked enemy roster or the Hollow King in a marked arena beyond a small entry room. The boss leaves the throne as soon as all three guards fall and favors reviving fallen minions. Bosses and their minions stay inside the arena. The first boss has 80 HP and its three starting guards have 25% less health, rounded up. Every boss can summon or revive minions and enrages at half health. |
+| Every 6th floor | Fight the next boss in a fixed ten-boss cycle, from the Hollow King on floor 6 to the Hollow God on floor 60. The cycle repeats in Nightmare regions. Defeat the arena guards to bring the boss off its throne; each boss then uses its own helpers, hazards, and phase transitions. See the [illustrated bestiary](BESTIARY.md#boss-schedule-and-shared-rules) for the full schedule and mechanics. |
 | Floors 3 and 5 | One Gravecaller leads two weaker minions. |
 | Regular floors from 7 onward | Each Gravecaller leads four minions. From floor 10, two packs appear in separate rooms. Each leader can repeatedly raise its own fallen minions until defeated. |
 | Every floor | The dungeon cycles through classic stone, purple masonry with green torchlight, lava platforms, a woodland grove, sandstone ruins, and ice caverns. Lava and other scenery mark areas outside the walking paths. |
