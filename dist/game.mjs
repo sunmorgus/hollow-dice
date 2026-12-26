@@ -1,11 +1,11 @@
-import {mercenaryConfig,mercenaryStats,newHire,playHire,MERC_AURAS,MERC_HIRE_COST,MERC_AURA_RADIUS} from './mercenary.mjs';
+import {mercenaryConfig,mercenaryStats,newHire,playHire,MERC_AURAS,MERC_HIRE_COST,MERC_AURA_RADIUS,mercenaryAuraRates} from './mercenary.mjs';
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=191';
+import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=192';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
-import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=191';
+import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=192';
 import {ACTIONS,BARBARIAN_SHOUT_ATTACK,BEAR_ATTACK,BEAR_SECONDS,CORPSE_BLAST_DAMAGE,CORPSE_BLAST_RADIUS,CORPSE_CHANCE,CORPSE_EXPLOSION_EFFECT_SECONDS,CORPSE_LIFETIME,CORPSE_NOTICE_SECONDS,CORPSE_ROLL_SIDES,CORPSE_SKILL_SUCCESS_ROLL,DRUID_BARK_SHIELD,FIRE_ARROWS,FIRE_ATTACK,KNIGHT_HEAL,MINION_ATTACK,MINION_HP,SHOUT_ATTACKS,SPECIAL_RULES} from './src/config/corpse-skills.mjs';
 export {HERO_CLASSES,UPGRADES,BOSS_INTERVAL,REVIVAL_FLOOR,WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE,ACTIONS,FIRE_ATTACK,BEAR_SECONDS,BEAR_ATTACK,SPECIAL_RULES};
 // Core combat rules, character stats, and simulation constants.
@@ -118,7 +118,7 @@ export function heroStats(run) {
   return {attack:run.power + attack * UPGRADES.attack.amount + (run.shoutAttacks > 0 ? 3+(run.perks?.shout ?? 0) : 0)
       + (run.weaponSurgeTime > 0 ? (run.power + attack * UPGRADES.attack.amount) * equipmentProcs.Weapon.amount : 0)
       + (run.munchieAttacks > 0 ? (run.power + attack * UPGRADES.attack.amount) * .10 : 0)
-      + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0) + (bearActive(run)?BEAR_ATTACK:0) + (mercAura(run,'attack') ? (run.power+attack*UPGRADES.attack.amount)*.05 : 0), health:run.maxHp,
+      + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0) + (bearActive(run)?BEAR_ATTACK:0) + (mercAura(run,'attack') ? (run.power+attack*UPGRADES.attack.amount)*mercenaryAuraRates(run.floor).attack : 0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
     defense:run.defense,maxDefense:Math.max(run.shieldCapacity ?? 0,defense * UPGRADES.defense.amount+(run.perks?.defense ?? 0))};
 }
@@ -141,6 +141,7 @@ export function upgradeGear(run,stat) {
     const {amount,healPercent} = UPGRADES.health;
     run.maxHp += amount;
     run.hp = Math.min(run.maxHp,run.hp + Math.round(run.maxHp*healPercent/100));
+    refreshMercenaryHealth(run);
   }
   return true;
 }
@@ -742,7 +743,7 @@ export function restore(data,random) {
     restored.corpseNotice = null;
   }
   // Convert the former timed summon once. Keep wounded allies wounded on reload.
-  if(restored.mercenary?.actor){restored.mercenary.actor={...data.mercenary.actor,walking:false};recoverMercenary(restored);}
+  if(restored.mercenary?.actor){restored.mercenary.actor={...data.mercenary.actor,walking:false};recoverMercenary(restored);refreshMercenaryStats(restored);}
   if(restored.mercenary&&!Object.hasOwn(MERC_AURAS,restored.mercenary.aura))restored.mercenary.aura='attack';
   if (restored.ally && restored.ally.hp == null) {
     const {x,y,facing,cooldown} = restored.ally;
@@ -775,6 +776,7 @@ function descend(run) {
   // Include the arena chests and any remaining guards when leaving the boss floor.
   if (run.floor%BOSS_INTERVAL===0) markBossCheckpoint(run);
   const next = loadFloor({...run,floor:run.floor+1,power:run.power+.25});
+  refreshMercenaryStats(next);
   if (next.special?.phase!=="armed") delete next.special;
   // Cooldown follows the pet. Enemy indices only refer to the old floor.
   if (next.petSkill) {
@@ -803,6 +805,7 @@ export function leaveShop(run) {
     if(run.autoRoll===false)return run;
     autoHireMercenary(run);
   }
+  healMercenary(run,mercenaryAuraRates(run.floor).recovery);
   return descend(run);
 }
 
@@ -1012,7 +1015,7 @@ function spreadPack(pack,hero,room,dt) {
 
 function steerAroundPack(enemy,target,pack,room,dt,speed = 2.8) {
   const before = {x:enemy.x,y:enemy.y};
-  const step = dt*speed*ENEMY_SPEED*(enemy.mercAura==='slow'?.85:1)*(enemy.kind==='bomb'?1.55:enemy.mod==='Frenzied'?1.2:1);
+  const step = dt*speed*ENEMY_SPEED*(enemy.mercAura==='slow'?(1-(enemy.mercSlow??.15)):1)*(enemy.kind==='bomb'?1.55:enemy.mod==='Frenzied'?1.2:1);
   const blocker = () => pack.find(other => other !== enemy && gap(enemy,other) < .64
       && gap(enemy,other) < gap(before,other));
   moveToward(enemy,target,step);
@@ -1270,7 +1273,7 @@ function pursue(run,room,dt) {
       }
     }
     if (!inRoom(enemy,room)) {
-      if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt*(enemy.mercAura==='slow'?.85:1))) ready.push(enemy);
+      if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt*(enemy.mercAura==='slow'?(1-(enemy.mercSlow??.15)):1))) ready.push(enemy);
       continue;
     }
     // Rear guards hold their ground until approached or hit. Once alerted
@@ -1287,11 +1290,11 @@ function pursue(run,room,dt) {
     if(lure && !evasive){diverted.push(enemy);ready.push(enemy);continue;}
     const distance = gap(enemy,hero);
     // Preserve legacy throne dismounts before starting repeatable boss footwork.
-    if (enemy.kind==='boss' && !enemy.reposition && bossFootwork(enemy,hero,room,dt*(enemy.mercAura==='slow'?.85:1))) {
+    if (enemy.kind==='boss' && !enemy.reposition && bossFootwork(enemy,hero,room,dt*(enemy.mercAura==='slow'?(1-(enemy.mercSlow??.15)):1))) {
       enemy.fleeing=true;
     } else if (evasive) {
       if (enemy.kind!=='boss' && distance < 2.5) beginReposition(enemy,hero,room);
-      enemy.fleeing = advanceReposition(enemy,dt*(enemy.mercAura==='slow'?.85:1));
+      enemy.fleeing = advanceReposition(enemy,dt*(enemy.mercAura==='slow'?(1-(enemy.mercSlow??.15)):1));
       if (Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
     } else pack.push(enemy);
     ready.push(enemy);
@@ -1736,14 +1739,15 @@ function advanceMercAura(run,dt,random){
   const hostile=a?.hp&&['slow','poison','damage'].includes(kind);
   const marked=hostile?run.enemies.filter(e=>e.hp&&!e.seated&&!e.rising&&!e.sentry&&gap(a,e)<=MERC_AURA_RADIUS&&clearShot(run.map,a,e))
     .sort((a1,b)=>gap(a,a1)-gap(a,b)).slice(0,kind==='poison'?2:kind==='damage'?3:Infinity):[];
-  for(const e of run.enemies){if(marked.includes(e))e.mercAura=kind;else delete e.mercAura;}
+  const rates=mercenaryAuraRates(run.floor);
+  for(const e of run.enemies){if(marked.includes(e)){e.mercAura=kind;if(kind==='slow')e.mercSlow=rates.slow;else delete e.mercSlow;}else{delete e.mercAura;delete e.mercSlow;}}
   if(!hostile||kind==='slow'||!marked.length)return;
   m.auraCooldown=Math.max(0,(m.auraCooldown??0)-dt);
   if(m.auraCooldown>0)return;
   m.auraCooldown=kind==='poison'?1:3;
   for(const e of marked){
     if(run.phase!=='running')break;
-    hitEnemy(run,e,{damage:kind==='poison'?1:2,critical:false,poison:kind==='poison'},random);
+    hitEnemy(run,e,{damage:kind==='poison'?rates.poison:rates.damage,critical:false,poison:kind==='poison'},random);
   }
 }
 // A corpse explosion primes survivors too, allowing a group of low-HP foes
@@ -1898,7 +1902,7 @@ function enemyStrikes(run,attackers,dt,random) {
 }
 
 function hurtHero(run,damage,source) {
-  if(mercAura(run,'defense'))damage=Math.max(damage>0?1:0,damage-Math.round(damage*.1));
+  if(mercAura(run,'defense'))damage=Math.max(damage>0?1:0,damage-Math.round(damage*mercenaryAuraRates(run.floor).defense));
   if(bearActive(run) && damage>1) damage=Math.max(1,damage-Math.round(damage*.25));
   if(run.classId==='knight' && run.loadout?.Secondary && damage>1){
     damage=Math.max(1,damage-Math.round(damage*(catalog[run.loadout.Secondary].tier>=4?.34:.2)));
@@ -2548,6 +2552,28 @@ export function beginMercenaryShopHire(run){
 function autoHireMercenary(run,random=runRandom(run)){
   for(let n=0;n<32&&mercHiring(run);n++)mercenaryAction(run,run.mercenary.hire.turn==='dealer'?'dealer':run.mercenary.hire.playerTotal<16?'roll':'stand',random);
 }
+function refreshMercenaryHealth(run){
+  const m=run.mercenary;if(!m)return;
+  const before=m.hpBonus??0,base=Math.max(1,run.maxHp-before);
+  const after=m.actor?.hp&&m.aura==='health'?Math.max(1,Math.round(base*mercenaryAuraRates(run.floor).health)):0;
+  if(before!==after){
+    const oldMax=run.maxHp;
+    run.maxHp=base+after;
+    run.hp=run.hp>0?Math.max(1,Math.min(run.maxHp,Math.round(run.hp/oldMax*run.maxHp))):0;
+  }
+  m.hpBonus=after;
+}
+function refreshMercenaryStats(run){
+  const m=run.mercenary,a=m?.actor;if(!a?.hp)return;
+  const updated=mercenaryStats(run.floor,m.bonus);
+  const hp=a.maxHp===updated.hp?a.hp:Math.max(1,Math.round(a.hp/a.maxHp*updated.hp));
+  Object.assign(a,{maxHp:updated.hp,hp,attack:updated.attack,armor:updated.armor});
+  refreshMercenaryHealth(run);
+}
+function healMercenary(run,rate){
+  const a=run.mercenary?.actor;if(!a?.hp||rate<=0)return;
+  a.hp=Math.min(a.maxHp,a.hp+Math.round(a.maxHp*rate));
+}
 function mercAura(run,aura){return !!run.mercenary?.actor?.hp&&run.mercenary.aura===aura;}
 export function mercenaryAction(run,action,random=runRandom(run),manual=false){
   if(!['running','shop'].includes(run.phase)||!mercHiring(run))return false;
@@ -2562,9 +2588,7 @@ export function mercenaryAction(run,action,random=runRandom(run),manual=false){
     if(m.hire.outcome!=='Win'){m.favors--;m.hire.outcome='Token';}
     const stats=mercenaryStats(run.floor,m.bonus);
     m.actor={x:run.hero.x,y:run.hero.y,facing:run.hero.facing??1,walking:false,hit:0,hp:stats.hp,maxHp:stats.hp,attack:stats.attack,armor:stats.armor,cooldown:0};
-    if(m.aura==='health'){
-      m.hpBonus=Math.max(1,Math.round(run.maxHp*.1));run.maxHp+=m.hpBonus;run.hp+=m.hpBonus;
-    }
+    refreshMercenaryHealth(run);
     m.auraCooldown=0;recoverMercenary(run);
     run.message='Nathan hired · Aura active';
   }else{
@@ -2579,8 +2603,8 @@ export function hurtMercenary(run,damage){
   flash(run,a,a.hp?`−${amount}`:'Nathan fell','#efbd7a');
   if(!a.hp){
     m.actor=null;m.retryFloor=run.floor;m.hire=null;
-    for(const e of run.enemies)delete e.mercAura;
-    if(m.hpBonus){run.maxHp=Math.max(1,run.maxHp-m.hpBonus);run.hp=Math.min(run.hp,run.maxHp);m.hpBonus=0;}
+    for(const e of run.enemies){delete e.mercAura;delete e.mercSlow;}
+    refreshMercenaryHealth(run);
     run.message='Nathan fell · Rehire at the next shop';
   }
 }
@@ -2825,6 +2849,7 @@ function advanceRun(run,dt,random) {
     let reward = target.reward;
     const hasTonic = reward === 'Tonic' || target.extraTonic;
     if (hasTonic) {
+      healMercenary(run,mercenaryAuraRates(run.floor).recovery);
       const basePercent = 18 + Math.floor(random()*13);
       const percent = basePercent + (run.perks?.tonic ?? 0);
       const full = run.hp === run.maxHp;

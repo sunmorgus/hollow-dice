@@ -1,16 +1,16 @@
-import {mercenaryConfig,mercenaryStats,reserveMercenaryFavors,MERC_AURAS,MERC_HIRE_COST} from './mercenary.mjs';
+import {mercenaryConfig,mercenaryStats,reserveMercenaryFavors,MERC_AURAS,MERC_HIRE_COST,mercenaryAuraDescription} from './mercenary.mjs';
 import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint} from './puzzles.mjs';
 import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
-import {setupBackups} from './backup-ui.mjs?v=191';
+import {setupBackups} from './backup-ui.mjs?v=192';
 import { drawItem } from './item-art.mjs';
-import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=191';
+import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=192';
 import { mercHiring,mercenaryAction,mercenaryShopEligible,beginMercenaryShopHire,mercenaryGold,floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=191';
-import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=191';
-import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=191';
-import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=191';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=192';
+import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=192';
+import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=192';
+import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=192';
 
 // Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
@@ -1381,9 +1381,10 @@ function renderMercenaryCamp(){
   const m=profile.mercenary;
   byId('merc-enabled').checked=m.enabled;
   byId('merc-aura').value=m.aura;
-  byId('merc-aura-description').textContent=MERC_AURAS[m.aura];
+  byId('merc-aura-description').textContent=mercenaryAuraDescription(m.aura,1)+' · Floor 61: '+mercenaryAuraDescription(m.aura,61).split(' · ')[1]+' · Floor 121: '+mercenaryAuraDescription(m.aura,121).split(' · ')[1];
   const stats=mercenaryStats(1,bonuses(m.loadout,profile.enhancements));
-  byId('merc-stats').textContent=`Nathan · ${stats.hp} HP · ${stats.attack} ATK · ${Math.round(stats.armor*100)}% armor at floor 1`;
+  const late=mercenaryStats(61,bonuses(m.loadout,profile.enhancements));
+  byId('merc-stats').textContent=`Floor 1 · ${stats.hp} HP · ${stats.attack} ATK · ${Math.round(stats.armor*100)}% armor | Floor 61 · ${late.hp} HP · ${late.attack} ATK · ${Math.round(late.armor*100)}% armor`;
   byId('merc-token-badge').textContent='Tokens '+m.favors+'/1';
   byId('merc-token-badge').setAttribute('aria-label',m.favors+' of 1 hiring tokens');
   byId('merc-token-badge').dataset.ready=String(m.favors>0);
@@ -1454,7 +1455,7 @@ function renderMercenaryRun(){
     byId('merc-hud-status').textContent=status;
     byId('merc-hud-health').style.width=actor?(actor.hp/actor.maxHp*100)+'%':'0%';
     hud.dataset.alive=String(!!actor);
-    hud.title=actor?'Nathan · '+status+' HP · '+MERC_AURAS[m.aura]:mercHiring(run)?'Nathan · Contract pending':'Nathan · Rehire at next shop';
+    hud.title=actor?'Nathan · '+status+' HP · '+mercenaryAuraDescription(m.aura,run.floor):mercHiring(run)?'Nathan · Contract pending':'Nathan · Rehire at next shop';
     hud.setAttribute('aria-label',hud.title);
   }
   const active=screen==='play'&&(run.phase==='shop'||(run.phase==='running'&&run.autoRoll===false))&&mercHiring(run)&&!news.open&&!bossIntro.open&&!druidIntro.open;
@@ -1476,7 +1477,7 @@ function renderMercenaryRun(){
       }
     }
   }
-  byId('merc-hire-aura').textContent=MERC_AURAS[m.aura];
+  byId('merc-hire-aura').textContent=mercenaryAuraDescription(m.aura,run.floor);
   byId('merc-hire-wallet').textContent=mercenaryGold(run)+' gold';
   byId('merc-hire-token').textContent=(hand.paid?'10 gold paid': 'Entry: 10 gold')+(m.favors?' · Token covers a loss.':' · Win to hire.');
   byId('merc-hire-result').textContent=hand.turn==='dealer'?'Nathan’s turn':hand.paid?'Your turn':'Roll to pay 10 gold and start';

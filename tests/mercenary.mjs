@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readProfile,catalog,canSalvage,finishRun,bank} from '../dist/armory.mjs';
 import {startRun,tick,mercHiring,mercenaryAction,hurtMercenary,heroStats,leaveShop,beginMercenaryShopHire,mercenaryShopEligible,mercenaryGold,recoverMercenary,SIZE,snapshot,restore,simulateOffline} from '../dist/game.mjs';
-import {mercenaryConfig,reserveMercenaryFavors,newHire,playHire} from '../dist/mercenary.mjs';
+import {mercenaryConfig,reserveMercenaryFavors,newHire,playHire,mercenaryStats,mercenaryAuraRates} from '../dist/mercenary.mjs';
 import {claimGamble} from '../dist/gambler.mjs';
 const epic=Object.values(catalog).find(i=>i.tier===3&&i.slot==='Weapon');
 const legendary=Object.values(catalog).find(i=>i.tier===4&&i.slot==='Armor');
@@ -117,3 +117,31 @@ for(const kind of ['slow','poison','damage']){
  hurtMercenary(a,10000);assert.equal(foe.mercAura,undefined);
 }
 console.log('Hostile auras mark only nearby targets, apply damage, and clear when Nathan falls.');
+
+// Nightmare scaling leaves the opening region alone, tracks depth, and preserves wounds.
+const baseGear={health:30,attack:20,defense:30};
+for(let floor=1;floor<=12;floor++){
+ const old={hp:Math.round(22+floor*.45+Math.min(45,baseGear.health*.65)),attack:Math.round(3+Math.min(5,floor*.07+baseGear.attack*.45)),armor:Math.min(.35,baseGear.defense/125)};
+ assert.deepEqual(mercenaryStats(floor,baseGear),old);
+}
+assert(mercenaryStats(121,baseGear).hp>mercenaryStats(61,baseGear).hp*1.5);
+assert(mercenaryStats(121,baseGear).attack>mercenaryStats(61,baseGear).attack*1.5);
+assert(Math.abs(mercenaryAuraRates(121).attack-.22)<1e-9);
+assert(Math.abs(mercenaryAuraRates(121).health-.35)<1e-9);
+assert(Math.abs(mercenaryAuraRates(121).defense-.30)<1e-9);
+let scaled=startRun(891,'knight',readProfile({gold:100,mercenary:{enabled:true,aura:'health'}}),61);
+const noAuraMax=scaled.maxHp;
+for(let i=0;i<3;i++)mercenaryAction(scaled,'roll',dice(1,6));
+assert.equal(scaled.maxHp,noAuraMax+Math.round(noAuraMax*mercenaryAuraRates(61).health));
+const previous=scaled.mercenary.actor.maxHp;
+scaled.mercenary.actor.hp=Math.round(previous*.4);
+let savedScale=snapshot(scaled);
+// An old under-scaled actor is upgraded without erasing its wounds.
+savedScale.mercenary.actor={...savedScale.mercenary.actor,hp:20,maxHp:50,attack:8};
+scaled=restore(JSON.parse(JSON.stringify(savedScale)));
+assert.equal(scaled.mercenary.actor.maxHp,previous);assert.equal(scaled.mercenary.actor.hp,Math.round(previous*.4));
+scaled.phase='shop';scaled=leaveShop(scaled);
+assert.equal(scaled.floor,62);assert(scaled.mercenary.actor.maxHp>previous);
+assert(scaled.mercenary.actor.hp/scaled.mercenary.actor.maxHp>.55);assert(scaled.mercenary.actor.hp<scaled.mercenary.actor.maxHp);
+hurtMercenary(scaled,100000);assert.equal(scaled.maxHp,noAuraMax);
+console.log('Nightmare scaling, opening balance, wounded save migration, workshop recovery and health aura cleanup passed.');
