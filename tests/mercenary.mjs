@@ -145,3 +145,16 @@ assert.equal(scaled.floor,62);assert(scaled.mercenary.actor.maxHp>previous);
 assert(scaled.mercenary.actor.hp/scaled.mercenary.actor.maxHp>.55);assert(scaled.mercenary.actor.hp<scaled.mercenary.actor.maxHp);
 hurtMercenary(scaled,100000);assert.equal(scaled.maxHp,noAuraMax);
 console.log('Nightmare scaling, opening balance, wounded save migration, workshop recovery and health aura cleanup passed.');
+
+// The longer lead is measured along the walkable route, not through walls.
+const lead=startRun(671,'knight',readProfile({gold:100,mercenary:{enabled:true}}));
+for(let i=0;i<3;i++)mercenaryAction(lead,'roll',dice(1,6));
+const room=lead.rooms.find(r=>r.width>=6&&r.height>=4);
+Object.assign(lead.hero,{x:room.left+1.5,y:room.top+1.5,approach:null});
+lead.path=[{x:lead.hero.x+3,y:lead.hero.y}];
+Object.assign(lead.mercenary.actor,{x:0,y:0});
+recoverMercenary(lead);
+assert(Math.abs(lead.mercenary.actor.x-lead.hero.x-2.1)<1e-8);
+assert.equal(lead.mercenary.actor.y,lead.hero.y);
+assert(lead.map[Math.floor(lead.mercenary.actor.y)*SIZE+Math.floor(lead.mercenary.actor.x)]);
+console.log('Nathan recovers to the longer 2.1-tile forward lead.');

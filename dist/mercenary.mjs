@@ -1,4 +1,4 @@
-import {rollTwoDice} from './gambler.mjs?v=192';
+import {rollTwoDice} from './gambler.mjs?v=193';
 
 export const MERC_AURAS={attack:'War Cry · +5% attack',health:'Vitality · +10% max HP',defense:'Resolve · 10% damage reduction',slow:'Chill · 15% enemy movement slow',poison:'Venom · 1 damage/sec to 2 nearby foes',damage:'Ember · 2 damage every 3s to 3 nearby foes'};
 export const MERC_FAVOR_CAP=1;

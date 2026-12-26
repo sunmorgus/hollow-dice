@@ -2,10 +2,10 @@ import {mercenaryConfig,mercenaryStats,newHire,playHire,MERC_AURAS,MERC_HIRE_COS
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=192';
+import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=193';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
-import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=192';
+import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=193';
 import {ACTIONS,BARBARIAN_SHOUT_ATTACK,BEAR_ATTACK,BEAR_SECONDS,CORPSE_BLAST_DAMAGE,CORPSE_BLAST_RADIUS,CORPSE_CHANCE,CORPSE_EXPLOSION_EFFECT_SECONDS,CORPSE_LIFETIME,CORPSE_NOTICE_SECONDS,CORPSE_ROLL_SIDES,CORPSE_SKILL_SUCCESS_ROLL,DRUID_BARK_SHIELD,FIRE_ARROWS,FIRE_ATTACK,KNIGHT_HEAL,MINION_ATTACK,MINION_HP,SHOUT_ATTACKS,SPECIAL_RULES} from './src/config/corpse-skills.mjs';
 export {HERO_CLASSES,UPGRADES,BOSS_INTERVAL,REVIVAL_FLOOR,WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE,ACTIONS,FIRE_ATTACK,BEAR_SECONDS,BEAR_ATTACK,SPECIAL_RULES};
 // Core combat rules, character stats, and simulation constants.
@@ -1679,7 +1679,7 @@ function advanceAlly(run,room,dt,random,ally=run.ally,merc=false) {
 const mercRoutes=new WeakMap();
 function mercLead(run){
   const h=run.hero, points=h.approach?[h.approach]:run.path??[];
-  let from=h, remaining=1.4;
+  let from=h, remaining=2.1;
   for(const p of points){
     const d=gap(from,p);
     if(d>=remaining)return {x:from.x+(p.x-from.x)*remaining/d,y:from.y+(p.y-from.y)*remaining/d};
@@ -1687,7 +1687,7 @@ function mercLead(run){
   }
   if(from!==h&&gap(h,from)>.3)return from;
   for(const [dx,dy] of [[h.facing||1,0],[0,1],[0,-1],[-(h.facing||1),0]]){
-    const p={x:h.x+dx*1.25,y:h.y+dy*1.25};
+    const p={x:h.x+dx*1.85,y:h.y+dy*1.85};
     if(onFloor(run.map,p.x,p.y)&&clearShot(run.map,h,p))return p;
   }
   return h;
