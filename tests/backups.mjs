@@ -133,6 +133,7 @@ assert.deepEqual(settledGamble.profile.gambler,activeGamble.profile.gambler);
 console.log('Legacy camp backups and active/settled Gambler’s Tent round trips passed');
 const oldGamble=structuredClone(gamblingCamp);
 delete oldGamble.profile.gambler.playerDice;
+delete oldGamble.profile.gambler.losses;
 delete oldGamble.profile.gambler.dealerDice;
 const migratedFaces=(await decodeBackup(await encodeBackup(JSON.stringify(oldGamble)))).data.profile.gambler;
 assert.deepEqual(migratedFaces.playerDice,[null]);
@@ -141,7 +142,8 @@ assert.deepEqual(migratedFaces.dealerDice,[]);
 // A pending streak survives backup/import, and claims cannot be repeated.
 const pendingGame=structuredClone(camp);
 startGamble(pendingGame.profile,10);
-pendingGame.profile.gambler.streak=2;
+pendingGame.profile.gambler.streak=1;
+pendingGame.profile.gambler.losses=1;
 for(let n=0;n<3;n++)gamblerRoll(pendingGame.profile,(()=>{let i=0;return ()=>i++%2===0?0:.99})());
 while(pendingGame.profile.gambler.phase==='active')gamblerDealerRoll(pendingGame.profile,()=>.99);
 assert.equal(pendingGame.profile.gambler.phase,'claim');

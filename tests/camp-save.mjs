@@ -1221,10 +1221,10 @@ assert(saved.autoRoll&&saved.stopAtPuzzle);
 assert(!ui['puzzle-dialog'].open);
 console.log('Stop at Puzzle Room preserves combat auto roll, offline pause and one-room solve');
 
-// Deterministic third win displays and claims the hiring token only.
+// Deterministic second win displays and claims the hiring token only.
 const winner=readProfile({gold:100,lastClass:'knight'});
 startGamble(winner,10);
-winner.gambler.streak=2;winner.gambler.perfect=2;
+winner.gambler.streak=1;winner.gambler.perfect=1;winner.gambler.losses=1;
 for(let n=0;n<2;n++){let j=0;gamblerRoll(winner,()=>j++%2===0?0:.99)}
 assert.equal(winner.gambler.playerTotal,14);
 motionReduced=true;
@@ -1279,3 +1279,19 @@ ui=await reload();
 assert.equal(ui['game-logo'].src,'icon-ios.png');
 globalThis.Capacitor=previousCapacitor;
 console.log('Native iOS uses the purple app icon in the masthead');
+
+// An enabled but absent mercenary gets an actual hiring button in the workshop.
+const mercProfile=readProfile({mercenary:{enabled:true}});
+const mercShop=startRun(999,'knight',mercProfile);
+Object.assign(mercShop,{phase:'shop',floor:3,autoRoll:false});
+mercShop.mercenary.hire=null;
+saved={profile:mercProfile,run:snapshot(mercShop),autoRoll:false,autoShop:true,autoReplay:true};
+pending.clear();ui=await reload();
+assert(ui.shop.open);assert(!ui['shop-merc-panel'].hidden);assert(!ui['shop-merc-hire'].hidden);
+assert.equal(ui['hud-tokens'].textContent,'0/1');
+assert(!ui['merc-hud'].hidden);
+ui['shop-merc-hire'].click();assert(ui['merc-hire-dialog'].open);assert.equal(saved.run.phase,'shop');
+ui['merc-skip'].click();assert(!ui['merc-hire-dialog'].open);assert(ui.shop.open);
+assert(ui['shop-merc-hire'].hidden);
+ui['leave-shop'].click();assert.equal(saved.run.floor,4);assert(!saved.run.mercenary.hire.active);
+console.log('Manual workshop contract, top HUD balance, bottom-left status, skip and continue passed.');

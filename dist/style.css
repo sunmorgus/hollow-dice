@@ -1317,3 +1317,21 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #token-find:not([hidden]){display:flex;align-items:center;gap:6px;padding:4px 9px;background:#292117f2;border:2px solid #d9aa56;color:#efbd7a;text-align:left;font-size:.76rem;line-height:1.2;max-width:100%;pointer-events:none}
 #token-find canvas{width:27px;height:27px;flex:none;image-rendering:pixelated}
 #token-find strong{display:block;color:#fff3d1}
+
+
+/* Mercenary and token indicators use the potion treatment without obscuring the belt. */
+.hud .hud-token-count{grid-column:1 / -1;font-size:.72rem;line-height:1.1;color:#c3c7ca;white-space:nowrap}
+.hud-token-count b{color:var(--gold)}
+.merc-hud-stack{position:absolute;bottom:9px;left:9px;z-index:4;display:flex;flex-direction:column-reverse;gap:4px;pointer-events:none}
+.merc-hud-stack .merc-hud:not([hidden]),.merc-hud-stack #token-find:not([hidden]){position:relative;left:auto;top:auto;transform:none;display:grid;place-items:center;width:48px;height:44px;padding:2px;max-width:48px;box-sizing:border-box;border:1px solid #d9aa56;border-radius:5px;background:linear-gradient(#292b3bf2,#171b29f2);overflow:hidden;pointer-events:none}
+.merc-hud-stack .merc-hud canvas{width:38px;height:38px;image-rendering:pixelated}
+.merc-hud-stack #token-find canvas{width:32px;height:32px;image-rendering:pixelated}
+.merc-hud-stack b{position:absolute;top:1px;right:1px;padding:1px 3px;background:#101420;border:1px solid currentColor;color:#efbd7a;font-size:10px;line-height:1.1}
+.merc-hud-stack .merc-hud[data-alive="false"] canvas{opacity:.45}
+#merc-hud-health{position:absolute;left:0;bottom:0;height:3px;background:#9ed7a4}
+.shop-merc-panel:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px;border:1px solid #946e42;border-radius:6px;background:#222522}
+.shop-merc-panel img{object-fit:cover;image-rendering:pixelated;border-radius:4px}
+.shop-merc-panel>div{flex:1;min-width:120px}
+.shop-merc-panel p{margin:3px 0;font-size:.8rem;color:#c3c7ca}
+.shop-merc-panel button{width:100%}
+@media(max-width:600px){.merc-hud-stack .merc-hud:not([hidden]),.merc-hud-stack #token-find:not([hidden]){width:44px;max-width:44px}}

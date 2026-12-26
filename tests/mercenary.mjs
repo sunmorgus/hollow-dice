@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readProfile,catalog,canSalvage,finishRun} from '../dist/armory.mjs';
-import {startRun,tick,mercHiring,mercenaryAction,hurtMercenary,heroStats,leaveShop,snapshot,restore,simulateOffline} from '../dist/game.mjs';
+import {startRun,tick,mercHiring,mercenaryAction,hurtMercenary,heroStats,leaveShop,beginMercenaryShopHire,mercenaryShopEligible,snapshot,restore,simulateOffline} from '../dist/game.mjs';
 import {mercenaryConfig,reserveMercenaryFavors,newHire,playHire} from '../dist/mercenary.mjs';
 import {claimGamble} from '../dist/gambler.mjs';
 const epic=Object.values(catalog).find(i=>i.tier===3&&i.slot==='Weapon');
@@ -21,9 +21,9 @@ r=restore(JSON.parse(JSON.stringify(snapshot(r))));
 assert(r.ally&&r.mercenary.actor);assert.equal(r.mercenary.actor.hp,r.mercenary.actor.maxHp);
 hurtMercenary(r,10000);assert.equal(r.mercenary.actor,null);assert.equal(heroStats(r).attack,before);
 assert(!mercHiring(r));tick(r,1/60);assert(!mercHiring(r));
-r.phase='shop';r=leaveShop(r);assert(mercHiring(r));
+r.phase='shop';assert(mercenaryShopEligible(r));assert(beginMercenaryShopHire(r));assert(mercHiring(r));assert.equal(leaveShop(r),r);
 mercenaryAction(r,'roll',()=>.999);mercenaryAction(r,'roll',()=>.999);
-assert(r.mercenary.actor);assert.equal(r.mercenary.favors,0);
+assert(r.mercenary.actor);assert.equal(r.mercenary.favors,0);assert(!mercenaryShopEligible(r));r=leaveShop(r);assert.equal(r.phase,'running');
 r.phase='lost';finishRun(p,r);assert.equal(p.mercenary.favors,0);
 let auto=startRun(987,'knight',p);auto.autoRoll=true;auto=simulateOffline(auto,2).run;assert(!mercHiring(auto));
 const tiny=readProfile();tiny.gambler={phase:'claim',rules:2,prize:'gold',wager:10,streak:2,perfect:0};claimGamble(tiny,catalog);assert.equal(tiny.mercenary.favors,0);
@@ -52,3 +52,15 @@ for(let i=0;i<100000;i++){
 }
 assert(wins>47500&&wins<50500);
 console.log('No ties: 100k autoplay hands, '+(wins/1000).toFixed(2)+'% player victories.');
+
+const empty=readProfile({mercenary:{enabled:true}});
+let replay=startRun(987,'knight',empty,1,null,true);replay.autoRoll=true;
+assert(!mercHiring(replay));assert.equal(replay.mercenary.actor,null);
+tick(replay,1/60);assert.equal(replay.mercenary.actor,null);
+replay.phase='shop';assert(mercenaryShopEligible(replay));
+assert(beginMercenaryShopHire(replay));mercenaryAction(replay,'skip');assert(!mercenaryShopEligible(replay));
+assert(!beginMercenaryShopHire(replay));assert.equal(leaveShop(replay).phase,'running');
+const tokenReplay=startRun(987,'knight',readProfile({mercenary:{enabled:true,favors:1}}),1,null,true);
+assert(mercHiring(tokenReplay));tokenReplay.autoRoll=true;tick(tokenReplay,1/60);
+assert(tokenReplay.mercenary.actor);
+console.log('Auto replay skips entry contract without token; shop permits a single attempt; token replay hires.');

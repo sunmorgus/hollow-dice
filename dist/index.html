@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=189">
+  <link rel="stylesheet" href="style.css?v=190">
 </head>
 <body>
   <main class="game">
@@ -42,7 +42,7 @@
           <i id="boss-bar"></i>
         </div>
       </div>
-      <div class="stat"><span>GOLD</span><strong id="gold">0</strong></div>
+      <div class="stat"><span>GOLD</span><strong id="gold">0</strong><span class="hud-token-count" title="Nathan hiring tokens">Tokens <b id="hud-tokens">0/1</b></span></div>
       <div class="stat materials"><span>MATS</span><strong id="mats">0</strong></div>
       <div class="stat"><span>CHESTS</span><strong id="chests">—</strong></div>
       <div class="stat enemies"><span>ENEMIES LEFT</span><strong id="enemies-left">—</strong></div>
@@ -59,10 +59,8 @@
             <div><strong id="skill-name"></strong><div id="skill-detail"></div></div>
           </div>
           <div id="loot-toast" hidden role="status"></div>
-          <div id="token-find" role="status" hidden><canvas id="token-find-art" width="24" height="24" aria-hidden="true"></canvas><div>Boss reward<strong>Hiring token +1</strong></div></div>
           <div id="potion-find" role="status" hidden><canvas id="potion-find-art" width="16" height="16" aria-hidden="true"></canvas><div>Rare potion found<strong id="potion-find-name"></strong></div></div>
         </div>
-        <div id="merc-hud" class="merc-hud" hidden></div>
         <div id="potion-belt" class="potion-belt" role="group" aria-label="Potions" hidden>
           <button type="button" class="potion-slot" id="potion-mend" data-potion="mend" aria-label="Use Mellow Haze">
             <canvas id="potion-art-mend" width="16" height="16" aria-hidden="true"></canvas><span>Mellow Haze</span><b id="potion-count-mend">0</b>
@@ -74,6 +72,10 @@
             <canvas id="potion-art-munchie" width="16" height="16" aria-hidden="true"></canvas><span>Munchie Mix</span><b id="potion-count-munchie">0</b>
           </button>
         </div>
+      </div>
+      <div class="merc-hud-stack">
+        <div id="merc-hud" class="merc-hud" hidden><canvas id="merc-hud-art" width="112" height="112" aria-hidden="true"></canvas><b id="merc-hud-status"></b><i id="merc-hud-health"></i></div>
+        <div id="token-find" role="status" title="Boss reward: hiring token +1" aria-label="Boss reward: hiring token +1" hidden><canvas id="token-find-art" width="24" height="24" aria-hidden="true"></canvas><b>+1</b></div>
       </div>
       <div id="overlay" class="overlay">
         <div class="overlay-content">
@@ -137,7 +139,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 188</small>
+    <small class="build-version">Web · 189</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -295,6 +297,7 @@
       <dl id="shop-loadout"></dl>
     </details>
     <div id="shop-upgrades" class="shop-upgrades"></div>
+    <div id="shop-merc-panel" class="shop-merc-panel" hidden><img src="nathan.webp" alt="" width="52" height="52"><div><strong>Nathan · Mercenary</strong><p id="shop-merc-status"></p></div><button id="shop-merc-hire" class="primary" type="button">Roll 21 Dice</button></div>
     <p id="shop-status" class="shop-status" aria-live="polite"></p>
     <footer class="dialog-actions"><button id="leave-shop" class="primary">Continue</button></footer>
   </dialog>
@@ -346,13 +349,13 @@
             <summary><span>Mercenary Contracts</span><span class="merc-token-badge" id="merc-token-badge" aria-label="Hiring tokens">Tokens 0/1</span></summary>
             <p>War Cry aura · +5% hero attack while Nathan is alive. He also fights, takes damage, and uses his own gear.</p>
             <p id="merc-stats"></p><p id="merc-token"></p>
-            <small>Shared inventory · Epic or lower. Play 21 Dice at entry and at shops if Nathan falls. Auto Roll handles hiring automatically.</small>
+            <small>Shared inventory · Epic or lower. Play 21 Dice at entry and at shops if Nathan falls. Auto replay skips entry hiring without a token. Auto Roll handles shop hiring automatically.</small>
           </details>
           <label class="merc-toggle"><input type="checkbox" id="merc-enabled"> Hire Nathan on dungeon runs</label>
           <button id="merc-open-gear" type="button" class="primary">Nathan &amp; Gear</button>
         </section>
         <div class="gambler-prize" id="gambler-prize-panel">
-          <div class="gambler-prize-heading"><span>21 DICE · HIRING TOKEN</span><strong id="gambler-streak">Streak 0 / 3</strong></div>
+          <div class="gambler-prize-heading"><span>21 DICE · HIRING TOKEN</span><strong id="gambler-streak">Best of 3 · 0–0</strong></div>
           <div class="gambler-prize-preview"><canvas id="gambler-prize-icon" width="24" height="24"></canvas><p id="gambler-preview"></p></div>
         </div>
         <div class="gambler-table">
@@ -373,11 +376,11 @@
           <p id="gambler-pending"></p>
           <button type="button" id="gambler-claim" class="primary">Claim hiring token</button>
           <button type="button" id="gambler-continue" class="quiet">Challenge Nathan again</button>
-          <small id="gambler-risk">No additional entry fee. A loss ends the streak.</small>
+          <small id="gambler-risk">No additional entry fee. First to two wins takes the match.</small>
         </div>
         <details class="gambler-payouts">
           <summary>21 Dice rules</summary>
-          <p>Pay 10 game gold to start. Roll two six-sided dice, then stand when satisfied. An exact 21 wins instantly; Nathan does not roll. Nathan must beat your score. On a tie, he rolls again. Over 21 busts. Win three rounds to earn one hiring token. Further rounds cost nothing. A loss ends the streak. Only one token can be held.</p>
+          <p>Pay 10 game gold to start. Roll two six-sided dice, then stand when satisfied. An exact 21 wins instantly; Nathan does not roll. Nathan must beat your score. On a tie, he rolls again. Over 21 busts. Win two out of three rounds to earn one hiring token. Further rounds cost nothing. First to two wins takes the match. Only one token can be held.</p>
         </details>
       </div>
       <div id="skills-room" hidden>
@@ -551,7 +554,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 188</small>
+    <small class="build-version">Web · 189</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -619,6 +622,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=189"></script>
+  <script type="module" src="ui.mjs?v=190"></script>
 </body>
 </html>

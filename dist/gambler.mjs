@@ -1,9 +1,9 @@
 export const GAMBLER_STAKES=[10,25,50];
 export const GAMBLER_STAND_AT=17; // grandfathered rounds
 export const MAX_STREAK=5;
-export const MERC_STREAK=3;
+export const MERC_STREAK=2;
 export const GAMBLER_PRIZES={
-  mercenary:{name:'Hiring token',cost:10,description:'Win three rounds in a row for one hiring token.'},
+  mercenary:{name:'Hiring token',cost:10,description:'Win 2 of up to 3 rounds for one hiring token.'},
   gold:{name:'Gold Purse',cost:10,description:'Return your stake + 1× stake per win.'},
   forge:{name:'Forge Cache',cost:25,description:'3 scrap per win.'},
   potion:{name:'Alchemist’s Satchel',cost:60,description:'1 random potion + 1 Moonmint per win.'},
@@ -38,6 +38,7 @@ export function defaultGambler(saved) {
   state.dealerDice=normalizeGamblerDice(state.dealerRolls,s?.dealerDice);
   if(s?.rules===2 && Object.hasOwn(GAMBLER_PRIZES,s.prize) && owners.includes(s.owner)){
     Object.assign(state,{rules:2,prize:s.prize,owner:s.owner,streak:count(s.streak)?Math.min(MAX_STREAK,s.streak):0,
+      losses:s.prize==='mercenary'&&count(s.losses)?Math.min(MERC_STREAK,s.losses):0,
       perfect:count(s.perfect)?Math.min(MAX_STREAK,s.perfect):0,turn:s.turn==='dealer'?'dealer':'player',
       phase:['active','settled','claim'].includes(s.phase)?s.phase:'ready',
       rewardText:typeof s.rewardText==='string'?s.rewardText:''});
@@ -53,14 +54,16 @@ function outcome(s){
 function settle(profile,s){
   if(s.phase!=='active')return s;
   const result=outcome(s), won=result==='Win'||result==='Dealer bust';
-  let payout=0, phase='settled', streak=s.streak, perfect=s.perfect;
+  let payout=0, phase='settled', streak=s.streak, perfect=s.perfect, losses=s.losses??0;
   if(s.rules!==2){
     payout=won?s.wager*2:0;
   } else if(won){
     streak++; perfect+=Number(s.playerTotal===21); phase='claim';
+  } else if(s.prize==='mercenary'){
+    losses++; if(losses<MERC_STREAK)phase='claim';
   } else {streak=0;perfect=0}
   profile.gold+=payout;
-  return profile.gambler={...s,phase,outcome:result,payout,...(s.rules===2?{streak,perfect}: {})};
+  return profile.gambler={...s,phase,outcome:result,payout,...(s.rules===2?{streak,perfect,losses}: {})};
 }
 function blankRound(previous){
   return {...previous,phase:'active',roundId:(previous.roundId??0)+1,turn:'player',playerRolls:[],dealerRolls:[],
@@ -71,11 +74,11 @@ export function startGamble(profile,stake,random=Math.random,prize='mercenary',o
   if(prize!=='mercenary'||profile.mercenary?.favors>=1||!owners.includes(owner)||!count(profile.gold)||profile.gold<stake||
       stake!==offer.cost||['active','claim'].includes(prev.phase))return prev;
   profile.gold-=stake;
-  return profile.gambler=blankRound({roundId:prev.roundId,wager:stake,rules:2,prize,owner,streak:0,perfect:0});
+  return profile.gambler=blankRound({roundId:prev.roundId,wager:stake,rules:2,prize,owner,streak:0,perfect:0,losses:0});
 }
 export function continueGamble(profile){
   const s=profile.gambler;
-  if(s?.phase!=='claim'||s.streak>=(s.prize==='mercenary'?MERC_STREAK:MAX_STREAK))return s;
+  if(s?.phase!=='claim'||s.streak>=(s.prize==='mercenary'?MERC_STREAK:MAX_STREAK)||(s.prize==='mercenary'&&(s.losses??0)>=MERC_STREAK))return s;
   return profile.gambler=blankRound(s);
 }
 function addRoll(s,side,random){
