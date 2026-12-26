@@ -123,7 +123,7 @@ button:disabled {opacity:.48;cursor:default}
 
 .hud {
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-columns:1fr;
   gap:2px;
   padding:2px 0;
   background:var(--seam);
@@ -1354,3 +1354,63 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #pet-hud-progress{position:absolute;left:0;bottom:0;height:3px;background:#9ed7a4}
 .pet-hud[data-waiting="true"] #pet-hud-progress{background:#efbd7a}
 @media(max-width:600px){.pet-hud:not([hidden]){width:44px}}
+
+
+/* Dungeon HUD: stepped metal trim, compact vitals and a single resource rail. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.game .masthead{min-height:46px;padding:2px 8px;gap:6px;background:linear-gradient(#29333a 0 2px,#1d252e 2px,#111923);box-shadow:inset 0 -2px #080e15}
+.game .brand{gap:7px;min-width:0}
+.game .logo{width:30px;height:30px}
+.floor-mark{display:flex;align-items:baseline;gap:7px;white-space:nowrap;line-height:1}
+.floor-mark span{color:#b1c4bd;font-size:.7rem}
+.floor-mark strong{font-size:1.65rem;color:var(--gold);text-shadow:2px 2px #0a0d16;font-variant-numeric:tabular-nums;font-weight:normal}
+.run-counts{display:flex;align-items:center;justify-content:flex-start;gap:12px;flex:1;min-width:0;line-height:1.1}
+.run-counts .auto-count{color:#aebeb7;font-size:.72rem;white-space:nowrap}
+.run-counts b{color:#edd29b;font-weight:normal}
+.game .masthead button{min-height:44px;padding:4px 9px;background:linear-gradient(#354740 0 2px,#23342f 2px,#172620);border-color:#57796a}
+.game .masthead button:hover{background:#354740}
+.game .hud{padding:0;gap:2px;background:#090e15}
+.hud-vitals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.hud .stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:center;gap:4px 5px;padding:5px 8px;background:linear-gradient(#34433f 0 2px,#202a30 2px,#162028);box-shadow:inset 0 -1px #0a1118;line-height:1.1}
+.hud .stat span{color:#b8c6c1;font-size:.72rem;letter-spacing:.02em}
+.hud .stat strong{font-size:1rem;font-variant-numeric:tabular-nums;word-spacing:-.12em}
+.hud .stat .meter{grid-column:1/-1;height:7px;box-shadow:0 1px #090e15;background:#0b1017;border:1px solid #47564e}
+.hud .life strong{color:#eeaaa1}
+.hud .defense strong{color:#a3cde4}
+.hud .boss-progress strong{color:#e9b98a}
+.hud .boss-progress[data-arena=true]{background:linear-gradient(#73534b 0 2px,#35232a 2px,#211c24)}
+.hud .boss-progress[data-arena=true] strong{color:#ffae92}
+.hud-resources{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr));gap:1px;background:#10191d;border-bottom:2px solid #526c61}
+.hud-counter{display:flex;align-items:baseline;justify-content:center;gap:6px;min-width:0;padding:3px 5px;background:#1b2529;font-size:.72rem;line-height:1.2}
+.hud-counter span{color:#adbbb6;text-transform:uppercase;white-space:nowrap}
+.hud-counter strong{color:#eed9a0;font-size:.9rem;font-weight:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hud-counter.mats-counter strong{color:#c3d6bb}
+.hud-counter.enemy-counter strong{color:#eea18c}
+.hud-counter.token-counter strong{color:#eab77a}
+.game .toolbar{padding:4px 8px;min-height:26px;background:linear-gradient(#263630 0 1px,#162127 1px,#111a21)}
+.game .report{display:flex;align-items:center;gap:7px;justify-content:space-between}
+.game #activity{flex:1;min-width:0;font-size:.75rem;color:#c4cfc5}
+.game .record{margin:0;flex:none;gap:0;white-space:nowrap;font-size:.72rem;color:#aebeb7}
+.game .record strong{font-weight:normal;color:#efd29b}
+@media(max-width:600px){
+  .game .masthead{padding-inline:4px;gap:4px}
+  .game .brand{gap:4px}
+  .game .logo{width:25px;height:25px}
+  .floor-mark{gap:3px}
+  .floor-mark span{font-size:.65rem}
+  .floor-mark strong{font-size:1.35rem}
+  .run-counts{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+  .run-counts .auto-count{font-size:.65rem}
+  .game .masthead .controls{gap:3px}
+  .game .masthead button{font-size:.75rem;padding-inline:5px}
+  .hud .stat{padding:4px 4px;gap:3px}
+  .hud .stat span{font-size:clamp(9px,2.5vw,12px)}
+  .hud .stat strong{font-size:clamp(10px,3.15vw,14px)}
+  .hud-counter{flex-direction:column;align-items:center;gap:1px;padding:3px 1px;font-size:clamp(9px,2.5vw,11px)}
+  .hud-counter strong{font-size:clamp(11px,3.2vw,14px)}
+  .game .toolbar{padding-inline:4px}
+  .game .record{font-size:.68rem}
+  .game #activity{font-size:.7rem}
+}
+@media(max-width:375px){.game .logo{width:22px;height:22px}.floor-mark span{font-size:.58rem}.floor-mark strong{font-size:1.2rem}.game .masthead .controls{gap:2px}.run-counts .auto-count{font-size:.6rem}}
+@media(min-width:601px){.game .viewport{height:clamp(350px,calc(100dvh - 190px),780px)}}

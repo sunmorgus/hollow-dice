@@ -2,10 +2,10 @@ import {mercenaryConfig,mercenaryStats,newHire,playHire,MERC_AURAS,MERC_HIRE_COS
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=194';
+import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=195';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
-import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=194';
+import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=195';
 import {ACTIONS,BARBARIAN_SHOUT_ATTACK,BEAR_ATTACK,BEAR_SECONDS,CORPSE_BLAST_DAMAGE,CORPSE_BLAST_RADIUS,CORPSE_CHANCE,CORPSE_EXPLOSION_EFFECT_SECONDS,CORPSE_LIFETIME,CORPSE_NOTICE_SECONDS,CORPSE_ROLL_SIDES,CORPSE_SKILL_SUCCESS_ROLL,DRUID_BARK_SHIELD,FIRE_ARROWS,FIRE_ATTACK,KNIGHT_HEAL,MINION_ATTACK,MINION_HP,SHOUT_ATTACKS,SPECIAL_RULES} from './src/config/corpse-skills.mjs';
 export {HERO_CLASSES,UPGRADES,BOSS_INTERVAL,REVIVAL_FLOOR,WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE,ACTIONS,FIRE_ATTACK,BEAR_SECONDS,BEAR_ATTACK,SPECIAL_RULES};
 // Core combat rules, character stats, and simulation constants.

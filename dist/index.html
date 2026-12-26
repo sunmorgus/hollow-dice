@@ -16,36 +16,31 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=194">
+  <link rel="stylesheet" href="style.css?v=195">
 </head>
 <body>
   <main class="game">
     <header class="masthead">
-      <div class="brand"><img id="game-logo" class="logo" src="icon-512.png" width="37" height="37" alt=""><h1>Hollow Dice</h1></div>
+      <div class="brand"><img id="game-logo" class="logo" src="icon-512.png" width="37" height="37" alt=""><h1 class="sr-only">Hollow Dice</h1><div class="floor-mark"><span>FLOOR</span><strong id="floor">01</strong></div></div>
+      <div class="run-counts"><span class="auto-count">Auto <b id="auto-runs">0</b></span><span class="auto-count" id="last-run-stat" hidden title="Deepest floor reached in the preceding auto-replayed run">Last <b id="last-run-floor">—</b></span></div>
       <div class="controls">
         <button id="gear" class="quiet">Gear</button>
         <button id="menu-button" class="quiet" aria-haspopup="dialog" aria-controls="game-menu">Menu</button>
       </div>
     </header>
-    <div class="hud">
-      <div class="stat floor"><span>FLOOR</span><strong id="floor">01</strong><span class="auto-count">Auto runs <b id="auto-runs">0</b></span><span class="auto-count" id="last-run-stat" hidden title="Deepest floor reached in the preceding auto-replayed run">Last run <b id="last-run-floor">—</b></span></div>
-      <div class="stat life"><span>HEALTH</span><strong id="health">40 / 40</strong><div class="meter"><i id="health-bar"></i></div></div>
-      <div class="stat defense">
-        <span>DEFENSE</span>
-        <strong id="defense">0 / 0</strong>
-        <div class="meter"><i id="defense-bar"></i></div>
+    <div class="hud" aria-label="Dungeon statistics">
+      <div class="hud-vitals">
+        <div class="stat life"><span>HP</span><strong id="health">40 / 40</strong><div class="meter"><i id="health-bar"></i></div></div>
+        <div class="stat defense"><span>SHIELD</span><strong id="defense">0 / 0</strong><div class="meter"><i id="defense-bar"></i></div></div>
+        <div class="stat boss-progress"><span>BOSS</span><strong id="boss-distance">IN 5</strong><div id="boss-progress" class="meter" role="progressbar" aria-label="Progress to boss" aria-valuemin="0"><i id="boss-bar"></i></div></div>
       </div>
-      <div class="stat boss-progress">
-        <span>BOSS</span>
-        <strong id="boss-distance">IN 5</strong>
-        <div id="boss-progress" class="meter" role="progressbar" aria-label="Progress to boss" aria-valuemin="0">
-          <i id="boss-bar"></i>
-        </div>
+      <div class="hud-resources">
+        <div class="hud-counter gold-counter"><span>Gold</span><strong id="gold">0</strong></div>
+        <div class="hud-counter mats-counter"><span>Mats</span><strong id="mats">0</strong></div>
+        <div class="hud-counter chest-counter"><span>Chests</span><strong id="chests">—</strong></div>
+        <div class="hud-counter enemy-counter"><span>Enemies</span><strong id="enemies-left">—</strong></div>
+        <div class="hud-counter token-counter" title="Nathan hiring tokens"><span>Tokens</span><strong id="hud-tokens">0/1</strong></div>
       </div>
-      <div class="stat"><span>GOLD</span><strong id="gold">0</strong><span class="hud-token-count" title="Nathan hiring tokens">Tokens <b id="hud-tokens">0/1</b></span></div>
-      <div class="stat materials"><span>MATS</span><strong id="mats">0</strong></div>
-      <div class="stat"><span>CHESTS</span><strong id="chests">—</strong></div>
-      <div class="stat enemies"><span>ENEMIES LEFT</span><strong id="enemies-left">—</strong></div>
     </div>
     <section class="viewport" aria-label="Dungeon">
       <canvas id="scene" width="520" height="420" role="img" aria-label="Top-down map following the hero through the dungeon"></canvas>
@@ -94,7 +89,7 @@
       <div class="report">
         <div id="activity" aria-live="polite">Ready to descend</div>
         <div class="record">
-          <span>Deepest floor <strong id="best" aria-live="polite">—</strong></span>
+          <span>Best <strong id="best" aria-live="polite">—</strong></span>
         </div>
       </div>
     </div>
@@ -139,7 +134,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 193</small>
+    <small class="build-version">Web · 194</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -557,7 +552,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 193</small>
+    <small class="build-version">Web · 194</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -625,6 +620,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=194"></script>
+  <script type="module" src="ui.mjs?v=195"></script>
 </body>
 </html>
