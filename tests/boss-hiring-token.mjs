@@ -27,7 +27,7 @@ forfeitRun(p,restored);assert.equal(p.mercenary.favors,1);
 const held={...startRun(seed,'knight',p),floor};reserveMercenaryFavors(p,held);assert.equal(p.mercenary.favors,0);assert(!awardBossHiringToken(held));
 held.phase='lost';finishRun(p,held);assert.equal(p.mercenary.favors,1);
 // A merc-enabled run can use a boss drop to cover a failed shop contract.
-const q=readProfile({mercenary:{enabled:true}});let active={...startRun(seed,'knight',q),floor};
+const q=readProfile({gold:100,mercenary:{enabled:true}});let active={...startRun(seed,'knight',q),floor};
 reserveMercenaryFavors(q,active);assert(awardBossHiringToken(active));
 active.phase='shop';active=leaveShop(active);mercenaryAction(active,'roll',()=>.999);mercenaryAction(active,'roll',()=>.999);
 assert(active.mercenary.actor);assert.equal(active.mercenary.favors,0);

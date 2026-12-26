@@ -1281,7 +1281,7 @@ globalThis.Capacitor=previousCapacitor;
 console.log('Native iOS uses the purple app icon in the masthead');
 
 // An enabled but absent mercenary gets an actual hiring button in the workshop.
-const mercProfile=readProfile({mercenary:{enabled:true}});
+const mercProfile=readProfile({gold:100,mercenary:{enabled:true}});
 const mercShop=startRun(999,'knight',mercProfile);
 Object.assign(mercShop,{phase:'shop',floor:3,autoRoll:false});
 mercShop.mercenary.hire=null;
@@ -1295,3 +1295,19 @@ ui['merc-skip'].click();assert(!ui['merc-hire-dialog'].open);assert(ui.shop.open
 assert(ui['shop-merc-hire'].hidden);
 ui['leave-shop'].click();assert.equal(saved.run.floor,4);assert(!saved.run.mercenary.hire.active);
 console.log('Manual workshop contract, top HUD balance, bottom-left status, skip and continue passed.');
+
+// Aura picker persists the chosen contract; shop hiring spends once on first roll.
+saved={camp:true,run:null,profile:readProfile({gold:100,mercenary:{enabled:true}})};
+ui=await reload();ui['visit-gambler'].click();
+ui['merc-aura'].changeHandler({target:{value:'poison'}});
+assert.equal(saved.profile.mercenary.aura,'poison');
+assert.match(ui['merc-aura-description'].textContent,/Venom/);
+const paidShop=startRun(789,'knight',saved.profile);
+Object.assign(paidShop,{floor:3,phase:'shop',autoRoll:false});paidShop.mercenary.hire=null;
+saved={profile:saved.profile,run:snapshot(paidShop),autoRoll:false,autoShop:false};ui=await reload();
+ui['shop-merc-hire'].click();assert.equal(saved.profile.gold,100);
+ui['merc-roll'].click();assert.equal(saved.profile.gold,90);
+assert.match(ui['merc-hire-wallet'].textContent,/90 gold/);
+ui=await reload();assert(ui['merc-hire-dialog'].open);
+assert.equal(saved.profile.gold,90);
+console.log('Camp aura selection and paid workshop contract persist through UI reload.');

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
-import {readProfile,catalog,canSalvage,finishRun} from '../dist/armory.mjs';
-import {startRun,tick,mercHiring,mercenaryAction,hurtMercenary,heroStats,leaveShop,beginMercenaryShopHire,mercenaryShopEligible,snapshot,restore,simulateOffline} from '../dist/game.mjs';
+import {readProfile,catalog,canSalvage,finishRun,bank} from '../dist/armory.mjs';
+import {startRun,tick,mercHiring,mercenaryAction,hurtMercenary,heroStats,leaveShop,beginMercenaryShopHire,mercenaryShopEligible,mercenaryGold,recoverMercenary,SIZE,snapshot,restore,simulateOffline} from '../dist/game.mjs';
 import {mercenaryConfig,reserveMercenaryFavors,newHire,playHire} from '../dist/mercenary.mjs';
 import {claimGamble} from '../dist/gambler.mjs';
 const epic=Object.values(catalog).find(i=>i.tier===3&&i.slot==='Weapon');
 const legendary=Object.values(catalog).find(i=>i.tier===4&&i.slot==='Armor');
-const p=readProfile({owned:[epic.id,legendary.id],mercenary:{enabled:true,loadout:{Weapon:epic.id,Armor:legendary.id},favors:1}});
+const p=readProfile({gold:100,owned:[epic.id,legendary.id],mercenary:{enabled:true,loadout:{Weapon:epic.id,Armor:legendary.id},favors:1}});
 assert.equal(p.mercenary.loadout.Weapon,epic.id);
 assert.equal(p.mercenary.loadout.Armor,undefined);
 assert.equal(canSalvage(p,epic.id),false);
-assert.equal(mercenaryConfig({aura:'health'},catalog).aura,'attack');
+assert.equal(mercenaryConfig({aura:'health'},catalog).aura,'health');
 let r=startRun(123,'necromancer',p);r.autoRoll=false;reserveMercenaryFavors(p,r);
 assert.equal(p.mercenary.favors,0);assert(mercHiring(r));
 const before=heroStats(r).attack;
@@ -30,7 +30,7 @@ const tiny=readProfile();tiny.gambler={phase:'claim',rules:2,prize:'gold',wager:
 tiny.gambler={phase:'claim',rules:2,prize:'gold',wager:10,streak:3,perfect:0};claimGamble(tiny,catalog);assert.equal(tiny.mercenary.favors,1);
 console.log('Mercenary contract, tokens, gear protection, aura, death, shop, save and autoplay passed.');
 
-const exact=startRun(456,'knight',readProfile({mercenary:{enabled:true,favors:1}}));exact.autoRoll=false;
+const exact=startRun(456,'knight',readProfile({gold:100,mercenary:{enabled:true,favors:1}}));exact.autoRoll=false;
 let faces=0;for(let n=0;n<3;n++)mercenaryAction(exact,'roll',()=>faces++%2===0?0:.99);
 assert(exact.mercenary.actor);assert.equal(exact.mercenary.hire.playerTotal,21);assert.equal(exact.mercenary.hire.dealerTotal,0);assert.equal(exact.mercenary.favors,1);assert.equal(faces,6);
 console.log('Exact 21 hires Nathan immediately without spending token or rolling dealer dice.');
@@ -53,14 +53,67 @@ for(let i=0;i<100000;i++){
 assert(wins>47500&&wins<50500);
 console.log('No ties: 100k autoplay hands, '+(wins/1000).toFixed(2)+'% player victories.');
 
-const empty=readProfile({mercenary:{enabled:true}});
+const empty=readProfile({gold:100,mercenary:{enabled:true}});
 let replay=startRun(987,'knight',empty,1,null,true);replay.autoRoll=true;
 assert(!mercHiring(replay));assert.equal(replay.mercenary.actor,null);
 tick(replay,1/60);assert.equal(replay.mercenary.actor,null);
 replay.phase='shop';assert(mercenaryShopEligible(replay));
 assert(beginMercenaryShopHire(replay));mercenaryAction(replay,'skip');assert(!mercenaryShopEligible(replay));
 assert(!beginMercenaryShopHire(replay));assert.equal(leaveShop(replay).phase,'running');
-const tokenReplay=startRun(987,'knight',readProfile({mercenary:{enabled:true,favors:1}}),1,null,true);
+const tokenReplay=startRun(987,'knight',readProfile({gold:100,mercenary:{enabled:true,favors:1}}),1,null,true);
 assert(mercHiring(tokenReplay));tokenReplay.autoRoll=true;tick(tokenReplay,1/60);
 assert(tokenReplay.mercenary.actor);
 console.log('Auto replay skips entry contract without token; shop permits a single attempt; token replay hires.');
+
+// Entry fees are charged once, survive reload, and are not charged on skip.
+const wallet=readProfile({gold:25,mercenary:{enabled:true,favors:1}});
+let paid=startRun(234,'knight',wallet);paid.autoRoll=false;
+assert.equal(mercenaryGold(paid),25);mercenaryAction(paid,'roll',dice(1,6));bank(wallet,paid);
+assert.equal(wallet.gold,15);assert.equal(mercenaryGold(paid),15);
+paid=restore(JSON.parse(JSON.stringify(snapshot(paid))));
+mercenaryAction(paid,'roll',dice(1,6));bank(wallet,paid);bank(wallet,paid);
+assert.equal(wallet.gold,15);mercenaryAction(paid,'roll',dice(1,6));assert(paid.mercenary.actor);
+hurtMercenary(paid,10000);paid.phase='shop';beginMercenaryShopHire(paid);mercenaryAction(paid,'skip');bank(wallet,paid);assert.equal(wallet.gold,15);
+assert(!mercHiring(startRun(123,'knight',readProfile({gold:9,mercenary:{enabled:true,favors:1}}))));
+const interactive=newHire();playHire(interactive,'roll',dice(6,6),true);playHire(interactive,'stand',dice(6,6),true);
+assert.equal(interactive.turn,'dealer');assert.equal(interactive.dealerTotal,0);playHire(interactive,'dealer',dice(6,6),true);assert(interactive.active);
+playHire(interactive,'dealer',dice(6,6),true);assert.equal(interactive.outcome,'Win');
+console.log('Paid hire, no double debit, free skip, insufficient funds, and interactive dealer rolls passed.');
+// Every aura persists, health boost is removed on death, and a stranded Nathan keeps his HP.
+for(const kind of ['attack','health','defense','slow','poison','damage']){
+ const q=readProfile({gold:100,mercenary:{enabled:true,aura:kind}});
+ assert.equal(q.mercenary.aura,kind);
+ let x=startRun(671,'knight',q);const max=x.maxHp;
+ for(let i=0;i<3;i++)mercenaryAction(x,'roll',dice(1,6));
+ assert(x.mercenary.actor);assert.equal(x.mercenary.aura,kind);
+ if(kind==='health')assert.equal(x.maxHp,max+Math.round(max*.1));
+ x.mercenary.actor.hp-=2;let hp=x.mercenary.actor.hp;
+ Object.assign(x.mercenary.actor,{x:0,y:0});
+ x=restore(JSON.parse(JSON.stringify(snapshot(x))));
+ assert.equal(x.mercenary.actor.hp,hp);
+ assert(Math.hypot(x.hero.x-x.mercenary.actor.x,x.hero.y-x.mercenary.actor.y)<2);
+ // Actual generated floors: Nathan stays on a walkable tile and within the party's leash.
+ for(let i=0;i<1800&&x.phase==='running'&&x.mercenary.actor;i++){
+   x=tick(x,1/60,()=>.9);
+   const a=x.mercenary.actor;
+   if(a){assert(x.map[Math.floor(a.y)*SIZE+Math.floor(a.x)]);assert(Math.hypot(a.x-x.hero.x,a.y-x.hero.y)<6.5);}
+ }
+ if(x.mercenary.actor){hurtMercenary(x,10000);assert.equal(x.mercenary.actor,null);}
+ assert(x.enemies.every(e=>!e.mercAura));
+ if(kind==='health')assert.equal(x.maxHp,max);
+}
+console.log('Six aura choices, health cleanup, stranded save recovery, and actual floor navigation passed.');
+
+// Hostile auras actually affect only nearby enemies while Nathan is alive.
+for(const kind of ['slow','poison','damage']){
+ let a=startRun(901,'knight',readProfile({gold:30,mercenary:{enabled:true,aura:kind}}));
+ for(let i=0;i<3;i++)mercenaryAction(a,'roll',dice(1,6));
+ const h=a.hero,merc=a.mercenary.actor;
+ const foe={...a.enemies.find(e=>e.kind!=='boss'),x:h.x+.1,y:h.y+.1,hp:100,maxHp:100,seated:false,rising:0,sentry:false,cooldown:99};
+ const remote={...foe,x:0,y:0};a.enemies=[foe,remote];merc.cooldown=99;a.cooldown=99;
+ a=tick(a,1/60,()=>.99);
+ assert.equal(foe.mercAura,kind);assert.equal(remote.mercAura,undefined);
+ assert.equal(foe.hp,kind==='slow'?100:kind==='poison'?99:98);
+ hurtMercenary(a,10000);assert.equal(foe.mercAura,undefined);
+}
+console.log('Hostile auras mark only nearby targets, apply damage, and clear when Nathan falls.');

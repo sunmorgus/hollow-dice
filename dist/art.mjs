@@ -2,8 +2,8 @@ import {puzzleSymbols,puzzleFeaturePosition,puzzleUnlocked} from './puzzles.mjs'
 import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
-import {drawClearing,CAMP_HEROES} from './camp.mjs?v=190';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=190';
+import {drawClearing,CAMP_HEROES} from './camp.mjs?v=191';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=191';
 
 // Sprite palettes and pixel-art character data.
 const shades = {
@@ -27,34 +27,29 @@ function reflect(rows) {
 const sprites = {
   ...bestiary,
   nathan:[
-    '.......kkkkkkkkkk..........',
-    '.....kkKQQQQQQQKKkk........',
-    '....kKQQGGGGGGGQGKKk.......',
-    '....kKQGKGKGKGKGQGKk.......',
-    '...kKKQQQQQQQQQQQKKKk......',
-    '...kkkkKKKKKKKKKkkkkk......',
-    '....kUJSSSSSSSSJJUk........',
-    '...kUkJJJJJJJJJJkUk........',
-    '...kUkkkWkkkkWkkkUk........',
-    '...kUkwIkUkkUkwIkUk........',
-    '...kUkkkkkJJkkkkkUk........',
-    '....kUJJJUSUJJJUkk.........',
-    '....kkWkkkkJkkkkWk.........',
-    '....kWkWkSShkWkWkk.........',
-    '.....kWWkwwkWWkkk..........',
-    '......kkWkWWWkk......kkkk..',
-    '....kkkMkkkkMkMMkk..kqvvqk.',
-    '...kAMMNAAAAAMNNMTkkkvuuvk.',
-    '..kTAAMNAGAGAAMNTTk.kqqqqk.',
-    '..kFTkMNATAATMNkTFk..kCCk..',
-    '..kTUkkMNGGGMNkUJkk..kCCk..',
-    '...kkkMMMMMMMMkUJkkkkkCk...',
-    '.....kCMMGMMMCkkkkkkkCk....',
-    '.....kNMMkMMNk.......kCk...',
-    '.....kNMMkMMNk.......kk....',
-    '.....kCCMkMCCk.............',
-    '....kCCCCkkCCCk............',
-    '....kkkkk..kkkkk...........',
+    '......kkkkkkkk.........',
+    '....kkKQQQQQKKkk.......',
+    '....kKQGKGQGQKKk.......',
+    '...kkKQQQQQQQKKkk......',
+    '...kkkkKKKKKkkkkk......',
+    '....kUJJJJJJJUk........',
+    '....kkWkkkkWkkk........',
+    '....kwIkkJJkIwkk.......',
+    '....kkkkJSSkkkk........',
+    '....kWkWkkWkWkk........',
+    '.....kWWwwWWkk....kkkk.',
+    '.....kkWWWWkk....kqvvqk',
+    '...kkkMkkkkMkk...kvuuvk',
+    '..kAMMNAAAAMNTkk.kqqqk.',
+    '.kFTkMNAGGAMNkTk..kCk..',
+    '.kTUkMNATAAMNkUk..kCk..',
+    '..kkkMNAGGAMNkUkkkkCk..',
+    '....kMMMMMMMMkkkkkkCk..',
+    '....kCMMGMMMkk....kCk..',
+    '....kNMMkMMNk.....kk...',
+    '....kNMMkMMNk..........',
+    '...kCCCMkMCCCk.........',
+    '...kkkkk.kkkkk.........',
   ],
   druid:[
     '........k.......kk..........',
@@ -1722,13 +1717,24 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     const beneficial=['attack','health','defense'].includes(aura);
     // Harmful auras only illuminate enemies explicitly marked by their effect.
     const targets=[merc,...(beneficial?[hero]:run.enemies.filter(e=>e.hp&&e.mercAura===aura))];
-    const pulse=reducedMotion?.55:.52+.18*Math.sin(time*1.7);
+    const pulse=reducedMotion?.65:.6+.3*Math.sin(time*3.2);
     for(const target of targets){
       if(!visible(target))continue;
-      const [x,y]=coordinates(target),radius=17+Math.round(pulse*5);
-      ctx.save();ctx.globalAlpha=pulse;ctx.strokeStyle=colors[aura]??'#efbd7a';ctx.lineWidth=2;
-      ctx.beginPath();ctx.ellipse(x,y-2,radius,6,0,0,Math.PI*2);ctx.stroke();ctx.restore();
-
+      const [x,y]=coordinates(target),color=colors[aura]??'#efbd7a';
+      const radius=target===merc?15:20, phase=reducedMotion?0:time*1.8;
+      ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;
+      ctx.globalAlpha=.18;ctx.beginPath();ctx.ellipse(x,y-2,radius+5,8,0,0,Math.PI*2);ctx.fill();
+      ctx.globalAlpha=pulse;ctx.beginPath();ctx.ellipse(x,y-2,radius,6,0,0,Math.PI*2);ctx.stroke();
+      // Rotating rune sparks and rising pixels, matching the pixel-art dungeon.
+      for(let i=0;i<6;i++){
+        const theta=phase+i*Math.PI/3;
+        const px=Math.round(x+Math.cos(theta)*(radius+2)),py=Math.round(y-2+Math.sin(theta)*7);
+        ctx.globalAlpha=.8;ctx.fillRect(px-1,py-1,3,3);
+        const lift=reducedMotion?10:((time*15+i*9)%25);
+        ctx.globalAlpha=.8*(1-lift/30);
+        ctx.fillRect(px,py-lift,2,aura==='slow'?4:3);
+      }
+      ctx.restore();
     }
   }
   const minion = run.ally && allyPose(run,husky);

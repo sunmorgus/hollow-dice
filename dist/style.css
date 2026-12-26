@@ -1335,3 +1335,13 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .shop-merc-panel p{margin:3px 0;font-size:.8rem;color:#c3c7ca}
 .shop-merc-panel button{width:100%}
 @media(max-width:600px){.merc-hud-stack .merc-hud:not([hidden]),.merc-hud-stack #token-find:not([hidden]){width:44px;max-width:44px}}
+
+.merc-aura-picker{display:flex;flex-direction:column;gap:5px;margin-top:10px;color:var(--gold);font-size:.85rem}
+.merc-aura-picker select{width:100%;padding:9px;background:#172e30;color:var(--ink);border:1px solid #947747;border-radius:5px;font:inherit;min-height:44px}
+.merc-aura-description{font-size:.78rem;color:#c7d7c8;margin:4px 0}
+#merc-hire-dialog .gambler-totals{display:grid;grid-template-columns:1fr;gap:0}
+#merc-hire-dialog .gambler-npc{display:flex;gap:12px;align-items:center}
+#merc-hire-dialog .gambler-npc img{width:92px;height:92px;object-fit:cover;border:1px solid #947747;border-radius:5px}
+#merc-hire-dialog .gambler-npc h2{margin:0;color:var(--gold)}
+#merc-hire-dialog .gambler-prize p{margin:5px 0;font-size:.8rem}
+#merc-hire-dialog .gambler-table{margin:8px 0}

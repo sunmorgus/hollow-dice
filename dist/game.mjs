@@ -1,11 +1,11 @@
-import {mercenaryConfig,mercenaryStats,newHire,playHire} from './mercenary.mjs';
+import {mercenaryConfig,mercenaryStats,newHire,playHire,MERC_AURAS,MERC_HIRE_COST,MERC_AURA_RADIUS} from './mercenary.mjs';
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=190';
+import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=191';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
-import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=190';
+import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=191';
 import {ACTIONS,BARBARIAN_SHOUT_ATTACK,BEAR_ATTACK,BEAR_SECONDS,CORPSE_BLAST_DAMAGE,CORPSE_BLAST_RADIUS,CORPSE_CHANCE,CORPSE_EXPLOSION_EFFECT_SECONDS,CORPSE_LIFETIME,CORPSE_NOTICE_SECONDS,CORPSE_ROLL_SIDES,CORPSE_SKILL_SUCCESS_ROLL,DRUID_BARK_SHIELD,FIRE_ARROWS,FIRE_ATTACK,KNIGHT_HEAL,MINION_ATTACK,MINION_HP,SHOUT_ATTACKS,SPECIAL_RULES} from './src/config/corpse-skills.mjs';
 export {HERO_CLASSES,UPGRADES,BOSS_INTERVAL,REVIVAL_FLOOR,WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE,ACTIONS,FIRE_ATTACK,BEAR_SECONDS,BEAR_ATTACK,SPECIAL_RULES};
 // Core combat rules, character stats, and simulation constants.
@@ -632,7 +632,7 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     ingredients:{earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}},
     startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}},startFloor));
-  if(merc.enabled||merc.favors)result.mercenary={...merc,bonus:bonuses(merc.loadout,profile?.enhancements),actor:null,hire:merc.enabled&&(!automaticReplay||merc.favors>0)?newHire():null,retryFloor:startFloor};
+  if(merc.enabled||merc.favors)result.mercenary={...merc,bonus:bonuses(merc.loadout,profile?.enhancements),actor:null,hireBudget:profile?.gold??0,hireSpent:0,hireBanked:0,hire:merc.enabled&&(profile?.gold??0)>=MERC_HIRE_COST&&(!automaticReplay||merc.favors>0)?newHire():null,retryFloor:startFloor};
   return result;
 }
 
@@ -640,7 +640,7 @@ function loadFloor(run,arenaLayout,roomLayout) {
   const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
-    mercenary:run.mercenary?{...run.mercenary,actor:run.mercenary.actor?{...run.mercenary.actor,...world.start,walking:false,hit:0}:null}:undefined,
+    mercenary:run.mercenary?{...run.mercenary,actor:run.mercenary.actor?{...run.mercenary.actor,...world.start,walking:false,hit:0,routeWaypoint:null}:null}:undefined,
     phase:'running', gearNotice:null, bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `${regionName(run.floor)} · Floor ${run.floor}`};
@@ -742,7 +742,8 @@ export function restore(data,random) {
     restored.corpseNotice = null;
   }
   // Convert the former timed summon once. Keep wounded allies wounded on reload.
-  if(restored.mercenary?.actor){restored.mercenary.actor={...data.mercenary.actor};}
+  if(restored.mercenary?.actor){restored.mercenary.actor={...data.mercenary.actor,walking:false};recoverMercenary(restored);}
+  if(restored.mercenary&&!Object.hasOwn(MERC_AURAS,restored.mercenary.aura))restored.mercenary.aura='attack';
   if (restored.ally && restored.ally.hp == null) {
     const {x,y,facing,cooldown} = restored.ally;
     restored.ally = {x,y,facing,cooldown,hp:MINION_HP,maxHp:MINION_HP};
@@ -1011,7 +1012,7 @@ function spreadPack(pack,hero,room,dt) {
 
 function steerAroundPack(enemy,target,pack,room,dt,speed = 2.8) {
   const before = {x:enemy.x,y:enemy.y};
-  const step = dt*speed*ENEMY_SPEED*(enemy.kind==='bomb'?1.55:enemy.mod==='Frenzied'?1.2:1);
+  const step = dt*speed*ENEMY_SPEED*(enemy.mercAura==='slow'?.85:1)*(enemy.kind==='bomb'?1.55:enemy.mod==='Frenzied'?1.2:1);
   const blocker = () => pack.find(other => other !== enemy && gap(enemy,other) < .64
       && gap(enemy,other) < gap(before,other));
   moveToward(enemy,target,step);
@@ -1054,11 +1055,11 @@ const chaseRoutes = new WeakMap();
 const chaseWaypoints = new WeakMap();
 
 // One route field serves every enemy chasing the hero through corridors.
-function routesToHero(map,heroTile) {
-  let route = chaseRoutes.get(map);
+function routesToHero(map,heroTile,cache=chaseRoutes) {
+  let route = cache.get(map);
   if (!route) {
     route = {goal:-1,steps:new Int16Array(map.length),queue:new Int16Array(map.length)};
-    chaseRoutes.set(map,route);
+    cache.set(map,route);
   }
   if (route.goal === heroTile) return route.steps;
   const {steps,queue} = route;
@@ -1269,7 +1270,7 @@ function pursue(run,room,dt) {
       }
     }
     if (!inRoom(enemy,room)) {
-      if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt)) ready.push(enemy);
+      if (enemy.pursuing && canPursueOutsideRoom(enemy) && followThroughDungeon(run,enemy,dt*(enemy.mercAura==='slow'?.85:1))) ready.push(enemy);
       continue;
     }
     // Rear guards hold their ground until approached or hit. Once alerted
@@ -1286,11 +1287,11 @@ function pursue(run,room,dt) {
     if(lure && !evasive){diverted.push(enemy);ready.push(enemy);continue;}
     const distance = gap(enemy,hero);
     // Preserve legacy throne dismounts before starting repeatable boss footwork.
-    if (enemy.kind==='boss' && !enemy.reposition && bossFootwork(enemy,hero,room,dt)) {
+    if (enemy.kind==='boss' && !enemy.reposition && bossFootwork(enemy,hero,room,dt*(enemy.mercAura==='slow'?.85:1))) {
       enemy.fleeing=true;
     } else if (evasive) {
       if (enemy.kind!=='boss' && distance < 2.5) beginReposition(enemy,hero,room);
-      enemy.fleeing = advanceReposition(enemy,dt);
+      enemy.fleeing = advanceReposition(enemy,dt*(enemy.mercAura==='slow'?.85:1));
       if (Math.abs(enemy.x-hero.x) > .02) enemy.facing = Math.sign(hero.x-enemy.x);
     } else pack.push(enemy);
     ready.push(enemy);
@@ -1640,7 +1641,7 @@ function advanceAdvanced(run,room,dt,random) {
 
 function advanceAlly(run,room,dt,random,ally=run.ally,merc=false) {
   if (!ally) return;
-  if(merc)ally.walking=false;
+  if(merc){advanceMercenary(run,dt,random);return;}
   ally.hit = Math.max(0,(ally.hit ?? 0)-dt);
   advanceAttack(ally,dt);
   ally.cooldown = advanceCooldown(ally.cooldown,dt);
@@ -1656,29 +1657,95 @@ function advanceAlly(run,room,dt,random,ally=run.ally,merc=false) {
       }
     }
   }
-  const travel=(target,step)=>{
-    if(!merc){moveToward(ally,target,step);return;}
-    const distance=gap(ally,target);
-    if(distance<.08)return;
-    const fraction=Math.min(1,step/distance);
-    if(onFloor(run.map,ally.x+(target.x-ally.x)*fraction,ally.y+(target.y-ally.y)*fraction))
-      moveToward(ally,target,step,distance);
-  };
   if (!target) {
-    travel(trailPoint(huskyFor(run).trail,merc?allyLeash+1:allyLeash),dt*(merc?5.5:8));
+    moveToward(ally,trailPoint(huskyFor(run).trail,allyLeash),dt*8);
   } else if (!inRoom(ally,room)) {
     // Follow the entrance path before breaking formation to attack.
     const trail = huskyFor(run).trail;
-    travel(trail.find(point => inRoom(point,room)) ?? run.hero,dt*(merc?5.5:8));
+    moveToward(ally,trail.find(point => inRoom(point,room)) ?? run.hero,dt*8);
   } else if (nearest > .9) {
-    travel(target,Math.min(dt*(merc?5:7),nearest-.8));
+    moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
   } else if (ally.cooldown <= 0) {
-    ally.cooldown += merc?1.1:.85/(1+(run.perks?.minionSpeed ?? 0)/100);
+    ally.cooldown += .85/(1+(run.perks?.minionSpeed ?? 0)/100);
     animateAttack(ally,'slash',target,.22);
-    hitEnemy(run,target,{damage:merc?ally.attack:3+(run.perks?.minionDamage ?? 0),critical:false},random);
+    hitEnemy(run,target,{damage:3+(run.perks?.minionDamage ?? 0),critical:false},random);
   }
 }
 
+// Walk ahead along the hero's route, not a straight line through walls.
+const mercRoutes=new WeakMap();
+function mercLead(run){
+  const h=run.hero, points=h.approach?[h.approach]:run.path??[];
+  let from=h, remaining=1.4;
+  for(const p of points){
+    const d=gap(from,p);
+    if(d>=remaining)return {x:from.x+(p.x-from.x)*remaining/d,y:from.y+(p.y-from.y)*remaining/d};
+    remaining-=d;from=p;
+  }
+  if(from!==h&&gap(h,from)>.3)return from;
+  for(const [dx,dy] of [[h.facing||1,0],[0,1],[0,-1],[-(h.facing||1),0]]){
+    const p={x:h.x+dx*1.25,y:h.y+dy*1.25};
+    if(onFloor(run.map,p.x,p.y)&&clearShot(run.map,h,p))return p;
+  }
+  return h;
+}
+export function recoverMercenary(run){
+  const a=run.mercenary?.actor,h=run.hero;
+  if(!a)return;
+  if(!onFloor(run.map,a.x,a.y)||gap(a,h)>5){
+    const lead=mercLead(run),p=onFloor(run.map,lead.x,lead.y)&&clearShot(run.map,h,lead)?lead:h;
+    Object.assign(a,{x:p.x,y:p.y,walking:false,hit:0});delete a.routeWaypoint;
+  }
+}
+function mercWalk(run,a,target,dt){
+  if(gap(a,target)<.12)return;
+  if(onFloor(run.map,target.x,target.y)&&clearShot(run.map,a,target)){
+    delete a.routeWaypoint;moveToward(a,target,dt*5.8);return;
+  }
+  const cell=positionTile(a),goal=positionTile(target);
+  if(!run.map[goal])return;
+  if(a.routeWaypoint&&gap(a,a.routeWaypoint)>.001){
+    moveToward(a,a.routeWaypoint,dt*5.8);return;
+  }
+  const center={x:cell%SIZE+.5,y:Math.floor(cell/SIZE)+.5};
+  if(gap(a,center)>.03)a.routeWaypoint=center;
+  else{
+    const next=routesToHero(run.map,goal,mercRoutes)[cell];
+    if(next<0||next===cell)return;
+    a.routeWaypoint={x:next%SIZE+.5,y:Math.floor(next/SIZE)+.5};
+  }
+  moveToward(a,a.routeWaypoint,dt*5.8);
+}
+function advanceMercenary(run,dt,random){
+  const a=run.mercenary.actor,h=run.hero;
+  recoverMercenary(run);
+  a.walking=false;a.hit=Math.max(0,(a.hit??0)-dt);advanceAttack(a,dt);a.cooldown=advanceCooldown(a.cooldown,dt);
+  const foes=run.enemies.filter(e=>e.hp&&!e.rising&&!e.seated&&!e.sentry&&gap(h,e)<=5&&clearShot(run.map,h,e));
+  const target=foes.reduce((best,e)=>!best||gap(a,e)<gap(a,best)?e:best,null);
+  if(target&&gap(a,h)<4.2){
+    if(gap(a,target)>.9||!clearShot(run.map,a,target))mercWalk(run,a,target,dt);
+    else if(a.cooldown<=0){
+      a.cooldown=1.1;animateAttack(a,'slash',target,.22);hitEnemy(run,target,{damage:a.attack,critical:false},random);
+    }
+  }else mercWalk(run,a,mercLead(run),dt);
+  if(run.phase==='running')advanceMercAura(run,dt,random);
+}
+function advanceMercAura(run,dt,random){
+  const m=run.mercenary,a=m?.actor;
+  const kind=m?.aura;
+  const hostile=a?.hp&&['slow','poison','damage'].includes(kind);
+  const marked=hostile?run.enemies.filter(e=>e.hp&&!e.seated&&!e.rising&&!e.sentry&&gap(a,e)<=MERC_AURA_RADIUS&&clearShot(run.map,a,e))
+    .sort((a1,b)=>gap(a,a1)-gap(a,b)).slice(0,kind==='poison'?2:kind==='damage'?3:Infinity):[];
+  for(const e of run.enemies){if(marked.includes(e))e.mercAura=kind;else delete e.mercAura;}
+  if(!hostile||kind==='slow'||!marked.length)return;
+  m.auraCooldown=Math.max(0,(m.auraCooldown??0)-dt);
+  if(m.auraCooldown>0)return;
+  m.auraCooldown=kind==='poison'?1:3;
+  for(const e of marked){
+    if(run.phase!=='running')break;
+    hitEnemy(run,e,{damage:kind==='poison'?1:2,critical:false,poison:kind==='poison'},random);
+  }
+}
 // A corpse explosion primes survivors too, allowing a group of low-HP foes
 // to chain. Persist the queued damage on each target across skill rolls/saves.
 function explodeCorpse(run,corpse) {
@@ -2467,9 +2534,10 @@ export function safeStopReached(run) {
 }
 
 export function mercHiring(run){return !!(run.mercenary?.hire?.active);}
+export function mercenaryGold(run){const m=run.mercenary;return Math.max(0,(m?.hireBudget??0)+run.gold-(m?.hireSpent??0));}
 export function mercenaryShopEligible(run){
   const m=run.mercenary;
-  return run.phase==='shop'&&!!m?.enabled&&!m.actor&&!mercHiring(run)&&m.shopAttemptFloor!==run.floor;
+  return run.phase==='shop'&&!!m?.enabled&&!m.actor&&!mercHiring(run)&&m.shopAttemptFloor!==run.floor&&mercenaryGold(run)>=MERC_HIRE_COST;
 }
 export function beginMercenaryShopHire(run){
   if(!mercenaryShopEligible(run))return false;
@@ -2478,13 +2546,17 @@ export function beginMercenaryShopHire(run){
   return true;
 }
 function autoHireMercenary(run,random=runRandom(run)){
-  for(let n=0;n<32&&mercHiring(run);n++)mercenaryAction(run,run.mercenary.hire.playerTotal<16?'roll':'stand',random);
+  for(let n=0;n<32&&mercHiring(run);n++)mercenaryAction(run,run.mercenary.hire.turn==='dealer'?'dealer':run.mercenary.hire.playerTotal<16?'roll':'stand',random);
 }
 function mercAura(run,aura){return !!run.mercenary?.actor?.hp&&run.mercenary.aura===aura;}
-export function mercenaryAction(run,action,random=runRandom(run)){
+export function mercenaryAction(run,action,random=runRandom(run),manual=false){
   if(!['running','shop'].includes(run.phase)||!mercHiring(run))return false;
   const m=run.mercenary;
-  playHire(m.hire,action,random);
+  if(action==='roll'&&!m.hire.paid){
+    if(mercenaryGold(run)<MERC_HIRE_COST){playHire(m.hire,'skip',random);run.message='Not enough gold to hire Nathan';return true;}
+    m.hireSpent=(m.hireSpent??0)+MERC_HIRE_COST;m.hire.paid=true;
+  }
+  playHire(m.hire,action,random,manual);
   if(m.hire.active)return true;
   if(m.hire.outcome==='Win'||(m.hire.outcome!=='Skipped'&&m.favors>0)){
     if(m.hire.outcome!=='Win'){m.favors--;m.hire.outcome='Token';}
@@ -2493,6 +2565,7 @@ export function mercenaryAction(run,action,random=runRandom(run)){
     if(m.aura==='health'){
       m.hpBonus=Math.max(1,Math.round(run.maxHp*.1));run.maxHp+=m.hpBonus;run.hp+=m.hpBonus;
     }
+    m.auraCooldown=0;recoverMercenary(run);
     run.message='Nathan hired · Aura active';
   }else{
     m.retryFloor=run.floor+1;run.message='Nathan not hired · Try at the next shop';
@@ -2506,6 +2579,7 @@ export function hurtMercenary(run,damage){
   flash(run,a,a.hp?`−${amount}`:'Nathan fell','#efbd7a');
   if(!a.hp){
     m.actor=null;m.retryFloor=run.floor;m.hire=null;
+    for(const e of run.enemies)delete e.mercAura;
     if(m.hpBonus){run.maxHp=Math.max(1,run.maxHp-m.hpBonus);run.hp=Math.min(run.hp,run.maxHp);m.hpBonus=0;}
     run.message='Nathan fell · Rehire at the next shop';
   }
