@@ -1,3 +1,5 @@
+export const BOSS_HIRING_TOKEN_CHANCE = 1 / 20;
+
 export const WILD_POTION_CHANCE = 1 / 200;
 
 export const LOOT_DROP_TABLES = {

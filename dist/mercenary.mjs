@@ -1,4 +1,4 @@
-import {rollTwoDice} from './gambler.mjs?v=187';
+import {rollTwoDice} from './gambler.mjs?v=188';
 
 export const MERC_AURAS={attack:'War Cry · +5% attack',health:'Vitality · +10% max HP',defense:'Resolve · 10% damage reduction'};
 export const MERC_FAVOR_CAP=1;
@@ -31,11 +31,11 @@ export function playHire(hand,action,random=Math.random){
   return hand;
 }
 export function reserveMercenaryFavors(profile,run){
-  if(!run.mercenary?.enabled)return;
+  if(!run.mercenary||!profile.mercenary)return;
   run.mercenary.favors=profile.mercenary.favors;profile.mercenary.favors=0;run.mercenary.reserved=true;
 }
 export function refundMercenaryFavors(profile,run){
-  if(!run.mercenary?.reserved)return;
+  if(!run.mercenary?.reserved||!profile.mercenary)return;
   profile.mercenary.favors=Math.min(MERC_FAVOR_CAP,profile.mercenary.favors+run.mercenary.favors);
   run.mercenary.reserved=false;
 }

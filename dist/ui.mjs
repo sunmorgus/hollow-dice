@@ -3,14 +3,14 @@ import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint}
 import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
-import {setupBackups} from './backup-ui.mjs?v=187';
+import {setupBackups} from './backup-ui.mjs?v=188';
 import { drawItem } from './item-art.mjs';
-import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=187';
+import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=188';
 import { mercHiring,mercenaryAction,floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=187';
-import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=187';
-import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=187';
-import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=187';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=188';
+import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=188';
+import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=188';
+import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=188';
 
 // Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
@@ -75,6 +75,11 @@ try {
 }
 let run = restore(stored?.run) ?? startRun();
 const profile = readProfile(stored?.profile,Math.random,floorRecord(stored ?? {}).best);
+// Pre-drop saves could hold a camp token during a run with mercenaries disabled.
+if(stored?.run&&run.phase!=='lost'&&!run.mercenary&&profile.mercenary.favors){
+  run.mercenary={enabled:false,aura:'attack',loadout:{},favors:0,actor:null,hire:null};
+  reserveMercenaryFavors(profile,run);
+}
 if (!profile.lastClass && stored?.run && Object.hasOwn(HERO_CLASSES,stored.run.classId)) {
   profile.lastClass = stored.run.classId;
 }
@@ -865,6 +870,10 @@ function render(remaining = enemiesLeft(run)) {
   }
   renderSkillBanner();
   renderPotionBelt();
+  renderMercenaryRun();
+  const tokenNotice=byId('token-find');
+  tokenNotice.hidden=screen!=='play'||!run.tokenFind;
+  if(!tokenNotice.hidden)prizeArt(byId('token-find-art'),'mercenary');
   invalidateScene();
   byId('floor').textContent = String(run.floor).padStart(2,'0');
   byId('health').textContent = `${run.hp} / ${run.maxHp}`;
@@ -1362,7 +1371,10 @@ function renderMercenaryCamp(){
   byId('merc-enabled').checked=m.enabled;
   const stats=mercenaryStats(1,bonuses(m.loadout,profile.enhancements));
   byId('merc-stats').textContent=`Nathan · ${stats.hp} HP · ${stats.attack} ATK · ${Math.round(stats.armor*100)}% armor at floor 1`;
-  byId('merc-token').textContent=`Hiring token: ${m.favors}/1 · Claim a streak of 3+ camp wins to earn one. It guarantees the next failed contract.`;
+  byId('merc-token-badge').textContent='Tokens '+m.favors+'/1';
+  byId('merc-token-badge').setAttribute('aria-label',m.favors+' of 1 hiring tokens');
+  byId('merc-token-badge').dataset.ready=String(m.favors>0);
+  byId('merc-token').textContent='Earn a token with three camp wins or a rare boss drop (5%). It guarantees your next failed contract.';
   byId('merc-open-gear').textContent='Nathan & Gear · '+Object.keys(m.loadout).length+'/5 equipped';
   if(byId('merc-gear-dialog').open)renderMercGear();
 
@@ -1421,8 +1433,8 @@ byId('merc-next').addEventListener('click',()=>{mercPage++;renderMercGear()});
 let mercHandKey='',mercAnimating=false;
 function renderMercenaryRun(){
   const m=run.mercenary,actor=m?.actor,dialog=byId('merc-hire-dialog'),hud=byId('merc-hud');
-  hud.hidden=screen!=='play'||!m?.enabled;
-  if(!hud.hidden)hud.textContent=actor?`Nathan · ${actor.hp}/${actor.maxHp} HP · +5% ATK`:mercHiring(run)?'Nathan · Contract pending':'Nathan · Rehire at next shop';
+  hud.hidden=screen!=='play'||!(m?.enabled||m?.favors);
+  if(!hud.hidden)hud.textContent=(m.enabled?(actor?`Nathan · ${actor.hp}/${actor.maxHp} HP · +5% ATK · `:mercHiring(run)?'Nathan · Contract pending · ':'Nathan · Rehire at next shop · '):'')+'Token '+m.favors+'/1';
   const active=screen==='play'&&run.phase==='running'&&mercHiring(run)&&run.autoRoll===false&&!news.open&&!bossIntro.open&&!druidIntro.open;
   if(!active){if(dialog.open&&!mercAnimating)dialog.close();return;}
   const hand=m.hire;
@@ -2484,7 +2496,7 @@ function frame(time) {
     updatePetTimer();
   } else simulationTime = 0;
   const remaining = enemiesLeft(run);
-  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,run.potionFind?.id,run.potionInventory?.mend,run.potionInventory?.ward,run.potionInventory?.munchie,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.puzzle?.state,run.puzzle?.progress,run.message].join('|');
+  const signature = [screen,run.phase,run.floor,run.hp,run.defense,run.gold,run.loot,run.mats,remaining,profile.gold,run.bossNotice?.name,run.enemies.find(e=>e.kind==='boss')?.hp,run.hero.chill>0,run.hero.stun>0,run.hero.sick>0,run.dropNotice?.id,run.drops?.length,run.gearNotice?.text,run.potionFind?.id,!!run.tokenFind,run.mercenary?.favors,run.mercenary?.actor?.hp,run.potionInventory?.mend,run.potionInventory?.ward,run.potionInventory?.munchie,activeSkill(),run.corpseNotice?.text,run.revival?.text,run.puzzle?.state,run.puzzle?.progress,run.message].join('|');
   if (signature !== shown || (screen==='play'&&run.phase==='running'&&newDiceNotice)) {
     shown = signature;
     render(remaining);

@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=187">
+  <link rel="stylesheet" href="style.css?v=188">
 </head>
 <body>
   <main class="game">
@@ -59,6 +59,7 @@
             <div><strong id="skill-name"></strong><div id="skill-detail"></div></div>
           </div>
           <div id="loot-toast" hidden role="status"></div>
+          <div id="token-find" role="status" hidden><canvas id="token-find-art" width="24" height="24" aria-hidden="true"></canvas><div>Boss reward<strong>Hiring token +1</strong></div></div>
           <div id="potion-find" role="status" hidden><canvas id="potion-find-art" width="16" height="16" aria-hidden="true"></canvas><div>Rare potion found<strong id="potion-find-name"></strong></div></div>
         </div>
         <div id="merc-hud" class="merc-hud" hidden></div>
@@ -136,7 +137,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 186</small>
+    <small class="build-version">Web · 187</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -341,12 +342,14 @@
           <div><strong>Nathan</strong><small class="nathan-bio">Hard-working builder, avid gardener, Natalie’s son. Knows his way around a hammer and a swear jar.</small><p id="gambler-dialogue">Pull up a chair. Closest to 21 without going over wins.</p></div>
         </section>
         <section class="merc-camp">
-          <h3>Mercenary Contracts</h3>
+          <details class="merc-contract-info">
+            <summary><span>Mercenary Contracts</span><span class="merc-token-badge" id="merc-token-badge" aria-label="Hiring tokens">Tokens 0/1</span></summary>
+            <p>War Cry aura · +5% hero attack while Nathan is alive. He also fights, takes damage, and uses his own gear.</p>
+            <p id="merc-stats"></p><p id="merc-token"></p>
+            <small>Shared inventory · Epic or lower. Play 21 Dice at entry and at shops if Nathan falls. Auto Roll handles hiring automatically.</small>
+          </details>
           <label class="merc-toggle"><input type="checkbox" id="merc-enabled"> Hire Nathan on dungeon runs</label>
-          <p>War Cry aura · +5% hero attack while Nathan is alive. He also fights, takes damage, and uses his own gear.</p>
-          <p id="merc-stats"></p><p id="merc-token"></p>
           <button id="merc-open-gear" type="button" class="primary">Nathan &amp; Gear</button>
-          <small>Shared inventory · Epic or lower. Play 21 Dice at entry and at shops if Nathan falls. Auto Roll handles hiring automatically.</small>
         </section>
         <div class="gambler-prize" id="gambler-prize-panel">
           <div class="gambler-prize-heading"><span>21 DICE · HIRING TOKEN</span><strong id="gambler-streak">Streak 0 / 3</strong></div>
@@ -548,7 +551,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 186</small>
+    <small class="build-version">Web · 187</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -616,6 +619,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=187"></script>
+  <script type="module" src="ui.mjs?v=188"></script>
 </body>
 </html>

@@ -1245,6 +1245,8 @@ ui['gambler-reward-claim'].click();
 assert.equal(saved.profile.gold,90);
 assert.equal(saved.profile.scrap,0);
 assert.equal(saved.profile.mercenary.favors,1);
+assert.equal(ui['merc-token-badge'].textContent,'Tokens 1/1');
+assert.equal(ui['merc-token-badge'].dataset.ready,'true');
 assert.equal(ui['gambler-reward-title'].textContent,'Rewards claimed!');
 assert.equal(ui['gambler-reward-items'].children.length,1);
 ui['gambler-reward-claim'].click();

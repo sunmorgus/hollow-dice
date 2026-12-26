@@ -2,12 +2,12 @@ import {mercenaryConfig,mercenaryStats,newHire,playHire} from './mercenary.mjs';
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=187';
+import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=188';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
-import {WILD_POTION_CHANCE} from './src/config/loot-drop-tables.mjs';
+import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=188';
 import {ACTIONS,BARBARIAN_SHOUT_ATTACK,BEAR_ATTACK,BEAR_SECONDS,CORPSE_BLAST_DAMAGE,CORPSE_BLAST_RADIUS,CORPSE_CHANCE,CORPSE_EXPLOSION_EFFECT_SECONDS,CORPSE_LIFETIME,CORPSE_NOTICE_SECONDS,CORPSE_ROLL_SIDES,CORPSE_SKILL_SUCCESS_ROLL,DRUID_BARK_SHIELD,FIRE_ARROWS,FIRE_ATTACK,KNIGHT_HEAL,MINION_ATTACK,MINION_HP,SHOUT_ATTACKS,SPECIAL_RULES} from './src/config/corpse-skills.mjs';
-export {HERO_CLASSES,UPGRADES,BOSS_INTERVAL,REVIVAL_FLOOR,WILD_POTION_CHANCE,ACTIONS,FIRE_ATTACK,BEAR_SECONDS,BEAR_ATTACK,SPECIAL_RULES};
+export {HERO_CLASSES,UPGRADES,BOSS_INTERVAL,REVIVAL_FLOOR,WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE,ACTIONS,FIRE_ATTACK,BEAR_SECONDS,BEAR_ATTACK,SPECIAL_RULES};
 // Core combat rules, character stats, and simulation constants.
 const GRID = 3;
 const CELL = 12;
@@ -632,7 +632,7 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     ingredients:{earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}},
     startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}},startFloor));
-  if(merc.enabled)result.mercenary={...merc,bonus:bonuses(merc.loadout,profile?.enhancements),actor:null,hire:newHire(),retryFloor:startFloor};
+  if(merc.enabled||merc.favors)result.mercenary={...merc,bonus:bonuses(merc.loadout,profile?.enhancements),actor:null,hire:merc.enabled?newHire():null,retryFloor:startFloor};
   return result;
 }
 
@@ -647,8 +647,28 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary,bossTokenFloor,tokenFind} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary,bossTokenFloor,tokenFind};
+}
+
+// A separate seeded bonus roll preserves existing combat, drop and offline RNG.
+export function bossHiringTokenAt(seed,floor){
+  let hash=(seed^Math.imul(floor,0x9e3779b1)^0x51bb68a9)>>>0;
+  hash=Math.imul(hash^(hash>>>16),0x85ebca6b);
+  hash=Math.imul(hash^(hash>>>13),0xc2b2ae35);
+  hash=(hash^(hash>>>16))>>>0;
+  return hash/4294967296<BOSS_HIRING_TOKEN_CHANCE;
+}
+export function awardBossHiringToken(run){
+  if(run.floor%BOSS_INTERVAL!==0||run.bossTokenFloor===run.floor)return false;
+  run.bossTokenFloor=run.floor;
+  if(run.mercenary?.favors>=1||!bossHiringTokenAt(run.seed,run.floor))return false;
+  // Even players who do not hire mercenaries can earn and bank a contract.
+  run.mercenary??={enabled:false,aura:'attack',loadout:{},favors:0,actor:null,hire:null};
+  run.mercenary.favors=1;
+  run.mercenary.reserved=true;
+  run.tokenFind={time:4};
+  return true;
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -1706,7 +1726,10 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,b
       }
       rollDropWithHaptics(run,enemy.kind==='champion'?'champion':enemy.kind === 'boss' ? 'boss' : 'enemy',random);
       run.gold += enemy.kind === 'boss' ? 20 : enemy.kind === 'leader' ? 8 : enemy.kind==='champion'?12:enemy.index === ARCHER_INDEX ? 3 : 2 + enemy.index;
-      if (enemy.kind === 'boss') markBossCheckpoint(run);
+      if (enemy.kind === 'boss') {
+        if(awardBossHiringToken(run))flash(run,run.hero,'Hiring token +1','#efbd7a');
+        markBossCheckpoint(run);
+      }
     }
     run.message = `${enemyType(enemy.index,enemy.kind).name} defeated`;
     run.goal = null;
@@ -2536,6 +2559,7 @@ function advanceRun(run,dt,random) {
   for (const corpse of run.corpses) if (corpse.time > 0) corpse.time -= dt;
   if (run.gearNotice && (run.gearNotice.time -= dt) <= 0) run.gearNotice = null;
   if (run.potionFind && (run.potionFind.time-=dt)<=0) run.potionFind=null;
+  if(run.tokenFind&&(run.tokenFind.time-=dt)<=0)run.tokenFind=null;
   if (run.bossNotice && (run.bossNotice.time -= dt) <= 0) run.bossNotice = null;
   if (run.dropNotice && (run.dropNotice.time -= dt) <= 0) run.dropNotice = null;
   if (run.corpseNotice && (run.corpseNotice.time -= dt) <= 0) run.corpseNotice = null;

@@ -1304,3 +1304,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #merc-item-detail p{margin:0;font-size:.85rem}#merc-item-detail small{color:#a4ffd1}
 #merc-open-gear,#merc-gear-close,#gambler-prize-start{width:100%;min-height:44px}
 @media(max-width:360px){#merc-slots{grid-template-columns:repeat(3,minmax(0,1fr))}#merc-stock{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Compact mercenary contract summary keeps the token wallet visible. */
+.merc-contract-info{margin:0 0 9px}
+.merc-contract-info summary{display:flex;align-items:center;gap:7px;cursor:pointer;color:#efbd7a;font-size:.93rem;font-weight:bold;list-style:none;min-height:35px}
+.merc-contract-info summary::-webkit-details-marker{display:none}
+.merc-contract-info summary::before{content:'▸';font-size:.85rem;color:#efbd7a}
+.merc-contract-info[open] summary::before{content:'▾'}
+.merc-token-badge{margin-left:auto;white-space:nowrap;padding:3px 7px;border:1px solid #7c6949;background:#25241e;color:#c7bba0;border-radius:9px;font-size:.73rem}
+.merc-token-badge[data-ready=true]{color:#ffdc8c;border-color:#d9aa56;background:#49391e}
+.merc-camp #merc-open-gear{margin-top:7px}
+#token-find:not([hidden]){display:flex;align-items:center;gap:6px;padding:4px 9px;background:#292117f2;border:2px solid #d9aa56;color:#efbd7a;text-align:left;font-size:.76rem;line-height:1.2;max-width:100%;pointer-events:none}
+#token-find canvas{width:27px;height:27px;flex:none;image-rendering:pixelated}
+#token-find strong{display:block;color:#fff3d1}

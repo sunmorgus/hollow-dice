@@ -1,5 +1,5 @@
-import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=187';
-import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=187';
+import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=188';
+import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=188';
 
 export const sizeLimit=2*1024*1024;
 const format='hollow-dice', version=1;
@@ -89,6 +89,8 @@ function validate(data) {
   check(!r.forfeitSettled && !!r.shopRefreshed===lost && (r.claimed??0)===(lost?drops.length:0));
   if (!lost) validateRecord(data.recordBeforeRun);
   const c=r.checkpoint;
+  check(r.bossTokenFloor===undefined||(count(r.bossTokenFloor)&&r.bossTokenFloor>0&&r.bossTokenFloor<=r.floor&&r.bossTokenFloor%BOSS_INTERVAL===0));
+  check(r.tokenFind==null||(Number.isFinite(r.tokenFind.time)&&r.tokenFind.time>0&&r.tokenFind.time<=4));
   check(r.autoPotion===undefined || typeof r.autoPotion==='boolean');
   if (r.unsecuredPotions!==undefined) check(Object.entries(r.unsecuredPotions).every(([id,n])=>['mend','ward','munchie'].includes(id)&&count(n)&&n<=(r.potionInventory?.[id]??0)));
   check(r.stopAfterBoss===undefined || (count(r.stopAfterBoss) && r.stopAfterBoss>0 && r.stopAfterBoss%BOSS_INTERVAL===0 && r.stopAfterBoss>=r.floor-1 && r.stopAfterBoss<r.floor+BOSS_INTERVAL));
