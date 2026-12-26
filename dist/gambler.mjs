@@ -1,7 +1,9 @@
 export const GAMBLER_STAKES=[10,25,50];
 export const GAMBLER_STAND_AT=17; // grandfathered rounds
 export const MAX_STREAK=5;
+export const MERC_STREAK=3;
 export const GAMBLER_PRIZES={
+  mercenary:{name:'Hiring token',cost:10,description:'Win three rounds in a row for one hiring token.'},
   gold:{name:'Gold Purse',cost:10,description:'Return your stake + 1× stake per win.'},
   forge:{name:'Forge Cache',cost:25,description:'3 scrap per win.'},
   potion:{name:'Alchemist’s Satchel',cost:60,description:'1 random potion + 1 Moonmint per win.'},
@@ -66,16 +68,16 @@ function blankRound(previous){
   return {...previous,phase:'active',roundId:(previous.roundId??0)+1,turn:'player',playerRolls:[],dealerRolls:[],
     playerDice:[],dealerDice:[],playerTotal:0,dealerTotal:0,outcome:'',payout:0,rewardText:''};
 }
-export function startGamble(profile,stake,random=Math.random,prize='gold',owner=profile.lastClass||'knight'){
+export function startGamble(profile,stake,random=Math.random,prize='mercenary',owner=profile.lastClass||'knight'){
   const prev=profile.gambler??defaultGambler(profile), offer=GAMBLER_PRIZES[prize];
-  if(!Object.hasOwn(GAMBLER_PRIZES,prize)||!owners.includes(owner)||!count(profile.gold)||profile.gold<stake||
-      !(prize==='gold'?GAMBLER_STAKES.includes(stake):stake===offer.cost)||['active','claim'].includes(prev.phase))return prev;
+  if(prize!=='mercenary'||profile.mercenary?.favors>=1||!owners.includes(owner)||!count(profile.gold)||profile.gold<stake||
+      stake!==offer.cost||['active','claim'].includes(prev.phase))return prev;
   profile.gold-=stake;
   return profile.gambler=blankRound({roundId:prev.roundId,wager:stake,rules:2,prize,owner,streak:0,perfect:0});
 }
 export function continueGamble(profile){
   const s=profile.gambler;
-  if(s?.phase!=='claim'||s.streak>=MAX_STREAK)return s;
+  if(s?.phase!=='claim'||s.streak>=(s.prize==='mercenary'?MERC_STREAK:MAX_STREAK))return s;
   return profile.gambler=blankRound(s);
 }
 function addRoll(s,side,random){
@@ -112,6 +114,12 @@ export function claimGamble(profile,catalog,random=Math.random){
   const s=profile.gambler;
   if(s?.phase!=='claim'||s.rules!==2)return s;
   const n=s.streak, rewards=[];
+  // New contracts award only a token. Old in-flight rounds retain the prize promised when they began.
+  if(s.prize==='mercenary'){
+    if(n<MERC_STREAK||!profile.mercenary||profile.mercenary.favors>=1)return s;
+    profile.mercenary.favors=1;
+    return profile.gambler={...s,phase:'settled',outcome:'Claimed',payout:0,rewardText:'Mercenary hiring token'};
+  }
   const add=(stock,id,num)=>{stock[id]=(stock[id]??0)+num};
   const pick=a=>a[Math.floor(safeRandom(random)*a.length)];
   let payout=0;

@@ -141,6 +141,7 @@ assert.deepEqual(migratedFaces.dealerDice,[]);
 // A pending streak survives backup/import, and claims cannot be repeated.
 const pendingGame=structuredClone(camp);
 startGamble(pendingGame.profile,10);
+pendingGame.profile.gambler.streak=2;
 for(let n=0;n<3;n++)gamblerRoll(pendingGame.profile,(()=>{let i=0;return ()=>i++%2===0?0:.99})());
 while(pendingGame.profile.gambler.phase==='active')gamblerDealerRoll(pendingGame.profile,()=>.99);
 assert.equal(pendingGame.profile.gambler.phase,'claim');

@@ -1221,9 +1221,10 @@ assert(saved.autoRoll&&saved.stopAtPuzzle);
 assert(!ui['puzzle-dialog'].open);
 console.log('Stop at Puzzle Room preserves combat auto roll, offline pause and one-room solve');
 
-// Deterministic victory displays pending prize, then actual claimed gold and bonus scrap.
+// Deterministic third win displays and claims the hiring token only.
 const winner=readProfile({gold:100,lastClass:'knight'});
 startGamble(winner,10);
+winner.gambler.streak=2;winner.gambler.perfect=2;
 for(let n=0;n<3;n++){let j=0;gamblerRoll(winner,()=>j++%2===0?0:.99)}
 assert.equal(winner.gambler.playerTotal,21);
 motionReduced=true;
@@ -1237,18 +1238,37 @@ for(let n=0;n<2;n++){const timer=[...pending].at(-1);pending.delete(timer);timer
 Math.random=realRandom;
 assert.equal(saved.profile.gambler.phase,'claim');
 assert(ui['gambler-reward-dialog'].open);
-assert.match(ui['gambler-reward-title'].textContent,/Perfect 21/);
+assert.match(ui['gambler-reward-title'].textContent,/Hiring token earned/);
 assert.equal(saved.profile.gold,90);
 ui['gambler-reward-claim'].click();
-assert.equal(saved.profile.gold,110);
-assert.equal(saved.profile.scrap,1);
+assert.equal(saved.profile.gold,90);
+assert.equal(saved.profile.scrap,0);
+assert.equal(saved.profile.mercenary.favors,1);
 assert.equal(ui['gambler-reward-title'].textContent,'Rewards claimed!');
-assert.equal(ui['gambler-reward-items'].children.length,2);
+assert.equal(ui['gambler-reward-items'].children.length,1);
 ui['gambler-reward-claim'].click();
-assert.equal(saved.profile.gold,110);
+assert.equal(saved.profile.gold,90);
 ui['gambler-reward-close'].click();
 assert(!ui['gambler-reward-dialog'].open);
 console.log('Victory and actual reward splash, exact-once claim and close passed');
+
+// Nathan's equipment uses the shared inventory without allowing Legendary gear.
+saved={camp:true,run:null,profile:readProfile({lastClass:'knight',owned:['iron','steel-3','iron-4']})};
+ui=await reload();
+ui['visit-gambler'].click();
+ui['merc-open-gear'].click();
+assert(ui['merc-gear-dialog'].open);
+assert.equal(ui['merc-slots'].children.length,5);
+assert.equal(ui['merc-stock'].children.length,2);
+ui['merc-stock'].children.find(b=>b.dataset.itemId==='iron').click();
+findButton(ui['merc-item-detail'],'Equip on Nathan').click();
+assert.equal(saved.profile.mercenary.loadout.Armor,'iron');
+assert.equal(saved.profile.loadouts.knight.Armor,undefined);
+findButton(ui['merc-item-detail'],'Unequip').click();
+assert.equal(saved.profile.mercenary.loadout.Armor,undefined);
+ui['merc-gear-close'].click();
+assert(!ui['merc-gear-dialog'].open);
+console.log('Nathan equipment slots, Epic limit, equip and unequip passed');
 
 const previousCapacitor=globalThis.Capacitor;
 globalThis.Capacitor={getPlatform:()=> 'ios',isNativePlatform:()=>true,Plugins:{}};

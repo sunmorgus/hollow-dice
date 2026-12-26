@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=185">
+  <link rel="stylesheet" href="style.css?v=186">
 </head>
 <body>
   <main class="game">
@@ -136,7 +136,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 184</small>
+    <small class="build-version">Web · 185</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -336,16 +336,6 @@
         </div>
       </div>
       <div id="gambler-room" hidden>
-        <div class="gambler-prize" id="gambler-prize-panel">
-          <div class="gambler-prize-heading"><span>THE PRIZE BOARD</span><strong id="gambler-streak">Streak 0 / 5</strong></div>
-          <label for="gambler-prize">Choose your prize</label>
-          <select id="gambler-prize">
-            <option value="gold">Gold Purse</option><option value="forge">Forge Cache · 25g</option>
-            <option value="potion">Alchemist’s Satchel · 60g</option><option value="gear">Adventurer’s Chest · 75g</option>
-            <option value="treasure">Treasure Chest · 150g</option>
-          </select>
-          <div class="gambler-prize-preview"><canvas id="gambler-prize-icon" width="24" height="24"></canvas><p id="gambler-preview"></p></div>
-        </div>
         <section class="gambler-card" aria-label="Nathan">
           <img src="nathan.webp" loading="lazy" width="144" height="144" alt="Nathan in his candlelit cabin">
           <div><strong>Nathan</strong><small class="nathan-bio">Hard-working builder, avid gardener, Natalie’s son. Knows his way around a hammer and a swear jar.</small><p id="gambler-dialogue">Pull up a chair. Closest to 21 without going over wins.</p></div>
@@ -355,9 +345,13 @@
           <label class="merc-toggle"><input type="checkbox" id="merc-enabled"> Hire Nathan on dungeon runs</label>
           <p>War Cry aura · +5% hero attack while Nathan is alive. He also fights, takes damage, and uses his own gear.</p>
           <p id="merc-stats"></p><p id="merc-token"></p>
-          <div id="merc-gear"></div>
+          <button id="merc-open-gear" type="button" class="primary">Nathan &amp; Gear</button>
           <small>Shared inventory · Epic or lower. Play 21 Dice at entry and at shops if Nathan falls. Auto Roll handles hiring automatically.</small>
         </section>
+        <div class="gambler-prize" id="gambler-prize-panel">
+          <div class="gambler-prize-heading"><span>21 DICE · HIRING TOKEN</span><strong id="gambler-streak">Streak 0 / 3</strong></div>
+          <div class="gambler-prize-preview"><canvas id="gambler-prize-icon" width="24" height="24"></canvas><p id="gambler-preview"></p></div>
+        </div>
         <div class="gambler-table">
           <div class="gambler-totals">
             <div class="gambler-hand dealer"><strong>Nathan</strong><b><span id="gambler-dealer-total">0</span><small> / 21</small></b><div class="gambler-dice" id="gambler-dealer-dice" aria-label="Nathan’s latest dice"></div><span id="gambler-dealer-rolls">No rolls</span></div>
@@ -365,11 +359,8 @@
             <div class="gambler-hand player"><strong>Your hero</strong><b><span id="gambler-player-total">0</span><small> / 21</small></b><div class="gambler-dice" id="gambler-player-dice" aria-label="Your latest dice"></div><span id="gambler-player-rolls">No rolls</span></div>
           </div>
         </div>
-        <div id="gambler-wagers" class="gambler-wagers" role="group" aria-label="Choose a wager">
-          <button type="button" id="gambler-wager-10">Play 10g</button>
-          <button type="button" id="gambler-wager-25">Play 25g</button>
-          <button type="button" id="gambler-wager-50">Play 50g</button>
-          <button type="button" id="gambler-prize-start" class="primary" hidden>Play</button>
+        <div id="gambler-wagers" class="gambler-wagers">
+          <button type="button" id="gambler-prize-start" class="primary">Play for 10g</button>
         </div>
         <div id="gambler-actions" class="gambler-actions" role="group" aria-label="Play dice">
           <button type="button" id="gambler-stand" class="quiet">Stand</button>
@@ -377,14 +368,13 @@
         </div>
         <div id="gambler-claim-actions" class="gambler-claim-actions" hidden>
           <p id="gambler-pending"></p>
-          <button type="button" id="gambler-claim" class="primary">Claim rewards</button>
+          <button type="button" id="gambler-claim" class="primary">Claim hiring token</button>
           <button type="button" id="gambler-continue" class="quiet">Challenge Nathan again</button>
-          <small id="gambler-risk">No additional entry fee. A loss forfeits unclaimed prizes.</small>
+          <small id="gambler-risk">No additional entry fee. A loss ends the streak.</small>
         </div>
         <details class="gambler-payouts">
-          <summary>Rules &amp; prize odds</summary>
-          <p>Start at zero. Roll two fair six-sided dice, then stand when satisfied. At 21 you stand automatically. Nathan rolls until he matches or exceeds your score. Over 21 busts. On a first-round tie your entry fee is refunded; a streak tie preserves the pending prize. Every win adds one prize bundle, and every winning 21 adds one bonus scrap. Claim at any win or challenge again for free; a loss forfeits the pending prize. Five wins ends the streak.</p>
-          <p>Gear prizes suit the hero who entered and never include K.A.R.L. or Legendary gear. Five Treasure Chest wins award one of four exclusive Epic items (equal odds). All stakes use earned game gold. With a first-round strategy of standing at 16 or higher, simulated odds were about 39% wins, 11% ties and 50% losses; your choices change these odds.</p>
+          <summary>21 Dice rules</summary>
+          <p>Pay 10 game gold to start. Roll two six-sided dice, then stand when satisfied. At 21 you stand automatically. Nathan rolls until he matches or exceeds your score. Over 21 busts. Win three rounds to earn one hiring token. A first-round tie returns the entry fee; a streak tie preserves your progress. Further rounds cost nothing. A loss ends the streak. Only one token can be held.</p>
         </details>
       </div>
       <div id="skills-room" hidden>
@@ -498,6 +488,18 @@
       </footer>
     </section>
   </dialog>
+  <dialog id="merc-gear-dialog" aria-labelledby="merc-gear-title">
+    <h2 id="merc-gear-title">Nathan &amp; Gear</h2>
+    <div class="merc-gear-head"><img src="nathan.webp" width="72" height="72" alt="Nathan"><div><strong>Nathan</strong><div id="merc-gear-stats"></div><small>War Cry · +5% hero attack</small></div></div>
+    <div id="merc-slots" aria-label="Nathan's equipped gear"></div>
+    <div class="pack-heading"><span id="merc-filter-title">Shared inventory</span><button id="merc-filter-all" type="button">Show all</button></div>
+    <div class="merc-filter-tools"><button id="merc-sort" type="button">Sort: Rarest first</button><small>Epic or lower</small></div>
+    <div id="merc-stock" aria-label="Eligible shared inventory"></div>
+    <p id="merc-empty" hidden>No eligible equipment in this filter.</p>
+    <div id="merc-pages" hidden><button id="merc-prev" type="button">‹</button><span id="merc-page-count"></span><button id="merc-next" type="button">›</button></div>
+    <div id="merc-item-detail" hidden></div>
+    <footer class="dialog-actions"><button id="merc-gear-close" class="primary" type="button">Back to Nathan</button></footer>
+  </dialog>
   <dialog id="merc-hire-dialog" aria-labelledby="merc-hire-title">
     <div class="merc-hire-head"><img src="nathan.webp" width="80" height="80" alt="Nathan"><div><h2 id="merc-hire-title">Hire Nathan</h2><p>Beat Nathan at 21 Dice to earn his contract. No gold wager.</p></div></div>
     <div class="gambler-totals">
@@ -515,7 +517,7 @@
     <div id="gambler-reward-items" class="reward-items"></div>
     <p id="gambler-reward-note"></p>
     <footer class="reward-buttons">
-      <button type="button" id="gambler-reward-claim" class="primary">Claim rewards</button>
+      <button type="button" id="gambler-reward-claim" class="primary">Claim hiring token</button>
       <button type="button" id="gambler-reward-continue" class="quiet">Challenge Nathan again</button>
       <button type="button" id="gambler-reward-close" class="primary" hidden>Back to the table</button>
     </footer>
@@ -546,7 +548,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 184</small>
+    <small class="build-version">Web · 185</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -614,6 +616,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=185"></script>
+  <script type="module" src="ui.mjs?v=186"></script>
 </body>
 </html>

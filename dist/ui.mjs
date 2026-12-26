@@ -3,14 +3,14 @@ import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint}
 import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
-import {setupBackups} from './backup-ui.mjs?v=185';
+import {setupBackups} from './backup-ui.mjs?v=186';
 import { drawItem } from './item-art.mjs';
-import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=185';
+import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=186';
 import { mercHiring,mercenaryAction,floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=185';
-import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=185';
-import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=185';
-import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK} from './gambler.mjs?v=185';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=186';
+import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=186';
+import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=186';
+import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=186';
 
 // Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
@@ -1194,7 +1194,7 @@ function renderGamblerDice(side,state,animate=false) {
   const total=byId('gambler-'+side+'-total');
   total.dataset.score=(state[side+'Total']>21?'bust':state[side+'Total']===21?'perfect':'normal');
 }
-let gamblerChoice='gold', pendingDealer=null, gamblerRolling=null, nathanVisit=-1;
+let pendingDealer=null, gamblerRolling=null, nathanVisit=-1;
 const nathanGreetings=[
   'Built this damn cabin with my own fucking hands. The roof still leaks like a bastard.',
   'Mum’s got the green thumb. Mine’s got splinters, dirt, and a fucking hairline that quit early.',
@@ -1215,7 +1215,7 @@ const nathanGreetings=[
 ];
 const nathanDialogue={
   player:[
-    'Your roll. Don’t fuck it up; this pot’s growing on me.',
+    'Your roll. Don’t fuck it up; that contract’s getting closer.',
     'Come on, the dice won’t roll themselves, and I’ve got damn weeds to pull.',
     'Roll, stand, pray. Same shit as building a greenhouse in a storm.',
     'You’re up. Let’s see if fortune’s finally done being a bastard.',
@@ -1237,8 +1237,8 @@ const nathanDialogue={
     'Come on, Nathan. Don’t make a complete ass of yourself in front of the guests.'
   ],
   win:[
-    'Damn, well played. Your prize is waiting—take the damn thing.',
-    'You got me this time, you lucky bastard. Claim the goods before I change my fucking mind.',
+    'Damn, well played. Your contract’s getting closer.',
+    'You got me this time, you lucky bastard. Keep that streak going.',
     'Well, shit. That’s a clean win. Respect, you smug bastard.',
     'You earned that one. Try not to spend it all on questionable fucking dice.',
     'Look at that, you’re better at this than my lousy luck. Take your fucking winnings.',
@@ -1283,6 +1283,10 @@ function nathanLine(lines,state){
 function prizeArt(canvas,prize){
   const id=({gold:'tithe',forge:'iron',potion:'brew',gear:'knight-iron',treasure:'high-roller-3'})[prize];
   canvas.width=canvas.height=prize==='potion'?16:24;
+  if(prize==='mercenary'){
+    const ctx=canvas.getContext('2d'),r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+    r(4,2,16,20,'#402a22');r(6,3,12,17,'#d3b67b');r(8,6,8,2,'#74553a');r(8,10,8,1,'#74553a');r(8,13,5,1,'#74553a');r(13,15,6,6,'#9c4536');r(14,16,4,4,'#e5a65b');return;
+  }
   if(prize==='potion')drawPotionIcon(canvas,'mend');
   else if(prize==='gold'||prize==='forge'||prize==='herb'){
     const ctx=canvas.getContext('2d');
@@ -1307,23 +1311,23 @@ function rewardRow(name,detail,draw,color='#eecb90'){
   const captions=node('div');captions.append(node('strong',name),node('small',detail));row.append(art,captions);return row;
 }
 function showRewardDialog(state,rows=null){
-  const claimed=Array.isArray(rows);
-  byId('gambler-reward-title').textContent=claimed?'Rewards claimed!':state.streak===MAX_STREAK?'Five-win streak!':state.playerTotal===21?'Perfect 21!':'Victory!';
-  byId('gambler-reward-subtitle').textContent=GAMBLER_PRIZES[state.prize].name+' · '+state.streak+' / '+MAX_STREAK+' wins';
+  const claimed=Array.isArray(rows),contract=state.prize==='mercenary',limit=contract?MERC_STREAK:MAX_STREAK,ready=state.streak>=limit;
+  byId('gambler-reward-title').textContent=claimed?'Rewards claimed!':ready?(contract?'Hiring token earned!':'Five-win streak!'):state.playerTotal===21?'Perfect 21!':'Victory!';
+  byId('gambler-reward-subtitle').textContent=GAMBLER_PRIZES[state.prize].name+' · '+state.streak+' / '+limit+' wins';
   prizeArt(byId('gambler-reward-art'),state.prize);
-  byId('gambler-reward-items').replaceChildren(...(claimed?rows:[rewardRow(prizePreview(state,state.prize),'Prize on the table',art=>prizeArt(art,state.prize))]));
-  byId('gambler-reward-note').textContent=claimed?'Added to your camp inventory.':state.streak===MAX_STREAK?'You cleared the whole streak. Claim your prize!':'Claim your prize now or risk it in another round.';
-  byId('gambler-reward-claim').hidden=claimed;
-  byId('gambler-reward-continue').hidden=claimed||state.streak>=MAX_STREAK;
-  byId('gambler-reward-close').hidden=!claimed;
+  byId('gambler-reward-items').replaceChildren(...(claimed?rows:[rewardRow(prizePreview(state,state.prize),(contract?'Contract progress':'Prize on the table'),art=>prizeArt(art,state.prize))]));
+  byId('gambler-reward-note').textContent=claimed?'Added to your camp inventory.':contract?(ready?'Claim the token to guarantee a failed dungeon contract.':'Win '+(limit-state.streak)+' more round(s) to earn the token.') :ready?'You cleared the whole streak. Claim your prize!':'Claim your prize now or risk it in another round.';
+  byId('gambler-reward-claim').hidden=claimed||(contract&&!ready);
+  byId('gambler-reward-continue').hidden=claimed||ready;
+  byId('gambler-reward-close').hidden=!claimed&&(!contract||ready);
   if(!rewardDialog.open)rewardDialog.showModal();
 }
 function claimNathan(){
   if(campRoom!=='gambler'||gamblerRolling===profile.gambler||profile.gambler?.phase!=='claim')return;
   const previous={favors:profile.mercenary.favors,gold:profile.gold,scrap:profile.scrap,copies:{...profile.copies},potions:{...profile.potions},ingredients:{...profile.ingredients}};
-  const state=claimGamble(profile,catalog);persist();renderGambler();
+  const state=claimGamble(profile,catalog);if(state.phase!=='settled')return;persist();renderGambler();
   const rows=[];
-  if(profile.mercenary.favors>previous.favors)rows.push(rewardRow('Mercenary hiring token','Guarantees the next failed contract',art=>prizeArt(art,'gold')));
+  if(profile.mercenary.favors>previous.favors)rows.push(rewardRow('Mercenary hiring token','Guarantees the next failed contract',art=>prizeArt(art,'mercenary')));
   for(const [key,label,prize] of [['gold','Gold','gold'],['scrap','Scrap','forge']]){
     const n=profile[key]-previous[key];if(n>0)rows.push(rewardRow('+'+n+' '+label,'Camp resources',art=>prizeArt(art,prize)));
   }
@@ -1336,7 +1340,7 @@ function claimNathan(){
   showRewardDialog(state,rows);
 }
 function challengeNathan(){
-  if(campRoom!=='gambler'||gamblerRolling===profile.gambler||profile.gambler?.phase!=='claim'||profile.gambler.streak>=MAX_STREAK)return;
+  if(campRoom!=='gambler'||gamblerRolling===profile.gambler||profile.gambler?.phase!=='claim'||profile.gambler.streak>=(profile.gambler.prize==='mercenary'?MERC_STREAK:MAX_STREAK))return;
   if(rewardDialog.open)rewardDialog.close();
   continueGamble(profile);persist();renderGambler();
 }
@@ -1346,6 +1350,7 @@ byId('gambler-reward-close').addEventListener('click',()=>rewardDialog.close());
 
 function prizePreview(state,prize){
   const n=state.streak||0;
+  if(prize==='mercenary')return n>=MERC_STREAK?'1 hiring token':n+' / '+MERC_STREAK+' wins';
   const bonus=state.perfect?' · '+state.perfect+' bonus scrap':'';
   if(prize==='gold')return (state.wager*(n+1))+' gold'+bonus;
   if(prize==='forge')return (3*n)+' scrap'+bonus;
@@ -1358,24 +1363,61 @@ function renderMercenaryCamp(){
   const stats=mercenaryStats(1,bonuses(m.loadout,profile.enhancements));
   byId('merc-stats').textContent=`Nathan · ${stats.hp} HP · ${stats.attack} ATK · ${Math.round(stats.armor*100)}% armor at floor 1`;
   byId('merc-token').textContent=`Hiring token: ${m.favors}/1 · Claim a streak of 3+ camp wins to earn one. It guarantees the next failed contract.`;
-  const grid=byId('merc-gear');grid.replaceChildren();
-  for(const slot of slots){
-    const label=node('label',slot),select=document.createElement('select');
-    select.setAttribute('aria-label','Nathan '+slot);
-    const empty=node('option','Empty');empty.value='';select.append(empty);
-    for(const id of profile.owned.filter(id=>catalog[id]?.slot===slot&&catalog[id].tier<=3).sort((a,b)=>catalog[b].tier-catalog[a].tier||catalog[a].name.localeCompare(catalog[b].name))){
-      const item=catalog[id];
-      const option=node('option',gearDetails(item,profile.enhancements,slot).name+' · '+tiers[item.tier].name);option.value=id;select.append(option);
-    }
-    select.value=m.loadout[slot]??'';
-    select.addEventListener('change',()=>{
-      if(select.value)m.loadout[slot]=select.value;else delete m.loadout[slot];
-      profile.mercenary=mercenaryConfig(m,catalog,profile.owned,profile.copies);persist();renderMercenaryCamp();
-    });
-    label.append(select);grid.append(label);
-  }
+  byId('merc-open-gear').textContent='Nathan & Gear · '+Object.keys(m.loadout).length+'/5 equipped';
+  if(byId('merc-gear-dialog').open)renderMercGear();
+
 }
 byId('merc-enabled').addEventListener('change',e=>{profile.mercenary.enabled=e.target.checked;persist();renderMercenaryCamp();});
+// Mirror the hero's rarity-colored equipment slots and paged inventory.
+let mercSlot=null,mercSelected=null,mercPage=0,mercCommonFirst=false;
+const mercGearDialog=byId('merc-gear-dialog');
+function renderMercGear(){
+  const m=profile.mercenary,stats=mercenaryStats(1,bonuses(m.loadout,profile.enhancements));
+  byId('merc-gear-stats').textContent=stats.hp+' HP · '+stats.attack+' ATK · '+Math.round(stats.armor*100)+'% armor';
+  byId('merc-slots').replaceChildren(...slots.map(slot=>{
+    const b=node('button'),item=catalog[m.loadout[slot]];
+    b.append(node('strong',slot==='Armor'?'Chest':slot));
+    if(item){paintTier(b,item);b.append(icon(item),node('small',tiers[item.tier].name));}
+    else{const ghost=icon(catalog[({Weapon:'knight-iron',Armor:'iron',Helm:'steel',Ring:'precision',Secondary:'oath'})[slot]]);ghost.className='ghost';b.append(ghost);}
+    b.setAttribute('aria-label',slot+' · '+(item?.name??'Empty'));b.setAttribute('aria-pressed',String(mercSlot===slot));
+    b.addEventListener('click',()=>{mercSlot=mercSlot===slot?null:slot;mercSelected=mercSlot?m.loadout[slot]??null:null;mercPage=0;renderMercGear()});
+    return b;
+  }));
+  const items=inventoryItems(profile,mercSlot).filter(i=>i.tier<=3).sort((a,b)=>(mercCommonFirst?a.tier-b.tier:b.tier-a.tier)||a.name.localeCompare(b.name));
+  const pages=Math.max(1,Math.ceil(items.length/20));mercPage=Math.min(mercPage,pages-1);
+  byId('merc-filter-title').textContent=mercSlot?(mercSlot==='Armor'?'Chest':mercSlot)+' inventory':'Shared inventory';
+  byId('merc-filter-all').hidden=!mercSlot;
+  byId('merc-sort').textContent='Sort: '+(mercCommonFirst?'Common first':'Rarest first');
+  byId('merc-stock').replaceChildren(...items.slice(mercPage*20,mercPage*20+20).map(item=>{
+    const b=node('button');b.className='item-tile';paintTier(b,item);b.append(icon(item));
+    b.setAttribute('aria-label',tiers[item.tier].name+' '+item.name);b.setAttribute('aria-pressed',String(mercSelected===item.id));b.dataset.itemId=item.id;
+    if(m.loadout[item.slot]===item.id)b.append(node('small','✓'));
+    b.addEventListener('click',()=>{mercSelected=item.id;renderMercGear()});return b;
+  }));
+  byId('merc-empty').hidden=!!items.length;byId('merc-pages').hidden=pages===1;
+  byId('merc-page-count').textContent=(mercPage+1)+' / '+pages;
+  byId('merc-prev').disabled=mercPage===0;byId('merc-next').disabled=mercPage+1>=pages;
+  const detail=byId('merc-item-detail'),item=catalog[mercSelected];
+  detail.hidden=!item||!items.some(i=>i.id===mercSelected);detail.replaceChildren();
+  if(!detail.hidden){
+    const gear=gearDetails(item,profile.enhancements,item.slot),current=m.loadout[item.slot],equipped=current===item.id;
+    const next={...m.loadout};if(equipped)delete next[item.slot];else next[item.slot]=item.id;
+    const after=mercenaryStats(1,bonuses(next,profile.enhancements));
+    const title=node('div');title.className='merc-item-title';title.append(icon(item),node('strong',gear.name+' · '+tiers[item.tier].name));
+    const delta=(n,v)=>n===v?'—':(v>n?'+':'')+(v-n);
+    const comparison='HP '+delta(stats.hp,after.hp)+' · ATK '+delta(stats.attack,after.attack)+' · Armor '+delta(Math.round(stats.armor*100),Math.round(after.armor*100))+'%';
+    const action=node('button',equipped?'Unequip':'Equip on Nathan');action.className='primary';
+    action.addEventListener('click',()=>{if(!profile.owned.includes(item.id)||item.tier>3)return;profile.mercenary=mercenaryConfig({...m,loadout:next},catalog,profile.owned,profile.copies);persist();renderMercenaryCamp();});
+    detail.append(title,node('p',gear.description),node('small',comparison),action);
+  }
+}
+byId('merc-open-gear').addEventListener('click',()=>{mercSlot=mercSelected=null;mercPage=0;mercGearDialog.showModal();renderMercGear()});
+byId('merc-gear-close').addEventListener('click',()=>mercGearDialog.close());
+byId('merc-filter-all').addEventListener('click',()=>{mercSlot=mercSelected=null;mercPage=0;renderMercGear()});
+byId('merc-sort').addEventListener('click',()=>{mercCommonFirst=!mercCommonFirst;mercPage=0;renderMercGear()});
+byId('merc-prev').addEventListener('click',()=>{mercPage=Math.max(0,mercPage-1);renderMercGear()});
+byId('merc-next').addEventListener('click',()=>{mercPage++;renderMercGear()});
+
 let mercHandKey='',mercAnimating=false;
 function renderMercenaryRun(){
   const m=run.mercenary,actor=m?.actor,dialog=byId('merc-hire-dialog'),hud=byId('merc-hud');
@@ -1428,13 +1470,11 @@ byId('merc-hire-dialog').addEventListener('cancel',e=>{e.preventDefault();mercAc
 function renderGambler(animatedSide=null) {
   renderMercenaryCamp();
   const state=profile.gambler, active=state.phase==='active', pending=state.phase==='claim';
-  const locked=active||pending, prize=locked?(state.prize||'gold'):gamblerChoice;
+  const locked=active||pending, prize=locked?(state.prize||'gold'):'mercenary', contract=prize==='mercenary', limit=contract?MERC_STREAK:MAX_STREAK, ready=(state.streak??0)>=limit;
   const offer=GAMBLER_PRIZES[prize];
   byId('wallet').textContent=profile.gold+' gold';
-  byId('gambler-prize').value=prize;
-  byId('gambler-prize').disabled=locked;
-  byId('gambler-preview').textContent=offer.description+(pending&&state.streak<MAX_STREAK?' Next win: '+prizePreview({...state,streak:Math.min(MAX_STREAK,state.streak+1)},prize):'');
-  byId('gambler-streak').textContent='Streak '+(locked?state.streak||0:0)+' / '+MAX_STREAK;
+  byId('gambler-preview').textContent=offer.description+(pending&&state.streak<limit?' Next win: '+prizePreview({...state,streak:Math.min(limit,state.streak+1)},prize):'');
+  byId('gambler-streak').textContent='Streak '+(locked?state.streak||0:0)+' / '+limit;
   prizeArt(byId('gambler-prize-icon'),prize);
   for(const side of ['player','dealer']){
     byId('gambler-'+side+'-total').textContent=String(state[side+'Total']||0);
@@ -1457,20 +1497,17 @@ function renderGambler(animatedSide=null) {
   byId('gambler-stand').disabled=!active||dealer||animating||(state.rules===2&&!state.playerTotal);
   byId('gambler-actions').hidden=!active;
   byId('gambler-wagers').hidden=locked;
-  for(const wager of [10,25,50]){
-    const button=byId('gambler-wager-'+wager);
-    button.hidden=prize!=='gold';button.disabled=locked||animating||profile.gold<wager;
-  }
   const start=byId('gambler-prize-start');
-  start.hidden=prize==='gold';start.disabled=locked||animating||profile.gold<offer.cost;
-  start.textContent='Play for '+offer.cost+'g';
+  start.disabled=locked||animating||profile.gold<10||profile.mercenary.favors>=1;
+  start.textContent=profile.mercenary.favors>=1?'Hiring token already held':'Play for 10g';
   byId('gambler-claim-actions').hidden=!pending;
-  byId('gambler-claim').disabled=!pending||animating;
-  byId('gambler-continue').disabled=!pending||animating||state.streak>=MAX_STREAK;
-  byId('gambler-continue').hidden=state.streak>=MAX_STREAK;
-  byId('gambler-risk').hidden=state.streak>=MAX_STREAK;
-  byId('gambler-pending').textContent=pending?'Claim now: '+prizePreview(state,prize):'';
-  let message='Choose a prize and entry fee.', line=nathanLine(nathanGreetings,state);
+  byId('gambler-claim').disabled=!pending||animating||(contract&&!ready);
+  byId('gambler-claim').hidden=contract&&!ready;
+  byId('gambler-continue').disabled=!pending||animating||ready;
+  byId('gambler-continue').hidden=ready;
+  byId('gambler-risk').hidden=ready;
+  byId('gambler-pending').textContent=pending?(contract&&!ready?'Contract progress: ':'Claim now: ')+prizePreview(state,prize):'';
+  let message=profile.mercenary.favors>=1?'Your hiring token is ready.':'Win three rounds to earn a hiring token.', line=nathanLine(nathanGreetings,state);
   if(active){
     if(dealer){message='Nathan’s turn';line=nathanLine(nathanDialogue.dealer,state)}
     else {const safe=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i+j+2)).flat().filter(sum=>state.playerTotal+sum<=21).length;message=state.wager+'g entry · Your turn · '+Math.round(safe/36*100)+'% safe roll';line=nathanLine(state.playerTotal>=18?nathanDialogue.close:nathanDialogue.player,state)}
@@ -1493,18 +1530,10 @@ function renderGambler(animatedSide=null) {
     },reduced?80:DICE_TUMBLE_MS+300);
   }
 }
-byId('gambler-prize').addEventListener('change',()=>{
-  if(['active','claim'].includes(profile.gambler.phase))return;
-  const value=byId('gambler-prize').value;
-  if(Object.hasOwn(GAMBLER_PRIZES,value))gamblerChoice=value;
-  renderGambler();
-});
-function beginGambler(wager,prize){
+byId('gambler-prize-start').addEventListener('click',()=>{
   if(campRoom!=='gambler'||gamblerRolling===profile.gambler)return;
-  startGamble(profile,wager,Math.random,prize,selectedClass);persist();renderGambler();
-}
-for(const wager of [10,25,50])byId('gambler-wager-'+wager).addEventListener('click',()=>beginGambler(wager,'gold'));
-byId('gambler-prize-start').addEventListener('click',()=>beginGambler(GAMBLER_PRIZES[gamblerChoice].cost,gamblerChoice));
+  startGamble(profile,10,Math.random,'mercenary',selectedClass);persist();renderGambler();
+});
 byId('gambler-roll').addEventListener('click',()=>{if(campRoom!=='gambler'||gamblerRolling===profile.gambler)return;gamblerRoll(profile);persist();renderGambler('player')});
 byId('gambler-stand').addEventListener('click',()=>{if(campRoom!=='gambler'||gamblerRolling===profile.gambler)return;gamblerStand(profile);persist();renderGambler()});
 byId('gambler-claim').addEventListener('click',claimNathan);
@@ -1521,7 +1550,7 @@ function visitCamp(room,itemId=null) {
   classPicker.classList.toggle('in-tent',room==='hero');
   const hub=room==='hub', hero=room==='hero', smith=room==='smith';
   const name=heroClass(selectedClass).name;
-  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : room==='gambler' ? "Nathan’s Gambling Cabin" : "Cole's Kennel";
+  byId('camp-title').textContent=hub ? 'Camp' : room==='skills' ? "Riley's Skill Mastery" : hero ? 'Hero & Gear' : smith ? 'Aiden’s forge' : room==='garden' ? "Natalie's Greenhouse" : room==='gambler' ? "Nathan’s Mercenary Hall" : "Cole's Kennel";
   byId('wallet').textContent=profile.gold+' gold';
   byId('camp-hub').hidden=!hub;
   byId('camp-menu-button').hidden=!hub;

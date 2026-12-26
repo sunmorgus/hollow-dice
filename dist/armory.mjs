@@ -1,6 +1,6 @@
 import {mercenaryConfig,refundMercenaryFavors} from './mercenary.mjs';
 import {expandGear,elements} from './equipment.mjs';
-import {defaultGambler} from './gambler.mjs?v=185';
+import {defaultGambler} from './gambler.mjs?v=186';
 import {LOOT_DROP_TABLES} from './src/config/loot-drop-tables.mjs';
 import {equipmentProcs,maxEnhancement,RARITY_MULTIPLIERS,SALVAGE_VALUES,SCRAP_VALUES,tiers} from './src/config/rarity-multipliers.mjs';
 import {CORPSE_BLAST_DAMAGE} from './src/config/corpse-skills.mjs';
@@ -596,6 +596,11 @@ export function forge(profile,owner,id) {
   for (const set of Object.values(profile.loadouts)) {
     const slot=slots.find(key=>set[key]===id);
     if (slot) set[slot]=next.id;
+  }
+  for(const [slot,equipped] of Object.entries(profile.mercenary?.loadout??{})){
+    if(equipped!==id)continue;
+    if(next.tier<=3)profile.mercenary.loadout[slot]=next.id;
+    else if(!profile.copies[id])delete profile.mercenary.loadout[slot];
   }
   return true;
 }
