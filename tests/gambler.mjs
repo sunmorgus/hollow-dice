@@ -20,8 +20,14 @@ const claimed=structuredClone(p);claimGamble(p,catalog);assert.deepEqual(p,claim
 assert.deepEqual(readProfile(p).gambler,p.gambler);
 p=readProfile({gold:100});oldStart(p,25,Math.random,'forge');win(p);continueGamble(p);
 gamblerRoll(p,draw(6,6));gamblerRoll(p,draw(6,6));assert.equal(p.gambler.outcome,'Bust');assert.equal(p.gambler.streak,0);claimGamble(p,catalog);assert.equal(p.scrap,0);assert.equal(p.gold,75);
-p=readProfile({gold:100});oldStart(p,10);gamblerRoll(p,draw(4,3));gamblerStand(p);gamblerDealerRoll(p,draw(4,3));assert.equal(p.gambler.outcome,'Push');assert.equal(p.gold,100);
-oldStart(p,10);win(p);continueGamble(p);gamblerRoll(p,draw(4,3));gamblerStand(p);gamblerDealerRoll(p,draw(4,3));assert.equal(p.gambler.phase,'claim');assert.equal(p.gambler.streak,1);assert.equal(p.gold,90);
+p=readProfile({gold:100});startGamble(p,10);gamblerRoll(p,draw(4,3));gamblerStand(p);gamblerDealerRoll(p,draw(4,3));
+assert.equal(p.gambler.phase,'active');assert.equal(p.gambler.turn,'dealer');assert.equal(p.gambler.dealerTotal,7);
+gamblerDealerRoll(p,draw(6,6));assert.equal(p.gambler.outcome,'Dealer wins');assert.equal(p.gold,90);
+// At 17, a matched score forces another roll and can turn into a player win.
+startGamble(p,10);gamblerRoll(p,draw(6,6));gamblerRoll(p,draw(2,3));gamblerStand(p);
+gamblerDealerRoll(p,draw(6,6));gamblerDealerRoll(p,draw(2,3));
+assert.equal(p.gambler.dealerTotal,17);assert.equal(p.gambler.phase,'active');
+p=readProfile(p);gamblerDealerRoll(p,draw(6,6));assert.equal(p.gambler.outcome,'Dealer bust');assert.equal(p.gambler.streak,1);assert.equal(p.gold,80);
 for(const prize of ['forge','potion','gear','treasure']){
   p=readProfile({gold:1000,lastClass:'druid'});
   oldStart(p,GAMBLER_PRIZES[prize].cost,Math.random,prize,'druid');

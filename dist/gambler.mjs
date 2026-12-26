@@ -48,7 +48,6 @@ function outcome(s){
   if(s.playerTotal>21)return 'Bust';
   if(s.playerTotal===21)return 'Win';
   if(s.dealerTotal>21)return 'Dealer bust';
-  if(s.playerTotal===s.dealerTotal)return 'Push';
   return s.playerTotal>s.dealerTotal?'Win':'Dealer wins';
 }
 function settle(profile,s){
@@ -56,11 +55,9 @@ function settle(profile,s){
   const result=outcome(s), won=result==='Win'||result==='Dealer bust';
   let payout=0, phase='settled', streak=s.streak, perfect=s.perfect;
   if(s.rules!==2){
-    payout=won?s.wager*2:result==='Push'?s.wager:0;
+    payout=won?s.wager*2:0;
   } else if(won){
     streak++; perfect+=Number(s.playerTotal===21); phase='claim';
-  } else if(result==='Push'){
-    if(streak)phase='claim';else payout=s.wager;
   } else {streak=0;perfect=0}
   profile.gold+=payout;
   return profile.gambler={...s,phase,outcome:result,payout,...(s.rules===2?{streak,perfect}: {})};
@@ -100,7 +97,7 @@ export function gamblerStand(profile,random=Math.random){
   if(s.turn==='dealer'||(s.rules===2&&s.playerTotal===0))return s;
   if(s.rules!==2){
     let a=s;
-    while(a.dealerTotal<GAMBLER_STAND_AT)a=addRoll(a,'dealer',random);
+    while(a.dealerTotal<GAMBLER_STAND_AT||a.dealerTotal<=a.playerTotal)a=addRoll(a,'dealer',random);
     return settle(profile,a);
   }
   return profile.gambler={...s,turn:'dealer'};
@@ -111,7 +108,7 @@ export function gamblerDealerRoll(profile,random=Math.random){
   // Resume rounds saved under the previous exact-21 rule without another dealer roll.
   if(s.playerTotal===21)return settle(profile,s);
   const a=profile.gambler=addRoll(s,'dealer',random);
-  return a.dealerTotal>=a.playerTotal?settle(profile,a):a;
+  return a.dealerTotal>a.playerTotal?settle(profile,a):a;
 }
 // Grant and settle synchronously; the caller persists the entire profile as one save.
 export function claimGamble(profile,catalog,random=Math.random){

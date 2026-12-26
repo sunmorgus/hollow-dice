@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readProfile,catalog,canSalvage,finishRun} from '../dist/armory.mjs';
 import {startRun,tick,mercHiring,mercenaryAction,hurtMercenary,heroStats,leaveShop,snapshot,restore,simulateOffline} from '../dist/game.mjs';
-import {mercenaryConfig,reserveMercenaryFavors} from '../dist/mercenary.mjs';
+import {mercenaryConfig,reserveMercenaryFavors,newHire,playHire} from '../dist/mercenary.mjs';
 import {claimGamble} from '../dist/gambler.mjs';
 const epic=Object.values(catalog).find(i=>i.tier===3&&i.slot==='Weapon');
 const legendary=Object.values(catalog).find(i=>i.tier===4&&i.slot==='Armor');
@@ -34,3 +34,21 @@ const exact=startRun(456,'knight',readProfile({mercenary:{enabled:true,favors:1}
 let faces=0;for(let n=0;n<3;n++)mercenaryAction(exact,'roll',()=>faces++%2===0?0:.99);
 assert(exact.mercenary.actor);assert.equal(exact.mercenary.hire.playerTotal,21);assert.equal(exact.mercenary.hire.dealerTotal,0);assert.equal(exact.mercenary.favors,1);assert.equal(faces,6);
 console.log('Exact 21 hires Nathan immediately without spending token or rolling dealer dice.');
+
+function dice(...faces){let i=0;return ()=>(faces[i++%faces.length]-.5)/6}
+const tied=newHire();playHire(tied,'roll',dice(6,6));playHire(tied,'roll',dice(2,3));
+playHire(tied,'stand',dice(6,6,2,3,6,6));
+assert.equal(tied.playerTotal,17);assert.equal(tied.dealerTotal,29);assert.equal(tied.outcome,'Win');
+const lostTie=newHire();playHire(lostTie,'roll',dice(4,3));playHire(lostTie,'stand',dice(4,3,2,2));
+assert.equal(lostTie.dealerTotal,11);assert.equal(lostTie.outcome,'Loss');
+// Same seeded autoplay strategy, 100k hands; fair two-dice rolls and no ties.
+let state=137,wins=0;
+const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+for(let i=0;i<100000;i++){
+  const hand=newHire();
+  while(hand.active)playHire(hand,hand.playerTotal<16?'roll':'stand',random);
+  assert.notEqual(hand.outcome,'Push');
+  if(hand.outcome==='Win')wins++;
+}
+assert(wins>47500&&wins<50500);
+console.log('No ties: 100k autoplay hands, '+(wins/1000).toFixed(2)+'% player victories.');
