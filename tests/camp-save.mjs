@@ -22,15 +22,16 @@ function element() {
   };
 }
 let saved, version=0;
-let introSeen=null,druidSeen=null;
+let introSeen=null,druidSeen=null,nathanSeen=null;
 const introKey='hollow-dice-boss-intro-v1';
 const druidKey='hollow-dice-druid-intro-v1';
+const nathanKey='hollow-dice-nathan-intro-v1';
 const gameKey='hollow-dice-auto-v1';
 let recoverySaved=null;
 globalThis.localStorage={
-  getItem:k=>k===introKey?introSeen:k===druidKey?druidSeen:k===gameKey?JSON.stringify(saved):k===gameKey+'-recovery'?recoverySaved:null,
-  setItem:(k,data)=>{if(k===introKey)introSeen=data;else if(k===druidKey)druidSeen=data;else if(k===gameKey+'-recovery')recoverySaved=data;else if(k===gameKey)saved=JSON.parse(data)},
-  removeItem:k=>{if(k===introKey)introSeen=null;else if(k===druidKey)druidSeen=null;else if(k===gameKey+'-recovery')recoverySaved=null;else if(k===gameKey)saved=null}
+  getItem:k=>k===introKey?introSeen:k===druidKey?druidSeen:k===nathanKey?nathanSeen:k===gameKey?JSON.stringify(saved):k===gameKey+'-recovery'?recoverySaved:null,
+  setItem:(k,data)=>{if(k===introKey)introSeen=data;else if(k===druidKey)druidSeen=data;else if(k===nathanKey)nathanSeen=data;else if(k===gameKey+'-recovery')recoverySaved=data;else if(k===gameKey)saved=JSON.parse(data)},
+  removeItem:k=>{if(k===introKey)introSeen=null;else if(k===druidKey)druidSeen=null;else if(k===nathanKey)nathanSeen=null;else if(k===gameKey+'-recovery')recoverySaved=null;else if(k===gameKey)saved=null}
 };
 globalThis.ResizeObserver=class {observe(){}};
 globalThis.requestAnimationFrame=()=>1;
@@ -66,15 +67,22 @@ assert(!ui['boss-intro'].open && ui['druid-intro'].open);
 ui['druid-intro'].close();
 ui['druid-intro'].closeHandler();
 assert.equal(druidSeen,'1');
+assert(ui['nathan-intro'].open);
+assert.equal(nathanSeen,null);
+ui=await reload();
+assert(!ui['boss-intro'].open && !ui['druid-intro'].open && ui['nathan-intro'].open);
+ui['nathan-intro'].close();ui['nathan-intro'].closeHandler();
+assert.equal(nathanSeen,'1');
 assert(ui['game-menu'].open);
 ui=await reload();
+assert(!ui['nathan-intro'].open);
 assert(!ui['boss-intro'].open && !ui['druid-intro'].open);
 assert.equal(saved.run.floor,5);
 // Previously dismissed announcements remain available on demand, without altering progress.
 const newsSave=structuredClone(saved);
 ui['menu-news'].click();
 assert(ui['whats-new'].open && ui['game-menu'].open);
-for (const [button,dialog] of [['news-druid','druid-intro'],['news-bosses','boss-intro'],['news-druid','druid-intro']]) {
+for (const [button,dialog] of [['news-druid','druid-intro'],['news-bosses','boss-intro'],['news-druid','druid-intro'],['news-nathan','nathan-intro']]) {
   ui[button].click();
   assert(ui[dialog].open && ui['whats-new'].open);
   ui[dialog].close();ui[dialog].closeHandler();
@@ -83,7 +91,9 @@ for (const [button,dialog] of [['news-druid','druid-intro'],['news-bosses','boss
 ui['news-close'].click();ui['whats-new'].closeHandler();
 assert(!ui['whats-new'].open && ui['game-menu'].open);
 assert.equal(introSeen,'1');assert.equal(druidSeen,'1');
+assert.equal(nathanSeen,'1');
 assert.deepEqual(saved,newsSave);
+console.log('Nathan introduction queue, persistence, and replay passed');
 ui.restart.click();
 assert.match(ui.forfeit.textContent,/48 gold/);
 ui.reset.close();
@@ -782,7 +792,7 @@ assert.equal(saved.classBests.amazon,27);
 console.log('Region locks, class switching, prepared stats and entry passed');
 
 saved={profile:readProfile({lastClass:'knight',gold:444}),camp:true,autoRoll:false,autoShop:true,autoReplay:true,autoSalvage:true,best:50,bestClass:'knight'};
-introSeen=druidSeen='1';
+introSeen=druidSeen=nathanSeen='1';
 recoverySaved='recovery-backup';
 ui=await reload();
 ui['camp-menu-button'].click();
@@ -797,6 +807,7 @@ assert.equal(reloadCount,1);
 assert.equal(saved,null);
 assert.equal(introSeen,null);
 assert.equal(druidSeen,null);
+assert.equal(nathanSeen,null);
 assert.equal(recoverySaved,null);
 console.log('Full reset confirmation clears local progress, preferences, recovery save and intro dismissal');
 
@@ -806,7 +817,7 @@ const manualProfile=readProfile({lastClass:'knight'});
 const manualRun=startRun(78,'knight',manualProfile,1,{mend:1,ward:2,munchie:1});
 manualRun.hp=25;
 saved={profile:manualProfile,run:snapshot(manualRun),autoRoll:true,autoShop:false,autoReplay:false,autoPotion:false};
-introSeen=druidSeen='1';
+introSeen=druidSeen=nathanSeen='1';
 ui=await reload();
 assert(!ui['potion-belt'].hidden);
 assert.equal(ui['potion-count-ward'].textContent,'2');

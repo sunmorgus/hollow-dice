@@ -19,6 +19,7 @@ assert(['localhost','127.0.0.1'].includes(new URL(base).hostname),'Local QA only
    localStorage.setItem('hollow-dice-auto-v1',JSON.stringify({camp:true,profile}));
    localStorage.setItem('hollow-dice-boss-intro-v1','1');
    localStorage.setItem('hollow-dice-druid-intro-v1','1');
+   localStorage.setItem('hollow-dice-nathan-intro-v1','1');
    document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize=textSize+'px');
   },{profile,textSize});
   await page.goto(base);await page.locator('#camp-hub').waitFor();

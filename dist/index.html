@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=195">
+  <link rel="stylesheet" href="style.css?v=196">
 </head>
 <body>
   <main class="game">
@@ -134,7 +134,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 194</small>
+    <small class="build-version">Web · 195</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -149,6 +149,7 @@
   <dialog id="whats-new" aria-labelledby="news-title">
     <h2 id="news-title">What’s New</h2>
     <div class="news-actions">
+      <button type="button" id="news-nathan" class="quiet" aria-haspopup="dialog" aria-controls="nathan-intro">Nathan the merc with a mouth</button>
       <button type="button" id="news-druid" class="quiet" aria-haspopup="dialog" aria-controls="druid-intro">The Druid awakens</button>
       <button type="button" id="news-bosses" class="quiet" aria-haspopup="dialog" aria-controls="boss-intro">Ten bosses await</button>
       <button type="button" id="news-close" class="primary">Back to menu</button>
@@ -182,6 +183,23 @@
         <p>Max Oakheart and Wild Magic at Riley’s Skill Mastery, then spend 10 XP to unlock <strong>Bear Form</strong>: 8 seconds of melee claws, +5 attack and 25% damage reduction.</p>
       </div>
       <button class="primary" autofocus>Got it</button>
+    </form>
+  </dialog>
+  <dialog id="nathan-intro" aria-labelledby="nathan-intro-title" aria-describedby="nathan-intro-copy">
+    <form method="dialog">
+      <div class="nathan-intro-art"><img src="nathan.webp" width="160" height="160" alt="Nathan in his cabin"><canvas id="intro-nathan" width="112" height="112" aria-hidden="true"></canvas></div>
+      <h2 id="nathan-intro-title">Nathan, the Merc with a Mouth</h2>
+      <div id="nathan-intro-copy">
+        <blockquote>“I build shit, grow shit, and beat the shit out of monsters. My hairline may retreat, but I fucking won't.”</blockquote>
+        <p>Natalie's son is trading his garden and dice table for the dungeon. Nathan fights at your side and provides a <strong>passive aura</strong> to boost your hero or weaken enemies.</p>
+        <ul class="nathan-intro-rules">
+          <li><b>Gear up:</b> Equip him from your stash, up to Epic rarity, and choose his aura at the cabin.</li>
+          <li><b>Hire him:</b> Beat him at 21 Dice for 10 gold at the start of a run or at a dungeon shop after he falls.</li>
+          <li><b>Insurance:</b> Win best of three at the cabin to earn a hiring token that covers a lost hiring roll. Tokens can also rarely drop from bosses.</li>
+        </ul>
+        <p>Auto Roll can handle hiring. Auto Replay skips entry hiring without a token. His power grows as you venture deeper.</p>
+      </div>
+      <button class="primary" autofocus>Let's fucking go!</button>
     </form>
   </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
@@ -552,7 +570,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 194</small>
+    <small class="build-version">Web · 195</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -620,6 +638,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=195"></script>
+  <script type="module" src="ui.mjs?v=196"></script>
 </body>
 </html>

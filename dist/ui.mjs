@@ -3,14 +3,14 @@ import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint}
 import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
-import {setupBackups} from './backup-ui.mjs?v=195';
+import {setupBackups} from './backup-ui.mjs?v=196';
 import { drawItem } from './item-art.mjs';
-import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=195';
+import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=196';
 import { mercHiring,mercenaryAction,mercenaryShopEligible,beginMercenaryShopHire,mercenaryGold,floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=195';
-import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=195';
-import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=195';
-import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=195';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=196';
+import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=196';
+import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=196';
+import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=196';
 
 // Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
@@ -28,6 +28,8 @@ const bossIntro = byId('boss-intro');
 const introKey = 'hollow-dice-boss-intro-v1';
 const druidIntro = byId('druid-intro');
 const druidIntroKey = 'hollow-dice-druid-intro-v1';
+const nathanIntro = byId('nathan-intro');
+const nathanIntroKey = 'hollow-dice-nathan-intro-v1';
 const reset = byId('reset');
 const fullReset=byId('full-reset');
 const classPicker = byId('class-picker');
@@ -37,7 +39,7 @@ const returnDialog=byId('return-karl-dialog');
 const salvageDialog = byId('salvage-dialog');
 const resetBest = byId('reset-best');
 const fullResetStatus=byId('full-reset-status');
-const fullResetKeys=[key,key+'-recovery',introKey,druidIntroKey];
+const fullResetKeys=[key,key+'-recovery',introKey,druidIntroKey,nathanIntroKey];
 const equipment = byId('equipment');
 const shop = byId('shop');
 const encounter = byId('encounter');
@@ -645,7 +647,7 @@ byId('auto-shop').addEventListener('click',()=>setAutomation('shop',false));
 byId('auto-retry').addEventListener('click',()=>setAutomation('replay',false));
 
 function autoPhase() {
-  if (news.open || bossIntro.open || druidIntro.open || menu.open || equipment.open || guide.open ||
+  if (news.open || bossIntro.open || druidIntro.open || nathanIntro.open || menu.open || equipment.open || guide.open ||
       classPicker.open || reset.open || resetBest.open || encounter.open) return null;
   if (automation.replay && !run.stopAfterBoss && screen==='lost' && run.phase==='lost') return 'lost';
   if (automation.shop && screen==='play' && run.phase==='shop' && shop.open && !byId('merc-hire-dialog').open && !mercHiring(run) && (automation.roll||!mercenaryShopEligible(run))) return 'shop';
@@ -1465,7 +1467,7 @@ function renderMercenaryRun(){
     hud.title=actor?'Nathan · '+status+' HP · '+mercenaryAuraDescription(m.aura,run.floor):mercHiring(run)?'Nathan · Contract pending':'Nathan · Rehire at next shop';
     hud.setAttribute('aria-label',hud.title);
   }
-  const active=screen==='play'&&(run.phase==='shop'||(run.phase==='running'&&run.autoRoll===false))&&mercHiring(run)&&!news.open&&!bossIntro.open&&!druidIntro.open;
+  const active=screen==='play'&&(run.phase==='shop'||(run.phase==='running'&&run.autoRoll===false))&&mercHiring(run)&&!news.open&&!bossIntro.open&&!druidIntro.open&&!nathanIntro.open;
   if(!active){if(dialog.open&&!mercAnimating)dialog.close();return;}
   const hand=m.hire;
   if(!dialog.open)dialog.showModal();
@@ -2441,12 +2443,12 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Fixed-step simulation and rendering loop.
 function playingDungeon() {
-  return screen==='play' && run.phase==='running' && !byId('merc-hire-dialog').open && (!puzzleActive(run)||puzzleAuto()) && !news.open && !bossIntro.open && !druidIntro.open && !menu.open && !guide.open &&
+  return screen==='play' && run.phase==='running' && !byId('merc-hire-dialog').open && (!puzzleActive(run)||puzzleAuto()) && !news.open && !bossIntro.open && !druidIntro.open&&!nathanIntro.open && !menu.open && !guide.open &&
     !classPicker.open && !reset.open && !resetBest.open && !equipment.open;
 }
 const MAX_OFFLINE_SECONDS = 4*60*60;
 function offlineEligible() {
-  const blocked = news.open || bossIntro.open || druidIntro.open || menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
+  const blocked = news.open || bossIntro.open || druidIntro.open || nathanIntro.open || menu.open || guide.open || classPicker.open || reset.open || resetBest.open || equipment.open;
   if (blocked) return false;
   if (screen==='lost') return run.phase==='lost' && automation.replay && !run.stopAfterBoss;
   if (screen!=='play') return false;
@@ -2822,7 +2824,7 @@ if (screen === 'play' && run.phase === 'running' && !puzzleActive(run) && !run.s
 else if (screen==='ready' && stored?.camp && profile.lastClass) openCamp(profile.lastClass);
 
 // Each announcement has an independent device-local dismissal. Queue them so
-// new players see both, while returning players see only what is new to them.
+// new players see all, while returning players see only what is new to them.
 const announcements=[
   {dialog:bossIntro,key:introKey,draw(){
     drawEnemyPortrait(byId('intro-brood'),bosses[1],true);
@@ -2832,6 +2834,9 @@ const announcements=[
   {dialog:druidIntro,key:druidIntroKey,draw(){
     drawClassPortrait(byId('intro-druid'),'druid');
     drawClassPortrait(byId('intro-bear'),'druid-bear');
+  }},
+  {dialog:nathanIntro,key:nathanIntroKey,draw(){
+    drawClassPortrait(byId('intro-nathan'),'nathan');
   }},
 ];
 const unseenAnnouncements=announcements.filter(item=>{
@@ -2865,6 +2870,7 @@ for (const id of ['menu-news','camp-news']) {
 }
 byId('news-druid').addEventListener('click',()=>openAnnouncement(announcements[1]));
 byId('news-bosses').addEventListener('click',()=>openAnnouncement(announcements[0]));
+byId('news-nathan').addEventListener('click',()=>openAnnouncement(announcements[2]));
 byId('news-close').addEventListener('click',()=>news.close());
 news.addEventListener('close',()=>{ invalidateScene(); syncAuto(); });
 if (unseenAnnouncements.length) nextAnnouncement();

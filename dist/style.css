@@ -1414,3 +1414,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 }
 @media(max-width:375px){.game .logo{width:22px;height:22px}.floor-mark span{font-size:.58rem}.floor-mark strong{font-size:1.2rem}.game .masthead .controls{gap:2px}.run-counts .auto-count{font-size:.6rem}}
 @media(min-width:601px){.game .viewport{height:clamp(350px,calc(100dvh - 190px),780px)}}
+
+/* Nathan's introduction pairs his cabin portrait with his in-game sprite. */
+#nathan-intro{width:min(430px,calc(100% - 24px));text-align:center;line-height:1.4}
+#nathan-intro h2{color:#f1c783;font-size:clamp(1.3rem,5.8vw,1.8rem)}
+.nathan-intro-art{position:relative;width:min(170px,48vw);margin:0 auto 12px}
+.nathan-intro-art img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;image-rendering:pixelated;border:3px solid #bd8d54;box-shadow:0 0 0 2px #141019,0 4px 0 #080b12;clip-path:var(--cut)}
+.nathan-intro-art canvas{position:absolute;bottom:-3px;right:-27px;width:72px;height:72px;background:#1b252ce8;border:2px solid #a67a4c;image-rendering:pixelated;clip-path:var(--cut)}
+#nathan-intro blockquote{margin:10px 0;padding:9px 10px;background:#292126;border-left:3px solid #bd8d54;color:#f1d5a4;font-size:.94rem;text-align:left}
+#nathan-intro p{margin:9px 0}
+.nathan-intro-rules{list-style:none;margin:8px 0;padding:0;text-align:left;font-size:.9rem}
+.nathan-intro-rules li{padding:7px 8px;margin:3px 0;background:#152027;border-left:2px solid #526f60}
+#nathan-intro strong,#nathan-intro b{color:var(--gold)}
+#nathan-intro button{width:100%;margin-top:5px}
