@@ -2,8 +2,8 @@ import {puzzleSymbols,puzzleFeaturePosition,puzzleUnlocked} from './puzzles.mjs'
 import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
-import {drawClearing,CAMP_HEROES} from './camp.mjs?v=186';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=186';
+import {drawClearing,CAMP_HEROES} from './camp.mjs?v=187';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=187';
 
 // Sprite palettes and pixel-art character data.
 const shades = {

@@ -1,6 +1,6 @@
 import {mercenaryConfig,refundMercenaryFavors} from './mercenary.mjs';
 import {expandGear,elements} from './equipment.mjs';
-import {defaultGambler} from './gambler.mjs?v=186';
+import {defaultGambler} from './gambler.mjs?v=187';
 import {LOOT_DROP_TABLES} from './src/config/loot-drop-tables.mjs';
 import {equipmentProcs,maxEnhancement,RARITY_MULTIPLIERS,SALVAGE_VALUES,SCRAP_VALUES,tiers} from './src/config/rarity-multipliers.mjs';
 import {CORPSE_BLAST_DAMAGE} from './src/config/corpse-skills.mjs';

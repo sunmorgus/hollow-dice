@@ -29,3 +29,8 @@ let auto=startRun(987,'knight',p);auto.autoRoll=true;auto=simulateOffline(auto,2
 const tiny=readProfile();tiny.gambler={phase:'claim',rules:2,prize:'gold',wager:10,streak:2,perfect:0};claimGamble(tiny,catalog);assert.equal(tiny.mercenary.favors,0);
 tiny.gambler={phase:'claim',rules:2,prize:'gold',wager:10,streak:3,perfect:0};claimGamble(tiny,catalog);assert.equal(tiny.mercenary.favors,1);
 console.log('Mercenary contract, tokens, gear protection, aura, death, shop, save and autoplay passed.');
+
+const exact=startRun(456,'knight',readProfile({mercenary:{enabled:true,favors:1}}));exact.autoRoll=false;
+let faces=0;for(let n=0;n<3;n++)mercenaryAction(exact,'roll',()=>faces++%2===0?0:.99);
+assert(exact.mercenary.actor);assert.equal(exact.mercenary.hire.playerTotal,21);assert.equal(exact.mercenary.hire.dealerTotal,0);assert.equal(exact.mercenary.favors,1);assert.equal(faces,6);
+console.log('Exact 21 hires Nathan immediately without spending token or rolling dealer dice.');

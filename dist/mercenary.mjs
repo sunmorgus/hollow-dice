@@ -1,4 +1,4 @@
-import {rollTwoDice} from './gambler.mjs?v=186';
+import {rollTwoDice} from './gambler.mjs?v=187';
 
 export const MERC_AURAS={attack:'War Cry · +5% attack',health:'Vitality · +10% max HP',defense:'Resolve · 10% damage reduction'};
 export const MERC_FAVOR_CAP=1;
@@ -24,6 +24,7 @@ export function playHire(hand,action,random=Math.random){
     if(hand.playerTotal>21){hand.active=false;hand.outcome='Bust';return hand;}
     if(hand.playerTotal<21)return hand;
   }else if(action!=='stand'||!hand.playerTotal)return hand;
+  if(hand.playerTotal===21){hand.active=false;hand.outcome='Win';return hand;}
   while(hand.dealerTotal<hand.playerTotal)add('dealer');
   hand.active=false;
   hand.outcome=hand.dealerTotal>21?'Win':hand.dealerTotal===hand.playerTotal?'Push':'Loss';

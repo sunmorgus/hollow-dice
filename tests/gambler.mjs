@@ -7,7 +7,7 @@ function oldStart(p,stake,random=Math.random,prize='gold',owner=p.lastClass||'kn
   if(['active','claim'].includes(p.gambler.phase))return;
   p.gold-=stake;p.gambler={phase:'active',roundId:p.gambler.roundId+1,wager:stake,rules:2,prize,owner,streak:0,perfect:0,turn:'player',playerTotal:0,dealerTotal:0,playerRolls:[],dealerRolls:[],playerDice:[],dealerDice:[],outcome:'',payout:0,rewardText:''};
 }
-function win(p){for(let i=0;i<3;i++)gamblerRoll(p,draw(1,6));assert.equal(p.gambler.playerTotal,21);assert.equal(p.gambler.turn,'dealer');while(p.gambler.phase==='active')gamblerDealerRoll(p,draw(6,6));assert.equal(p.gambler.phase,'claim')}
+function win(p){for(let i=0;i<3;i++)gamblerRoll(p,draw(1,6));assert.equal(p.gambler.playerTotal,21);assert.equal(p.gambler.phase,'claim');assert.equal(p.gambler.outcome,'Win');assert.equal(p.gambler.dealerTotal,0);assert.deepEqual(p.gambler.dealerDice,[])}
 let p=readProfile({gold:100,lastClass:'knight'});
 oldStart(p,10);assert.equal(p.gold,90);assert.equal(p.gambler.playerTotal,0);assert.equal(p.gambler.dealerTotal,0);
 gamblerStand(p);assert.equal(p.gambler.turn,'player');
@@ -59,3 +59,12 @@ for(let n=1;n<=MERC_STREAK;n++){
 claimGamble(p,catalog);assert.equal(p.mercenary.favors,1);assert.equal(p.gold,90);assert.equal(p.scrap,0);assert.deepEqual(p.owned,[]);
 const bank=structuredClone(p);claimGamble(p,catalog);startGamble(p,10);assert.deepEqual(p,bank);
 console.log('Token-only games, three wins, no other prizes, existing token cap and replay protection passed.');
+
+// An older save already at 21 also wins without consuming dealer randomness.
+p=readProfile({gold:100,lastClass:'knight'});startGamble(p,10);
+Object.assign(p.gambler,{playerTotal:21,playerRolls:[7,7,7],playerDice:[[1,6],[1,6],[1,6]],turn:'dealer'});
+p=readProfile(p);
+gamblerDealerRoll(p,()=>{throw Error('dealer must not roll at exact 21')});
+assert.equal(p.gambler.phase,'claim');assert.equal(p.gambler.streak,1);assert.equal(p.gambler.dealerTotal,0);
+gamblerDealerRoll(p,()=>{throw Error('settled')});assert.equal(p.gambler.streak,1);
+console.log('Perfect 21 is always an immediate victory, including restored rounds.');

@@ -1225,17 +1225,18 @@ console.log('Stop at Puzzle Room preserves combat auto roll, offline pause and o
 const winner=readProfile({gold:100,lastClass:'knight'});
 startGamble(winner,10);
 winner.gambler.streak=2;winner.gambler.perfect=2;
-for(let n=0;n<3;n++){let j=0;gamblerRoll(winner,()=>j++%2===0?0:.99)}
-assert.equal(winner.gambler.playerTotal,21);
+for(let n=0;n<2;n++){let j=0;gamblerRoll(winner,()=>j++%2===0?0:.99)}
+assert.equal(winner.gambler.playerTotal,14);
 motionReduced=true;
 saved={camp:true,run:null,profile:winner};
 pending.clear();
 ui=await reload();
 ui['visit-gambler'].click();
 const realRandom=Math.random;
-Math.random=()=>.99;
-for(let n=0;n<2;n++){const timer=[...pending].at(-1);pending.delete(timer);timer()}
+let finalDie=0;Math.random=()=>finalDie++%2===0?0:.99;
+ui['gambler-roll'].click();
 Math.random=realRandom;
+assert.equal(saved.profile.gambler.dealerTotal,0);
 assert.equal(saved.profile.gambler.phase,'claim');
 assert(ui['gambler-reward-dialog'].open);
 assert.match(ui['gambler-reward-title'].textContent,/Hiring token earned/);

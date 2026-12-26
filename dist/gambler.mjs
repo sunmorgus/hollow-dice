@@ -46,6 +46,7 @@ export function defaultGambler(saved) {
 }
 function outcome(s){
   if(s.playerTotal>21)return 'Bust';
+  if(s.playerTotal===21)return 'Win';
   if(s.dealerTotal>21)return 'Dealer bust';
   if(s.playerTotal===s.dealerTotal)return 'Push';
   return s.playerTotal>s.dealerTotal?'Win':'Dealer wins';
@@ -89,13 +90,14 @@ export function gamblerRoll(profile,random=Math.random){
   const s=profile.gambler;
   if(s?.phase!=='active'||s.turn==='dealer')return s;
   const a=profile.gambler=addRoll(s,'player',random);
-  if(a.playerTotal>21)return settle(profile,a);
-  if(a.playerTotal===21)return gamblerStand(profile,random);
+  if(a.playerTotal>=21)return settle(profile,a);
   return a;
 }
 export function gamblerStand(profile,random=Math.random){
   const s=profile.gambler;
-  if(s?.phase!=='active'||s.turn==='dealer'||(s.rules===2&&s.playerTotal===0))return s;
+  if(s?.phase!=='active')return s;
+  if(s.playerTotal===21)return settle(profile,s);
+  if(s.turn==='dealer'||(s.rules===2&&s.playerTotal===0))return s;
   if(s.rules!==2){
     let a=s;
     while(a.dealerTotal<GAMBLER_STAND_AT)a=addRoll(a,'dealer',random);
@@ -106,6 +108,8 @@ export function gamblerStand(profile,random=Math.random){
 export function gamblerDealerRoll(profile,random=Math.random){
   const s=profile.gambler;
   if(s?.phase!=='active'||s.turn!=='dealer')return s;
+  // Resume rounds saved under the previous exact-21 rule without another dealer roll.
+  if(s.playerTotal===21)return settle(profile,s);
   const a=profile.gambler=addRoll(s,'dealer',random);
   return a.dealerTotal>=a.playerTotal?settle(profile,a):a;
 }
