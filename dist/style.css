@@ -1265,3 +1265,17 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #potion-find:not([hidden]) {display:flex;align-items:center;gap:6px;padding:4px 9px;background:#221b30f2;border:2px solid #c9a4ff;color:#d9bcff;text-align:left;font-size:.76rem;line-height:1.2;max-width:100%;pointer-events:none}
 #potion-find canvas {width:27px;height:27px;flex:none}
 #potion-find strong {display:block;color:#fff3d1}
+
+/* Nathan's mercenary contract and shared equipment. */
+.merc-camp{margin:12px 0;padding:12px;background:#18292a;border:1px solid #8b774b;border-radius:8px}
+.merc-camp h3{margin:0 0 8px;color:#efbd7a;font-size:1rem}
+.merc-camp p,.merc-camp small{font-size:.78rem;line-height:1.45;margin:6px 0;color:#c7cebd}
+.merc-toggle{display:flex;align-items:center;gap:8px;color:#efbd7a;font-weight:bold}
+#merc-gear{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:9px 0}
+#merc-gear label{font-size:.72rem;min-width:0;color:#c7cebd}
+#merc-gear select{display:block;width:100%;border:1px solid #576451;border-radius:5px;background:#142423;color:#e6debf;padding:5px;font:inherit;margin-top:3px}
+.merc-hud{position:absolute;left:50%;transform:translateX(-50%);top:9px;z-index:4;background:#182322e8;border:1px solid #946e42;border-radius:5px;padding:4px 7px;color:#efbd7a;font-size:10px;white-space:nowrap;pointer-events:none}
+.merc-hire-head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.merc-hire-head img{object-fit:cover;border:1px solid #947747;border-radius:6px;image-rendering:pixelated}
+.merc-hire-head h2{margin:0;color:#efbd7a}.merc-hire-head p{margin:5px 0;font-size:.8rem}
+#merc-hire-dialog{max-width:min(92vw,400px)}#merc-hire-dialog .gambler-totals{display:flex;gap:8px}#merc-hire-dialog .gambler-hand{flex:1}#merc-skip{width:100%;margin-top:8px}

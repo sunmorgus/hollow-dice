@@ -1,5 +1,6 @@
+import {mercenaryConfig,refundMercenaryFavors} from './mercenary.mjs';
 import {expandGear,elements} from './equipment.mjs';
-import {defaultGambler} from './gambler.mjs';
+import {defaultGambler} from './gambler.mjs?v=185';
 import {LOOT_DROP_TABLES} from './src/config/loot-drop-tables.mjs';
 import {equipmentProcs,maxEnhancement,RARITY_MULTIPLIERS,SALVAGE_VALUES,SCRAP_VALUES,tiers} from './src/config/rarity-multipliers.mjs';
 import {CORPSE_BLAST_DAMAGE} from './src/config/corpse-skills.mjs';
@@ -454,7 +455,7 @@ export const scrapValue = item => SCRAP_VALUES[item.tier];
 // Shared gear can serve multiple classes. Two occupied hands need two copies.
 function protectedCopies(profile,id) {
   return Math.max(Number(!!enhancementLevel(catalog[id],profile.enhancements)),
-    ...Object.values(profile.loadouts).map(set=>Object.values(set).filter(value=>value===id).length));
+    ...Object.values(profile.loadouts).map(set=>Object.values(set).filter(value=>value===id).length),Object.values(profile.mercenary?.loadout??{}).filter(value=>value===id).length);
 }
 export function canSalvage(profile,id) {
   return Object.hasOwn(catalog,id) && profile.copies[id]>protectedCopies(profile,id);
@@ -651,6 +652,7 @@ export function finishRun(profile,run,random = Math.random,safeExit=false) {
   if (run.shopRefreshed || run.forfeitSettled) return;
   bankIngredients(profile,run);
   returnUnusedPotions(profile,run);
+  refundMercenaryFavors(profile,run);
   collectDrops(profile,run);
   const {cleared,mastery}=runXp(run);
   profile.forgeXp += cleared;
@@ -688,6 +690,7 @@ export function forfeitRun(profile,run) {
     if (profile.ingredients) profile.ingredients[id]=Math.max(0,(profile.ingredients[id]??0)-count);
   }
   returnUnusedPotions(profile,run,true);
+  refundMercenaryFavors(profile,run);
   profile.gold=Math.max(0,profile.gold-gold);
   const drops=(run.drops ?? []).slice(0,checkpoint.drops);
   if (checkpoint.floor) {
@@ -814,6 +817,7 @@ export function readProfile(saved,random = Math.random,best = 0) {
   }
   const gambler=defaultGambler(saved);
   const profile = {version:3,training:petProgress(saved?.training),mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts,gambler};
+  profile.mercenary=mercenaryConfig(saved?.mercenary,catalog,owned,copies);
   // The old claim flag was also set for legitimate owners. Never delete on load.
   if (copies['wayfarer-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {
     profile.canReturnKarl=true;

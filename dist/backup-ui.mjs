@@ -1,6 +1,6 @@
-import {encodeBackup,decodeBackup,replaceSave,sizeLimit} from './backups.mjs?v=184';
-import {catalog,tiers,companions} from './armory.mjs?v=184';
-import {HERO_CLASSES} from './game.mjs?v=184';
+import {encodeBackup,decodeBackup,replaceSave,sizeLimit} from './backups.mjs?v=185';
+import {catalog,tiers,companions} from './armory.mjs?v=185';
+import {HERO_CLASSES} from './game.mjs?v=185';
 
 function summary(data) {
   const id=data.run?.classId ?? data.profile.lastClass;

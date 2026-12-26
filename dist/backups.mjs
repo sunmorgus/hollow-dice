@@ -1,5 +1,5 @@
-import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=184';
-import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=184';
+import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=185';
+import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=185';
 
 export const sizeLimit=2*1024*1024;
 const format='hollow-dice', version=1;
@@ -44,6 +44,7 @@ function validate(data) {
   }
   if (p.gambler?.playerDice===undefined) p.gambler.playerDice=normalized.gambler.playerDice;
   if (p.gambler?.dealerDice===undefined) p.gambler.dealerDice=normalized.gambler.dealerDice;
+  if(p.mercenary===undefined)p.mercenary=normalized.mercenary;
   if (p.ingredients===undefined) p.ingredients=normalized.ingredients;
   if (p.potions===undefined) p.potions=normalized.potions;
   if (p.loadouts && p.mastery && p.loadouts.druid===undefined && p.mastery.druid===undefined) {

@@ -131,6 +131,7 @@ export function claimGamble(profile,catalog,random=Math.random){
     }
     if(s.prize==='treasure'&&n===MAX_STREAK)item(pick(Object.values(catalog).filter(i=>i.gamblerExclusive&&i.tier===3)));
   }
+  if(n>=3&&profile.mercenary&&profile.mercenary.favors<1){profile.mercenary.favors++;rewards.push('Mercenary hiring token')}
   if(s.perfect){profile.scrap+=s.perfect;rewards.push(s.perfect+' bonus scrap')}
   return profile.gambler={...s,phase:'settled',outcome:'Claimed',payout,rewardText:rewards.join(' · ')};
 }

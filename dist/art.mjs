@@ -2,8 +2,8 @@ import {puzzleSymbols,puzzleFeaturePosition,puzzleUnlocked} from './puzzles.mjs'
 import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
-import {drawClearing,CAMP_HEROES} from './camp.mjs?v=184';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=184';
+import {drawClearing,CAMP_HEROES} from './camp.mjs?v=185';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=185';
 
 // Sprite palettes and pixel-art character data.
 const shades = {
@@ -25,6 +25,30 @@ function reflect(rows) {
 
 const sprites = {
   ...bestiary,
+  nathan:[
+    '......kkkkkk......',
+    '.....kNNNNNNk.....',
+    '....kCNNNNNNCk....',
+    '....kNNNNNNNNk....',
+    '....kkkNNkkkNk....',
+    '....kdkNNkdkNk....',
+    '....kNNNNNNNNk....',
+    '....kCCHHCCCkk....',
+    '.....kCCNCCk......',
+    '.....kCCCCkk......',
+    '...kkkBBBBkkk.....',
+    '..kTTTTTTTTTTk....',
+    '.kNTTTTTTTTTTNk...',
+    '.kNkTTTTTTTTkNkkk.',
+    '..kkTTVVTTTTkkkqk.',
+    '...kTTTTTTTTk.kqk.',
+    '...kkkkkkkkkk.kqk.',
+    '...kMMMMMMMMk.kCk.',
+    '...kMMMkkMMMk.kCk.',
+    '...kMMMkkMMMk.kCk.',
+    '...kCCCkkCCCk.....',
+    '...kkkk..kkkk.....',
+  ],
   druid:[
     '........k.......kk..........',
     '.......kkk.....kkD......k...',
@@ -1683,6 +1707,27 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   const entities = [husky,...run.enemies.filter(enemy => enemy.hp && visible(enemy))];
   // In arenas keep the hero above the boss, its attacks and its minions.
   const arena = run.floor % BOSS_INTERVAL === 0;
+  const merc=run.mercenary?.actor;
+  if(merc&&visible(merc))entities.push(merc);
+  if(merc?.hp){
+    const aura=run.mercenary.aura;
+    const colors={attack:'#efbd7a',health:'#83e0a2',defense:'#76baff',poison:'#9edb69',slow:'#a9ddff',damage:'#ff8979'};
+    const beneficial=['attack','health','defense'].includes(aura);
+    // Harmful auras only illuminate enemies explicitly marked by their effect.
+    const targets=[merc,...(beneficial?[hero]:run.enemies.filter(e=>e.hp&&e.mercAura===aura))];
+    const pulse=reducedMotion?.55:.55+.25*Math.sin(time*3);
+    for(const target of targets){
+      if(!visible(target))continue;
+      const [x,y]=coordinates(target),radius=17+Math.round(pulse*5);
+      ctx.save();ctx.globalAlpha=pulse;ctx.strokeStyle=colors[aura]??'#efbd7a';ctx.lineWidth=2;
+      ctx.beginPath();ctx.ellipse(x,y-2,radius,6,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+      for(let i=0;i<4;i++){
+        const angle=(i*Math.PI/2)+(reducedMotion?0:time*.6);
+        const xx=x+Math.round(Math.cos(angle)*radius),yy=y-9-Math.round((reducedMotion?0:(time*9+i*4)%12));
+        box(xx,yy,2,3,colors[aura]??'#efbd7a');
+      }
+    }
+  }
   const minion = run.ally && allyPose(run,husky);
   if (minion && !minion.hidden) entities.push(minion);
   const active=run.special?.phase==="active"?run.special:null;
@@ -1705,6 +1750,11 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         box(pos.x-10,pos.y-7,20,4,'#182d3b');
         for(let n=0;n<item.hits;n++)box(pos.x-9+n*6,pos.y-7,5,4,'#b9e9ff');
       }
+    } else if(item===merc){
+      const [x,y]=coordinates(item);
+      box(x-15,y-2,30,3,'#ad793e');
+      const pos=sprite(item,'nathan',2,0,item.facing,0);
+      if(pos)health(pos.x,pos.y-5,item.hp/item.maxHp,'#efbd7a');
     } else if (item === minion) {
       const [ax,ay] = coordinates(item);
       box(ax-13,ay-2,26,3,'#3a896c');

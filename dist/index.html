@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=184">
+  <link rel="stylesheet" href="style.css?v=185">
 </head>
 <body>
   <main class="game">
@@ -61,6 +61,7 @@
           <div id="loot-toast" hidden role="status"></div>
           <div id="potion-find" role="status" hidden><canvas id="potion-find-art" width="16" height="16" aria-hidden="true"></canvas><div>Rare potion found<strong id="potion-find-name"></strong></div></div>
         </div>
+        <div id="merc-hud" class="merc-hud" hidden></div>
         <div id="potion-belt" class="potion-belt" role="group" aria-label="Potions" hidden>
           <button type="button" class="potion-slot" id="potion-mend" data-potion="mend" aria-label="Use Mellow Haze">
             <canvas id="potion-art-mend" width="16" height="16" aria-hidden="true"></canvas><span>Mellow Haze</span><b id="potion-count-mend">0</b>
@@ -135,7 +136,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 183</small>
+    <small class="build-version">Web · 184</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -349,6 +350,14 @@
           <img src="nathan.webp" loading="lazy" width="144" height="144" alt="Nathan in his candlelit cabin">
           <div><strong>Nathan</strong><small class="nathan-bio">Hard-working builder, avid gardener, Natalie’s son. Knows his way around a hammer and a swear jar.</small><p id="gambler-dialogue">Pull up a chair. Closest to 21 without going over wins.</p></div>
         </section>
+        <section class="merc-camp">
+          <h3>Mercenary Contracts</h3>
+          <label class="merc-toggle"><input type="checkbox" id="merc-enabled"> Hire Nathan on dungeon runs</label>
+          <p>War Cry aura · +5% hero attack while Nathan is alive. He also fights, takes damage, and uses his own gear.</p>
+          <p id="merc-stats"></p><p id="merc-token"></p>
+          <div id="merc-gear"></div>
+          <small>Shared inventory · Epic or lower. Play 21 Dice at entry and at shops if Nathan falls. Auto Roll handles hiring automatically.</small>
+        </section>
         <div class="gambler-table">
           <div class="gambler-totals">
             <div class="gambler-hand dealer"><strong>Nathan</strong><b><span id="gambler-dealer-total">0</span><small> / 21</small></b><div class="gambler-dice" id="gambler-dealer-dice" aria-label="Nathan’s latest dice"></div><span id="gambler-dealer-rolls">No rolls</span></div>
@@ -489,6 +498,16 @@
       </footer>
     </section>
   </dialog>
+  <dialog id="merc-hire-dialog" aria-labelledby="merc-hire-title">
+    <div class="merc-hire-head"><img src="nathan.webp" width="80" height="80" alt="Nathan"><div><h2 id="merc-hire-title">Hire Nathan</h2><p>Beat Nathan at 21 Dice to earn his contract. No gold wager.</p></div></div>
+    <div class="gambler-totals">
+      <div class="gambler-hand dealer"><strong>Nathan</strong><b id="merc-dealer-total">0</b><div id="merc-dealer-dice" class="gambler-dice"></div></div>
+      <div class="gambler-hand player"><strong>Your hero</strong><b id="merc-player-total">0</b><div id="merc-player-dice" class="gambler-dice"></div></div>
+    </div>
+    <p id="merc-hire-token"></p>
+    <div class="gambler-actions"><button id="merc-stand" type="button">Stand</button><button id="merc-roll" type="button" class="primary">Roll 2 dice</button></div>
+    <button id="merc-skip" type="button" class="quiet">Continue without Nathan</button>
+  </dialog>
   <dialog id="gambler-reward-dialog" aria-labelledby="gambler-reward-title">
     <div class="reward-halo"><canvas id="gambler-reward-art" width="24" height="24" aria-hidden="true"></canvas></div>
     <h2 id="gambler-reward-title" tabindex="-1">Victory!</h2>
@@ -527,7 +546,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 183</small>
+    <small class="build-version">Web · 184</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -595,6 +614,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=184"></script>
+  <script type="module" src="ui.mjs?v=185"></script>
 </body>
 </html>

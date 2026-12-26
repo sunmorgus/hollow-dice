@@ -1,7 +1,8 @@
+import {mercenaryConfig,mercenaryStats,newHire,playHire} from './mercenary.mjs';
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=184';
+import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=185';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
 import {WILD_POTION_CHANCE} from './src/config/loot-drop-tables.mjs';
@@ -117,7 +118,7 @@ export function heroStats(run) {
   return {attack:run.power + attack * UPGRADES.attack.amount + (run.shoutAttacks > 0 ? 3+(run.perks?.shout ?? 0) : 0)
       + (run.weaponSurgeTime > 0 ? (run.power + attack * UPGRADES.attack.amount) * equipmentProcs.Weapon.amount : 0)
       + (run.munchieAttacks > 0 ? (run.power + attack * UPGRADES.attack.amount) * .10 : 0)
-      + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0) + (bearActive(run)?BEAR_ATTACK:0), health:run.maxHp,
+      + (run.fireArrows > 0 ? FIRE_ATTACK+(run.perks?.fire ?? 0) : 0) + (bearActive(run)?BEAR_ATTACK:0) + (mercAura(run,'attack') ? (run.power+attack*UPGRADES.attack.amount)*.05 : 0), health:run.maxHp,
     accuracy:Math.min(100,(run.baseAccuracy ?? heroClass(run.classId).accuracy) + accuracy * UPGRADES.accuracy.amount),
     defense:run.defense,maxDefense:Math.max(run.shieldCapacity ?? 0,defense * UPGRADES.defense.amount+(run.perks?.defense ?? 0))};
 }
@@ -626,24 +627,28 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     ward:Math.max(0,Number.isSafeInteger(profile?.potions?.ward)?profile.potions.ward:0),
     munchie:Math.max(0,Number.isSafeInteger(profile?.potions?.munchie)?profile.potions.munchie:0),
   };
-  return loadFloor(prepareRegion({seed,classId,petSkill,ranks,masterSkill,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,unsecuredPotions:{},munchieAttacks:0,
+  const merc=mercenaryConfig(profile?.mercenary,catalog,profile?.owned,profile?.copies);
+  const result=loadFloor(prepareRegion({seed,classId,petSkill,ranks,masterSkill,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,unsecuredPotions:{},munchieAttacks:0,
     ingredients:{earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}},
     startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}},startFloor));
+  if(merc.enabled)result.mercenary={...merc,bonus:bonuses(merc.loadout,profile?.enhancements),actor:null,hire:newHire(),retryFloor:startFloor};
+  return result;
 }
 
 function loadFloor(run,arenaLayout,roomLayout) {
   const world = generate(run.seed,run.floor,arenaLayout,roomLayout);
   const boss = world.enemies.find(enemy => enemy.kind === 'boss');
   return {...run,...world,hero:{...world.start,facing:1,hit:0,walking:false}, path:[], goal:null,
+    mercenary:run.mercenary?{...run.mercenary,actor:run.mercenary.actor?{...run.mercenary.actor,...world.start}:null}:undefined,
     phase:'running', gearNotice:null, bossNotice:null, corpses:[], corpseNotice:null, ally:run.ally ? {...run.ally,...world.start} : null, cooldown:0, exitTime:0, effects:[], arrows:[], shots:[], revival:null, pendingRoll:null, tactics:null, message:boss
       ? `Boss floor · ${enemyType(boss.index,boss.kind).name}` : run.floor % 5 === 0
         ? `New enemy · ${enemyType(unlocked(run.floor)).name}` : `${regionName(run.floor)} · Floor ${run.floor}`};
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle};
+  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary} = run;
+  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary};
 }
 
 // Secures cumulative rewards, not just the rewards from the boss floor.
@@ -717,6 +722,7 @@ export function restore(data,random) {
     restored.corpseNotice = null;
   }
   // Convert the former timed summon once. Keep wounded allies wounded on reload.
+  if(restored.mercenary?.actor){restored.mercenary.actor={...data.mercenary.actor};}
   if (restored.ally && restored.ally.hp == null) {
     const {x,y,facing,cooldown} = restored.ally;
     restored.ally = {x,y,facing,cooldown,hp:MINION_HP,maxHp:MINION_HP};
@@ -770,7 +776,10 @@ function descend(run) {
 }
 
 export function leaveShop(run) {
-  return run.phase === 'shop' ? descend(run) : run;
+  if(run.phase!=='shop')return run;
+  const next=descend(run);
+  if(next.mercenary?.enabled&&!next.mercenary.actor)next.mercenary.hire=newHire();
+  return next;
 }
 
 export function enemiesLeft(run) {
@@ -1606,8 +1615,7 @@ function advanceAdvanced(run,room,dt,random) {
   }
 }
 
-function advanceAlly(run,room,dt,random) {
-  const ally = run.ally;
+function advanceAlly(run,room,dt,random,ally=run.ally,merc=false) {
   if (!ally) return;
   ally.hit = Math.max(0,(ally.hit ?? 0)-dt);
   advanceAttack(ally,dt);
@@ -1625,7 +1633,7 @@ function advanceAlly(run,room,dt,random) {
     }
   }
   if (!target) {
-    moveToward(ally,trailPoint(huskyFor(run).trail,allyLeash),dt*8);
+    moveToward(ally,trailPoint(huskyFor(run).trail,merc?allyLeash+1:allyLeash),dt*8);
   } else if (!inRoom(ally,room)) {
     // Follow the entrance path before breaking formation to attack.
     const trail = huskyFor(run).trail;
@@ -1633,9 +1641,9 @@ function advanceAlly(run,room,dt,random) {
   } else if (nearest > .9) {
     moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
   } else if (ally.cooldown <= 0) {
-    ally.cooldown += .85/(1+(run.perks?.minionSpeed ?? 0)/100);
+    ally.cooldown += merc?1.1:.85/(1+(run.perks?.minionSpeed ?? 0)/100);
     animateAttack(ally,'slash',target,.22);
-    hitEnemy(run,target,{damage:3+(run.perks?.minionDamage ?? 0),critical:false},random);
+    hitEnemy(run,target,{damage:merc?ally.attack:3+(run.perks?.minionDamage ?? 0),critical:false},random);
   }
 }
 
@@ -1729,9 +1737,9 @@ function fightMelee(run,nearby,dt,random,priority) {
 function enemyTarget(run,enemy,range = Infinity) {
   const d=decoyTarget(run,enemy);
   if(d)return d;
-  const ally = run.ally;
-  return ally && gap(enemy,ally) < Math.min(range,gap(enemy,run.hero)) && clearShot(run.map,enemy,ally)
-    ? ally : run.hero;
+  let target=run.hero;
+  for(const ally of [run.ally,run.mercenary?.actor])if(ally?.hp&&gap(enemy,ally)<Math.min(range,gap(enemy,target))&&clearShot(run.map,enemy,ally))target=ally;
+  return target;
 }
 
 function hurtMinion(run,damage) {
@@ -1781,12 +1789,14 @@ function enemyStrikes(run,attackers,dt,random) {
     animateAttack(enemy,'lunge',target,.25);
     if (target === activeDecoy(run)) hurtDecoy(run);
     else if (target === run.ally) hurtMinion(run,damage);
+    else if(target===run.mercenary?.actor)hurtMercenary(run,damage);
     else hurtHero(run,onStrike(run,enemy,damage,flash),enemy);
     if (run.phase === 'lost') return;
   }
 }
 
 function hurtHero(run,damage,source) {
+  if(mercAura(run,'defense'))damage=Math.max(damage>0?1:0,damage-Math.round(damage*.1));
   if(bearActive(run) && damage>1) damage=Math.max(1,damage-Math.round(damage*.25));
   if(run.classId==='knight' && run.loadout?.Secondary && damage>1){
     damage=Math.max(1,damage-Math.round(damage*(catalog[run.loadout.Secondary].tier>=4?.34:.2)));
@@ -1850,6 +1860,7 @@ function advanceArrows(run,room,dt,random) {
       hurtMinion(run,arrow.damage);
       return false;
     }
+    if(run.mercenary?.actor&&gap(arrow,run.mercenary.actor)<=.48){hurtMercenary(run,arrow.damage);return false;}
     if (gap(arrow,run.hero) <= .48) {
       hurtHero(run,arrow.damage,arrow.source);
       return false;
@@ -2378,7 +2389,7 @@ function followHusky(run) {
   if (!stride) return;
   const distance = last.distance+stride;
   trail.push({x,y,distance});
-  const keep = run.classId === 'necromancer' ? allyLeash : leashDistance;
+  const keep = run.mercenary?.enabled?allyLeash+1:run.classId === 'necromancer' ? allyLeash : leashDistance;
   while (trail[1].distance <= distance-keep) trail.shift();
   const point = trailPoint(trail,leashDistance);
   const oldX = pose.x, oldY = pose.y;
@@ -2420,8 +2431,48 @@ export function safeStopReached(run) {
     (run.phase==='lost' || (run.floor>run.stopAfterBoss && run.checkpoint?.floor>=run.stopAfterBoss));
 }
 
+export function mercHiring(run){return !!(run.mercenary?.hire?.active);}
+function mercAura(run,aura){return !!run.mercenary?.actor?.hp&&run.mercenary.aura===aura;}
+export function mercenaryAction(run,action,random=runRandom(run)){
+  if(run.phase!=='running'||!mercHiring(run))return false;
+  const m=run.mercenary;
+  playHire(m.hire,action,random);
+  if(m.hire.active)return true;
+  if(m.hire.outcome==='Win'||(m.hire.outcome!=='Skipped'&&m.favors>0)){
+    if(m.hire.outcome!=='Win'){m.favors--;m.hire.outcome='Token';}
+    const stats=mercenaryStats(run.floor,m.bonus);
+    m.actor={...run.hero,hp:stats.hp,maxHp:stats.hp,attack:stats.attack,armor:stats.armor,cooldown:0};
+    if(m.aura==='health'){
+      m.hpBonus=Math.max(1,Math.round(run.maxHp*.1));run.maxHp+=m.hpBonus;run.hp+=m.hpBonus;
+    }
+    run.message='Nathan hired · Aura active';
+  }else{
+    m.retryFloor=run.floor+1;run.message='Nathan not hired · Try at the next shop';
+  }
+  return true;
+}
+export function hurtMercenary(run,damage){
+  const m=run.mercenary,a=m?.actor;if(!a)return;
+  const amount=Math.max(1,Math.round(damage*(1-a.armor)));
+  a.hp=Math.max(0,a.hp-amount);a.hit=.18;
+  flash(run,a,a.hp?`−${amount}`:'Nathan fell','#efbd7a');
+  if(!a.hp){
+    m.actor=null;m.retryFloor=run.floor;m.hire=null;
+    if(m.hpBonus){run.maxHp=Math.max(1,run.maxHp-m.hpBonus);run.hp=Math.min(run.hp,run.maxHp);m.hpBonus=0;}
+    run.message='Nathan fell · Rehire at the next shop';
+  }
+}
+
 export function tick(run,dt,random = runRandom(run)) {
   if (safeStopReached(run)) return run;
+  if(run.phase==='running'&&run.mercenary?.enabled){
+    const m=run.mercenary;
+    if(mercHiring(run)){
+      if(run.autoRoll===false)return run;
+      for(let n=0;n<32&&mercHiring(run);n++)mercenaryAction(run,m.hire.playerTotal<16?'roll':'stand',random);
+      return run;
+    }
+  }
   const next = advanceRun(run,dt,random);
   if (next.phase === 'running') followHusky(next);
   return next;
@@ -2533,6 +2584,7 @@ function advanceRun(run,dt,random) {
   advanceSecondary(run,dt,random);
   if (run.phase!=='running') return run;
   advanceAlly(run,room,dt,random);
+  if(run.phase==='running')advanceAlly(run,room,dt,random,run.mercenary?.actor??null,true);
   if (run.phase === 'skill') return run;
   advanceHeroShots(run,room,dt,random);
   if (run.phase !== 'running') return run;
