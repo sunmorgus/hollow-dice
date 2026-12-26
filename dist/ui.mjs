@@ -3,14 +3,14 @@ import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint}
 import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
-import {setupBackups} from './backup-ui.mjs?v=193';
+import {setupBackups} from './backup-ui.mjs?v=194';
 import { drawItem } from './item-art.mjs';
-import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=193';
+import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=194';
 import { mercHiring,mercenaryAction,mercenaryShopEligible,beginMercenaryShopHire,mercenaryGold,floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=193';
-import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=193';
-import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=193';
-import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=193';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=194';
+import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=194';
+import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=194';
+import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=194';
 
 // Browser persistence, offline progress, and top-level UI state.
 const elements = new Map();
@@ -730,18 +730,24 @@ function listGear(panel,ids,heading,inventory = false) {
 }
 
 function updatePetTimer() {
-  const timer=byId('pet-timer');
-  const skill=run.petSkill;
-  const visible=screen==='play' && !!skill?.rank;
-  if (timer.hidden===visible) timer.hidden=!visible;
-  if (!visible) return;
-  const seconds=Math.ceil(skill.cooldown);
-  const key=skill.id+'/'+seconds;
-  if (timer.dataset.key===key) return;
-  timer.dataset.key=key;
-  timer.dataset.waiting=String(seconds>0);
-  timer.textContent=companions[skill.id].name+' · '+(seconds ? seconds+'s' : 'Ready');
-  timer.title=petSkills[skill.id].name+' · '+petSkills[skill.id].cooldown+'s cooldown';
+  const timer=byId('pet-timer'),skill=run.petSkill,pet=companions[skill?.id],ability=petSkills[skill?.id];
+  timer.hidden=screen!=='play'||!pet;
+  if(timer.hidden)return;
+  if(timer.dataset.pet!==skill.id){
+    timer.dataset.pet=skill.id;
+    drawClassPortrait(byId('pet-hud-art'),pet.portrait);
+  }
+  const trained=!!skill.rank,seconds=Math.max(0,Math.ceil(skill.cooldown??0));
+  const key=[skill.id,skill.rank,seconds].join('/');
+  if(timer.dataset.key!==key){
+    timer.dataset.key=key;
+    timer.dataset.waiting=String(trained&&seconds>0);
+    timer.dataset.trained=String(trained);
+    byId('pet-hud-status').textContent=!trained?'—':seconds?seconds+'s':'Ready';
+    timer.title=pet.name+' · '+(trained?ability.name+' · '+(seconds?seconds+'s remaining':'Ready'):'Untrained');
+    timer.setAttribute('aria-label',timer.title);
+  }
+  byId('pet-hud-progress').style.width=trained?(Math.max(0,Math.min(1,1-(skill.cooldown??0)/ability.cooldown))*100)+'%':'0%';
 }
 
 // Potions are always manual-accessible during active play, independently of auto-use.

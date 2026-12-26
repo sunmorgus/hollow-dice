@@ -1,5 +1,5 @@
-import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=193';
-import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=193';
+import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=194';
+import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=194';
 
 export const sizeLimit=2*1024*1024;
 const format='hollow-dice', version=1;

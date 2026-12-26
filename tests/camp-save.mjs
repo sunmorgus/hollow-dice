@@ -1311,3 +1311,20 @@ assert.match(ui['merc-hire-wallet'].textContent,/90 gold/);
 ui=await reload();assert(ui['merc-hire-dialog'].open);
 assert.equal(saved.profile.gold,90);
 console.log('Camp aura selection and paid workshop contract persist through UI reload.');
+
+// Pet HUD: active portrait, cooldown/ready status, untrained and hidden in camp.
+for(const [pet,name] of [['husky','Thteve'],['beagle','Hummer'],['demon','Lord Gary']]){
+ const p=readProfile({pet,training:{[pet]:{rank:1,xp:0}}});
+ const r=startRun(789,'knight',p);r.petSkill.cooldown=6.2;
+ saved={profile:p,run:snapshot(r),autoRoll:false};ui=await reload();
+ assert(!ui['pet-timer'].hidden);assert.equal(ui['pet-timer'].dataset.pet,pet);
+ assert.equal(ui['pet-hud-status'].textContent,'7s');assert.match(ui['pet-timer'].title,new RegExp(name));
+ assert.equal(ui['pet-timer'].dataset.waiting,'true');
+ r.petSkill.cooldown=0;saved={profile:p,run:snapshot(r),autoRoll:false};ui=await reload();
+ assert.equal(ui['pet-hud-status'].textContent,'Ready');assert.equal(ui['pet-hud-progress'].style.width,'100%');
+}
+const petUntrained=readProfile({pet:'beagle'});
+saved={profile:petUntrained,run:snapshot(startRun(789,'knight',petUntrained)),autoRoll:false};ui=await reload();
+assert.equal(ui['pet-hud-status'].textContent,'—');assert(!ui['pet-timer'].hidden);
+saved={profile:petUntrained,camp:true,run:null};ui=await reload();assert(ui['pet-timer'].hidden);
+console.log('Pet HUD portrait, cooldown, ready, untrained and camp visibility passed.');
