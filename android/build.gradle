@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' version '8.9.2' }
+
+android {
+    namespace 'com.sunmorgus.hollowdice'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.sunmorgus.hollowdice'
+        minSdk 25
+        targetSdk 34
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName "1.0.$versionCode"
+    }
+    sourceSets.main {
+        assets.srcDir 'build/game/assets'
+        res.srcDir 'build/game/res'
+    }
+    androidResources { noCompress 'woff' }
+}
+
+tasks.register('prepareGame', Exec) {
+    workingDir rootDir
+    commandLine 'node', 'prepare.mjs'
+}
+tasks.named('preBuild').configure { dependsOn 'prepareGame' }

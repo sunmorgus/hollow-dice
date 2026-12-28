@@ -10,6 +10,10 @@ Hollow Dice is a browser-based dungeon crawler. Your hero explores, fights, and 
 
 Tap Thteve the husky, Hummer the beagle or Lord Gary the bearded dragon demon below the campfire. Your pick follows every class, appears on the start, class selection, pause and defeat screens, and stays selected between runs. Each pet has its own dialogue. Pets are cosmetic and can accompany a Necromancer’s summoned minion.
 
+## Fire HD 8
+
+[Build and sideload the offline Android APK](android/README.md) · Includes save transfer and signing instructions.
+
 ## Install in Chrome
 
 Open the game directly in Chrome. Choose **Menu → Install Hollow Dice** for an install prompt or device-specific steps. On iPhone, use **Share → Add to Home Screen**. Launch the game from its icon. The hosted game still needs a connection and may ask you to sign in again. Saves are local, so check the installed app before deleting any browser data.

@@ -1,0 +1,55 @@
+name: Build Fire APK
+on:
+  push:
+    branches: [main]
+    paths: ['dist/**', 'android/**', '.github/workflows/fire-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Assemble offline APK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          gradle -p android assembleRelease
+      - name: Sign for sideloading and verify
+        env:
+          FIRE_KEYSTORE: ${{ secrets.FIRE_KEYSTORE }}
+          FIRE_PASSWORD: ${{ secrets.FIRE_PASSWORD }}
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          key="$RUNNER_TEMP/fire.jks"
+          trap 'rm -f "$key"' EXIT
+          if [[ -n "$FIRE_KEYSTORE" ]]; then
+            echo "$FIRE_KEYSTORE" | base64 --decode > "$key"
+          else
+            echo "::warning::Temporary signature. Back up your save before switching builds."
+            export FIRE_PASSWORD="$(openssl rand -hex 24)"
+            keytool -genkeypair -keystore "$key" -storepass:env FIRE_PASSWORD -keypass:env FIRE_PASSWORD -alias fire -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Hollow Dice Test"
+          fi
+          apksigner sign --ks "$key" --ks-pass env:FIRE_PASSWORD --out HollowDice.apk android/build/outputs/apk/release/*-unsigned.apk
+          apksigner verify --verbose HollowDice.apk
+          for asset in index.html ui.mjs game.mjs fire.js hollow-pixel.woff; do
+            unzip -p HollowDice.apk "assets/$asset" > /dev/null
+          done
+          aapt dump badging HollowDice.apk | grep "launchable-activity: name='com.sunmorgus.hollowdice.GameActivity'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HollowDice-Fire
+          path: HollowDice.apk
+          if-no-files-found: error
