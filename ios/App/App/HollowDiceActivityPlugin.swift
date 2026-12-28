@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 import ActivityKit
 import Capacitor
@@ -7,13 +8,32 @@ public class HollowDiceActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "HollowDiceActivityPlugin"
     public let jsName = "HollowDiceActivity"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "setScreenAwake", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise)
     ]
 
+    private var wantsScreen = false
+
+    @objc public func setScreenAwake(_ call: CAPPluginCall) {
+        let active = call.getBool("active") ?? false
+        DispatchQueue.main.async {
+            self.wantsScreen = active
+            UIApplication.shared.isIdleTimerDisabled = active && UIApplication.shared.applicationState == .active
+            call.resolve()
+        }
+    }
+
+    @objc private func screenStateChanged(_ notification: Notification) {
+        UIApplication.shared.isIdleTimerDisabled = wantsScreen && notification.name == UIApplication.didBecomeActiveNotification
+    }
+
     @objc override public func load() {
+        for event in [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(screenStateChanged(_:)), name: event, object: nil)
+        }
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(activityAction(_:)),

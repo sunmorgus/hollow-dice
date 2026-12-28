@@ -1,3 +1,4 @@
+import {createScreenLock} from './keep-awake.mjs';
 import {mercenaryConfig,mercenaryStats,reserveMercenaryFavors,MERC_AURAS,MERC_HIRE_COST,mercenaryAuraDescription} from './mercenary.mjs';
 import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint} from './puzzles.mjs';
 import {activitySync} from './live-activity.mjs';
@@ -234,6 +235,18 @@ const capacitor=globalThis.Capacitor;
 const nativeIOS=capacitor?.getPlatform?.()==='ios' && capacitor.isNativePlatform?.()===true;
 if (nativeIOS) byId('game-logo').src='icon-ios.png';
 const liveActivityPlugin=nativeIOS ? capacitor.Plugins?.HollowDiceActivity : null;
+const setScreenLock = createScreenLock(
+  globalThis.HollowDiceScreen ? active=>globalThis.HollowDiceScreen.setActive(active)
+    : liveActivityPlugin ? active=>liveActivityPlugin.setScreenAwake({active}) : null
+);
+function syncScreenLock(retry=false) {
+  const playing = screen==='play' && run.phase!=='lost' && !classPicker.open && !menu.open;
+  setScreenLock(!document.hidden && (playing || autoPhase()==='lost'),retry);
+}
+window.addEventListener('pagehide',()=>setScreenLock(false));
+window.addEventListener('pageshow',()=>syncScreenLock(true));
+document.addEventListener('pointerdown',()=>syncScreenLock(true),{passive:true});
+
 function showAppVersion(version) {
   for (const label of document.querySelectorAll('.build-version')) {
     label.textContent=version ? 'v'+version : 'iOS';
@@ -658,6 +671,7 @@ function autoPhase() {
 function syncAuto() {
   if (catchingUp) return;
   const phase=autoPhase();
+  syncScreenLock();
   if (phase && pendingAuto?.run===run && pendingAuto.phase===phase) return;
   cancelAuto();
   if (!phase) return;
@@ -1820,6 +1834,7 @@ function openCamp(id,drops=null) {
   byId('camp').hidden = false;
   classPicker.setAttribute('aria-labelledby','camp-title');
   if (!classPicker.open) classPicker.showModal();
+  setScreenLock(false);
   persist();
   visitCamp('hub');
 }
@@ -2435,6 +2450,7 @@ function openMenu() {
   byId('menu-close').textContent = playing ? 'Resume' : 'Close';
   greet('menu-companion',playing ? 'resume' : screen);
   menu.showModal();
+  setScreenLock(false);
   menu.scrollTop = 0;
   if (playing) persist();
 }
@@ -2785,6 +2801,7 @@ window.addEventListener('pageshow',event=>{
   syncCampAnimation();
 });
 document.addEventListener('visibilitychange',() => {
+  syncScreenLock(true);
   if (document.hidden) {
     stopCampAnimation();
     persist();

@@ -67,8 +67,22 @@ public final class GameActivity extends Activity {
                 return true;
             }
         });
+        game.addJavascriptInterface(new Screen(), "HollowDiceScreen");
         game.addJavascriptInterface(new Backup(), "FireBackup");
         game.loadUrl(ORIGIN+"index.html");
+    }
+
+    private boolean wantsScreen;
+    private boolean foreground;
+
+    public final class Screen {
+        @JavascriptInterface public void setActive(boolean active) {
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                wantsScreen = active;
+                game.setKeepScreenOn(foreground && active);
+            });
+        }
     }
 
     public final class Backup {
@@ -125,8 +139,8 @@ public final class GameActivity extends Activity {
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN |
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
     }
-    @Override protected void onPause() { game.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); game.onResume(); }
+    @Override protected void onPause() { foreground = false; game.setKeepScreenOn(false); game.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); foreground = true; game.onResume(); game.setKeepScreenOn(wantsScreen); }
     @Override protected void onDestroy() {
         if (picker != null) picker.onReceiveValue(null);
         game.destroy();
