@@ -484,6 +484,10 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #boss-progress {position:relative;width:12px;height:clamp(60px,12dvh,108px);background:#12121cef;border:2px solid var(--rim);box-shadow:0 0 0 1px #080b10}
 #boss-bar {display:block;width:100%;height:0;background:linear-gradient(90deg,var(--light) 0 32%,var(--fill) 32%);box-shadow:inset 0 -2px var(--light)}
 #boss-progress::after {content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent calc(100% - 2px),#14141d calc(100% - 2px)) 0 0/100% calc(100% / var(--floors,6))}
+#shop-stops {position:absolute;inset:0;z-index:1}
+.shop-stop {position:absolute;right:calc(100% + 4px);width:9px;height:10px;transform:translateY(-50%);filter:drop-shadow(1px 1px #080b10) drop-shadow(-1px -1px #080b10)}
+.shop-stop::before {content:"";display:block;width:100%;height:100%;background:#79f7da;clip-path:polygon(0 0,45% 0,45% 20%,72% 20%,72% 40%,100% 40%,100% 60%,72% 60%,72% 80%,45% 80%,45% 100%,0 100%,0 80%,24% 80%,24% 60%,48% 60%,48% 40%,24% 40%,24% 20%,0 20%)}
+.shop-stop[data-passed=true]::before {background:#708585}
 .boss-destination {display:flex;flex-direction:column;align-items:center;gap:3px;background:#0c0c16eb;border:1px solid var(--rim);padding:4px 0;width:100%;white-space:nowrap;line-height:1}
 .boss-progress[data-arena=true] {--rim:#ae564b;--light:#ffad91;--fill:#d35441}
 @media(max-height:540px){#boss-progress{height:48px}}

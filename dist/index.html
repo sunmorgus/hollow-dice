@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=203">
+  <link rel="stylesheet" href="style.css?v=204">
 </head>
 <body>
   <main class="game">
@@ -47,7 +47,7 @@
       <div class="dungeon-top">
         <div id="depth-label" hidden><strong id="depth-name"></strong><span id="depth-state"></span></div>
         <div class="boss-progress">
-          <div id="boss-progress" role="progressbar" aria-label="Descent to boss" aria-valuemin="0" aria-orientation="vertical"><i id="boss-bar"></i></div>
+          <div id="boss-progress" role="progressbar" aria-label="Descent to boss" aria-valuemin="0" aria-orientation="vertical"><i id="boss-bar"></i><span id="shop-stops" aria-hidden="true"></span></div>
           <div class="boss-destination">
             <svg viewBox="0 0 13 12" width="16" height="15" aria-hidden="true" shape-rendering="crispEdges">
               <path fill="currentColor" fill-rule="evenodd" d="M3 0h7v1h2v2h1v5h-1v1h-2v3H9v-2H8v2H5v-2H4v2H3V9H1V8H0V3h1V1h2z M2 4v3h3V5H4V4z M8 5v2h3V4H9v1z M6 7v2h1V7z"/>
@@ -668,6 +668,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=202-awake"></script>
+  <script type="module" src="ui.mjs?v=204"></script>
 </body>
 </html>

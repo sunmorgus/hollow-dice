@@ -895,6 +895,28 @@ function renderMasteryHud(id){
   meter.setAttribute('aria-valuetext',hint);
 }
 
+// Shops open at the exit, on the boundary below the floor just cleared.
+function renderShopStops(floor,step) {
+  const stops=byId('shop-stops');
+  if (stops.dataset.floor!==String(floor)) {
+    stops.dataset.floor=String(floor);
+    const start=floor-step, markers=[], upcoming=[];
+    for (let i=1; i<=BOSS_INTERVAL; i++) {
+      const stop=start+i;
+      if (!workshopType(stop)) continue;
+      const marker=node('i');
+      marker.className='shop-stop';
+      marker.style.top=(i/BOSS_INTERVAL*100)+'%';
+      marker.dataset.passed=String(stop<floor);
+      markers.push(marker);
+      if (stop>=floor) upcoming.push(stop);
+    }
+    stops.replaceChildren(...markers);
+    stops.dataset.hint=upcoming.length ? '. Shops after floor'+(upcoming.length>1?'s ':' ')+upcoming.join(' and ') : '';
+  }
+  return stops.dataset.hint;
+}
+
 function render(remaining = enemiesLeft(run)) {
   updatePetTimer();
   const depth=byId('depth-label');
@@ -959,9 +981,9 @@ function render(remaining = enemiesLeft(run)) {
   bossHud.parentElement.dataset.arena = String(floorsToBoss === 0);
   bossHud.setAttribute('aria-valuemax',BOSS_INTERVAL);
   bossHud.setAttribute('aria-valuenow',bossStep);
-  bossHud.setAttribute('aria-valuetext',floorsToBoss
+  bossHud.setAttribute('aria-valuetext',(floorsToBoss
     ? `Boss on floor ${run.floor+floorsToBoss}, ${floorsToBoss} ${floorsToBoss === 1 ? 'floor' : 'floors'} away`
-    : 'Boss on this floor');
+    : 'Boss on this floor') + renderShopStops(run.floor,bossStep));
   byId('gold').textContent = profile.gold + run.gold - (run.banked ?? 0);
   byId('hud-tokens').textContent=(screen==='play'?(run.mercenary?.favors??0):profile.mercenary.favors)+'/1';
   byId('mats').textContent = run.mats;

@@ -1378,12 +1378,16 @@ console.log('Confirmed XP purchase and equipped state after reopening Riley’s'
 }
 {
   const p=readProfile({lastClass:'knight'});
-  for(const [floor,step] of [[1,1],[3,3],[6,6],[7,1]]){
+  for(const [floor,step] of [[1,1],[3,3],[4,4],[5,5],[6,6],[7,1]]){
     const r=startRun(108,'knight',p);
     r.floor=floor;
     saved={profile:p,run:snapshot(r)};
     const hud=await reload();
     assert.equal(hud['boss-bar'].style.height,step/6*100+'%');
+    const stops=hud['shop-stops'];
+    assert.deepEqual(stops.children.map(m=>m.style.top),['50%',5/6*100+'%']);
+    assert.deepEqual(stops.children.map(m=>m.dataset.passed),[String(step>3),String(step>5)]);
+    if(floor===7)assert.match(stops.dataset.hint,/9 and 11/);
     assert.equal(hud['boss-distance'].textContent,step===6?'HERE':'IN '+(6-step));
     assert.equal(hud['boss-progress'].parentElement.dataset.arena,String(step===6));
   }
