@@ -7,8 +7,8 @@ android {
         applicationId 'com.sunmorgus.hollowdice'
         minSdk 25
         targetSdk 34
-        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
-        versionName "1.0.$versionCode"
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName = "1.0.$versionCode"
     }
     sourceSets.main {
         assets.srcDir 'build/game/assets'
