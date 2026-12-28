@@ -984,9 +984,9 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #pack-list [data-restricted=true] {opacity:.55;filter:grayscale(.85)}
 
 #depth-label:not([hidden]){
-  margin-left:auto;max-width:44%;min-width:0;overflow-wrap:anywhere;
-  pointer-events:none;text-align:right;background:#0b0b18df;color:#f6d290;
-  padding:5px 9px;border-right:3px solid currentColor;line-height:1.24;
+  margin-right:auto;max-width:44%;min-width:0;overflow-wrap:anywhere;
+  pointer-events:none;text-align:left;background:#0b0b18df;color:#f6d290;
+  padding:5px 9px;border-left:3px solid currentColor;line-height:1.24;
   font-size:clamp(.68rem,2.8vw,.84rem)
 }
 #depth-state:not(:empty){display:block;color:#d5d1e3;font-size:.92em}
