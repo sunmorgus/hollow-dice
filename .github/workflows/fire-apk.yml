@@ -2,7 +2,7 @@ name: Build Fire APK
 on:
   push:
     branches: [main]
-    paths: ['dist/**', 'android/**', '.github/workflows/fire-apk.yml']
+    paths: ['dist/**', 'android/**', 'ios/App/App/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/fire-apk.yml']
   workflow_dispatch:
 permissions:
   contents: read

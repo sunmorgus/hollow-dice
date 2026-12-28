@@ -6,7 +6,7 @@ const out='build/game', assets=out+'/assets';
 await rm(out,{recursive:true,force:true});
 await mkdir(out+'/res/drawable-nodpi',{recursive:true});
 await cp('../dist',assets,{recursive:true});
-await copyFile(assets+'/icon-512.png',out+'/res/drawable-nodpi/hollow_dice.png');
+await copyFile('../ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png',out+'/res/drawable-nodpi/hollow_dice.png');
 
 async function edit(name,pattern,replacement) {
   const path=assets+'/'+name, before=await readFile(path,'utf8');
