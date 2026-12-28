@@ -130,6 +130,6 @@ jobs:
           else
             gh release create "$tag" "$ipa" \
               --title "Hollow Dice ${VERSION}" \
-              --notes "Android and iOS ${VERSION}. On Fire tablets, extract the Fire ZIP in Files and open the APK. Export your save before uninstalling an older build. On iOS, sign the IPA with iloader." \
+              --notes "Android and iOS ${VERSION}. On Fire tablets, download the .apk directly and open it in Files. The ZIP is an optional fallback. Export your save before uninstalling an older build. On iOS, sign the IPA with iloader." \
               --target "$GITHUB_SHA" || gh release upload "$tag" "$ipa" --clobber
           fi

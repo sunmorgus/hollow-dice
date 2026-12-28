@@ -28,7 +28,7 @@ jobs:
             run="$GITHUB_RUN_ID"
             if ! gh release view "$TAG" >/dev/null 2>&1; then
               gh release create "$TAG" --target "$GITHUB_SHA" --title "Hollow Dice ${TAG#v}" \
-                --notes "On Fire tablets, extract the Fire ZIP in Files and open the APK. Export your save before uninstalling an older build. The iOS IPA is attached when its build succeeds." \
+                --notes "On Fire tablets, download the .apk directly and open it in Files. The ZIP is an optional fallback. Export your save before uninstalling an older build. The iOS IPA is attached when its build succeeds." \
                 || gh release view "$TAG" >/dev/null
             fi
           else
@@ -44,11 +44,22 @@ jobs:
             [[ "$run" =~ ^[0-9]+$ ]]
             gh run download "$run" --name "HollowDice-Fire-$version"
             test -s "$apk"
-            gh release upload "$TAG" "$apk"
+            # Via can handle a regular attachment even when it fails to start an APK MIME download.
+            release_id=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .id)
+            curl --fail-with-body --silent --show-error \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@$apk" \
+              "https://uploads.github.com/repos/$GH_REPO/releases/$release_id/assets?name=$apk" \
+              -o upload.json
+            jq -e --arg name "$apk" '.name==$name and .state=="uploaded"' upload.json
+            cp "$apk" original.apk
           fi
           base="https://github.com/$GH_REPO/releases/download/$TAG"
           digest=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq ".assets[] | select(.name==\"$apk\") | .digest")
-          curl -fsSL --retry 3 "$base/$apk" -o "$apk"
+          curl -fsSL --retry 3 "$base/$apk" -o "$apk" -D headers.txt -w 'Download: %{http_code} %{content_type}\n'
+          grep -i '^content-disposition:' headers.txt | tail -1
+          if [[ -f original.apk ]]; then cmp original.apk "$apk"; fi
           echo "${digest#sha256:}  $apk" | sha256sum -c -
           unzip -tq "$apk"
           if ! grep -Fxq "$archive" <<< "$assets"; then

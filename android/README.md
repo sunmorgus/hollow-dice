@@ -1,6 +1,6 @@
 # Hollow Dice for Fire HD 8
 
-Download **HollowDice-Fire-1.0.N.zip** from [Releases](https://github.com/sunmorgus/hollow-dice/releases). The number matches the IPA. Extract it in Files and tap **HollowDice-1.0.N.apk**. For USB installation, run these commands from a folder containing just the extracted APK.
+Download **HollowDice-1.0.N.apk** directly from [Releases](https://github.com/sunmorgus/hollow-dice/releases) and open it in Files. If the browser cannot download APKs, extract the optional Fire ZIP in Files. For USB installation, run these commands from a folder containing just the APK.
 
 ```sh
 adb install -r HollowDice-*.apk
