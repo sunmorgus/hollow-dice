@@ -1,7 +1,9 @@
+import {specialize,cleanBook} from './necromancy.mjs?v=201';
+import {rolledCatalog,dropped,inherit,mods,modText} from './rolls.mjs?v=201';
 import {mercenaryConfig,refundMercenaryFavors} from './mercenary.mjs';
 import {expandGear,elements} from './equipment.mjs';
-import {defaultGambler} from './gambler.mjs?v=196';
-import {LOOT_DROP_TABLES} from './src/config/loot-drop-tables.mjs?v=196';
+import {defaultGambler} from './gambler.mjs?v=201';
+import {LOOT_DROP_TABLES} from './src/config/loot-drop-tables.mjs?v=201';
 import {equipmentProcs,maxEnhancement,RARITY_MULTIPLIERS,SALVAGE_VALUES,SCRAP_VALUES,tiers} from './src/config/rarity-multipliers.mjs';
 import {CORPSE_BLAST_DAMAGE} from './src/config/corpse-skills.mjs';
 export {equipmentProcs,maxEnhancement,tiers};
@@ -76,6 +78,7 @@ export function advancedUnlocked(owner,ranks,masterSkill) {
 export function trainMasterSkill(profile,owner) {
   if (!classes.includes(owner)) return false;
   const skill=profile.mastery[owner];
+  if(skill.book)return false;
   if (!masteryComplete(owner,skill.ranks) || advancedUnlocked(owner,skill.ranks,skill.masterSkill) || skill.xp<masterSkillCost) return false;
   skill.xp-=masterSkillCost;
   skill.masterSkill=true;
@@ -93,28 +96,32 @@ export function masteryGain(floor) {
 export function train(profile,owner,branch) {
   if (!classes.includes(owner) || ![0,1].includes(branch)) return false;
   const skill=profile.mastery[owner];
+  if(skill.book)return false;
   const cost=masteryCosts[skill.ranks[branch]];
   if (!cost || skill.xp<cost) return false;
   skill.xp-=cost;
   skill.ranks[branch]++;
   return true;
 }
-export function classBonuses(owner,loadout,levels,ranks,masterSkill) {
+export function classBonuses(owner,loadout,levels,ranks,masterSkill,book) {
   const perks=bonuses(loadout,levels);
+  if(owner==='necromancer'&&book)return specialize(perks,book);
   if (owner==='barbarian' && catalog[loadout?.Secondary]?.slot==='Weapon') perks.dual=1;
   masteryRanks(owner,ranks).forEach((rank,i)=>{
     const [,key,amount]=masteryPaths[owner][i];
+    if(rank)rank+=perks[i?"second":"first"]??0;
     if (rank) perks[key]=(perks[key]??0)+rank*amount;
   });
   if (advancedUnlocked(owner,ranks,masterSkill)) {
     if (owner==='druid') perks.bearForm=1;
     else perks.special=owner;
   }
+  else delete perks.master;
   return perks;
 }
 
 // Base equipment designs and their generated variants.
-export const catalog = {};
+export const catalog = rolledCatalog({});
 function item(id,slot,name,cost,description,bonus,owner = null) {
   catalog[id] = {id,slot,name,cost,description,bonus,owner};
 }
@@ -223,6 +230,7 @@ const traits = {
 const originals = Object.values(catalog);
 const increment = {tonic:2.5,health:3,defense:4,accuracy:2,minionHp:2,speed:3,minionSpeed:5,critChance:2,chestGold:3};
 function describe(key,value) {
+  if(Object.hasOwn(mods,key))return modText([key,value]);
   const unique={venom:'Poison · 2 damage per second for 3 ticks',
     freeze:'Freeze · stop non-boss enemies for 0.6s, once every 3s per target',
     ignite:'Fire · 3 extra damage on hit',blast:`Corpse Explosion · marked enemies explode on death for ${CORPSE_BLAST_DAMAGE} nearby damage; chains`};
@@ -308,6 +316,7 @@ export function enhance(profile,id) {
   profile.gold-=offer.gold;
   profile.scrap-=offer.scrap;
   profile.enhancements[catalog[id].base]=offer.level;
+  if(catalog[id].rolls&&!profile.tempered.includes(id))profile.tempered.push(id);
   return true;
 }
 
@@ -321,9 +330,9 @@ export function bonusSources(loadout,key,levels) {
 export function passiveBonuses(loadout,levels) {
   const totals = bonuses(loadout,levels);
   const stats = ['attack','speed','health','defense','accuracy','critChance','crit','piercing','multishot',
-    'minionSpeed','minionDamage','minionHp','dodgeWard','dodgeMend'];
+    'minionSpeed','minionDamage','minionHp','dodgeWard','dodgeMend',...Object.keys(mods).filter(k=>!['speed','critChance','crit','health','defense','piercing','first','second','master'].includes(k))];
   return [...stats.filter(key=>totals[key]).map(key=>({
-    text:describe(key,totals[key]),
+    text:describe(key,Math.abs(totals[key])).replace(/^\+/,totals[key]<0?"−":"+"),
     sources:bonusSources(loadout,key,levels).map(id=>gearDetails(catalog[id],levels).name)
   })),...Object.entries(loadout??{}).filter(([,id])=>catalog[id]?.bonus.weaponSurge).map(([slot,id])=>({
     text:describe('weaponSurge',catalog[id].bonus.weaponSurge)+' · '+(slot==='Secondary'?'Off-hand':'Weapon'),
@@ -424,7 +433,7 @@ function dropTier(roll,table) {
 }
 export function rollDrop(run,source,random) {
   const boss = source === 'boss';
-  if (!boss && source!=='champion' && random() >= LOOT_DROP_TABLES.sourceChance[source === 'chest' ? 'chest' : 'other']) return;
+  if (!boss && source!=='champion' && random() >= LOOT_DROP_TABLES.sourceChance[source === 'chest' ? 'chest' : 'other']*(1+(run.perks?.luck??0)/100)) return;
   const roll = random();
   const tier = dropTier(roll,LOOT_DROP_TABLES.tiers[source==='champion'?'champion':boss?'boss':'regular']);
   // Equal slot odds keep the larger weapon pool from drowning out off-hands.
@@ -433,8 +442,11 @@ export function rollDrop(run,source,random) {
   const pool=dropPools[Math.floor(pick)];
   const base=pool[Math.floor((pick%1)*pool.length)];
   const superDrop=LOOT_DROP_TABLES.superLegendary;
-  const id = boss && roll<(run.floor>superDrop.floor?superDrop.deep:superDrop.regular) ? supers[Math.floor(selection*supers.length)]
+  const design = boss && roll<(run.floor>superDrop.floor?superDrop.deep:superDrop.regular) ? supers[Math.floor(selection*supers.length)]
     : tier ? base.id+'-'+tier : base.id;
+  // Separate deterministic stream: affixes don't move combat or drop rolls.
+  let state=(run.seed^Math.imul(run.floor,2654435761)^Math.imul((run.drops?.length??0)+1,2246822519)^Math.floor(selection*4294967296))>>>0;
+  const id=dropped(catalog[design],()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296));
   (run.drops ??= []).push(id);
   run.dropNotice = {id,time:4};
 }
@@ -454,7 +466,9 @@ export const salvageValue = item => SALVAGE_VALUES[item.tier];
 export const scrapValue = item => SCRAP_VALUES[item.tier];
 // Shared gear can serve multiple classes. Two occupied hands need two copies.
 function protectedCopies(profile,id) {
-  return Math.max(Number(!!enhancementLevel(catalog[id],profile.enhancements)),
+  if(profile.locked?.includes(id))return profile.copies[id];
+  const enhanced=catalog[id].rolls?profile.tempered?.includes(id):!!enhancementLevel(catalog[id],profile.enhancements);
+  return Math.max(Number(!!enhanced),
     ...Object.values(profile.loadouts).map(set=>Object.values(set).filter(value=>value===id).length),Object.values(profile.mercenary?.loadout??{}).filter(value=>value===id).length);
 }
 export function canSalvage(profile,id) {
@@ -470,6 +484,7 @@ export function returnKarl(profile) {
 function removeCopy(profile,id) {
   if (--profile.copies[id]===0) {
     delete profile.copies[id];
+    profile.tempered=profile.tempered.filter(x=>x!==id);
     profile.owned=profile.owned.filter(key=>key!==id);
     if (id==='wayfarer-4') delete profile.canReturnKarl;
   }
@@ -566,13 +581,18 @@ export function forgeRank(profile) {
 export function forgeOffer(profile,id) {
   const item=catalog[id];
   if (!item || !profile.owned.includes(id)) return null;
+  if(profile.locked?.includes(id))return null;
+  const target=tier=>{
+    const base=catalog[item.base+'-'+tier];
+    return base&&catalog[inherit(item,base)];
+  };
   if (item.tier===4) {
-    const next=catalog[item.base+'-5'];
+    const next=target(5);
     if (next && !profile.copies[next.id]) return {next,level:5,scrap:2500,requiredEnhancement:maxEnhancement};
   }
   for (let tier=item.tier+1;tier<=3;tier++) {
-    const next=catalog[item.base+'-'+tier];
-    if (!profile.owned.includes(next.id)) return {next,level:tier+1};
+    const next=target(tier);
+    if (next&&!profile.owned.includes(next.id)) return {next,level:tier+1};
   }
   return null;
 }
@@ -589,6 +609,7 @@ export function forge(profile,owner,id) {
   if (!profile.copies[id]) return false;
   profile.gold-=next.cost;
   profile.scrap-=offer.scrap??0;
+  if(next.rolls&&profile.enhancements[catalog[id].base])profile.tempered.push(next.id);
   removeCopy(profile,id);
   profile.owned.push(next.id);
   profile.copies[next.id]=1;
@@ -715,7 +736,7 @@ export function shopOffers(profile,owner) {
 }
 
 export function fitsSlot(owner,item,slot) {
-  return !!item && (item.slot==='Weapon' ? (item.id==='karl-5' || item.owner===owner) : (!item.owner || item.owner===owner)) &&
+  return !!item && (item.slot==='Weapon' ? (item.base==='karl' || item.owner===owner) : (!item.owner || item.owner===owner)) &&
     (item.slot===slot || (owner==='barbarian' && slot==='Secondary' && item.slot==='Weapon'));
 }
 
@@ -820,8 +841,14 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const {xp,ranks,masterSkill}=saved?.mastery?.[owner]??{};
     mastery[owner]={xp:Number.isSafeInteger(xp) && xp>=0 ? xp : 0,ranks:masteryRanks(owner,ranks),masterSkill:advancedUnlocked(owner,ranks,masterSkill)};
   }
+  const nec=mastery.necromancer;
+  if(saved?.mastery?.necromancer?.book){
+    nec.book=cleanBook(saved.mastery.necromancer.book,nec.xp);
+    nec.ranks=[0,0];nec.masterSkill=false;
+  }
   const gambler=defaultGambler(saved);
   const profile = {version:3,training:petProgress(saved?.training),mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts,gambler};
+  for(const key of ["locked","tempered"]) profile[key]=[...new Set(Array.isArray(saved?.[key])?saved[key]:[])].filter(id=>copies[id]>0&&Object.hasOwn(copies,id));
   profile.mercenary=mercenaryConfig(saved?.mercenary,catalog,owned,copies);
   // The old claim flag was also set for legitimate owners. Never delete on load.
   if (copies['wayfarer-4'] && (saved?.karlLegendaryGiftClaimed===true || saved?.canReturnKarl===true)) {

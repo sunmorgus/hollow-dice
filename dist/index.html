@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=196">
+  <link rel="stylesheet" href="style.css?v=202">
 </head>
 <body>
   <main class="game">
@@ -31,8 +31,8 @@
     <div class="hud" aria-label="Dungeon statistics">
       <div class="hud-vitals">
         <div class="stat life"><span>HP</span><strong id="health">40 / 40</strong><div class="meter"><i id="health-bar"></i></div></div>
-        <div class="stat defense"><span>SHIELD</span><strong id="defense">0 / 0</strong><div class="meter"><i id="defense-bar"></i></div></div>
-        <div class="stat boss-progress"><span>BOSS</span><strong id="boss-distance">IN 5</strong><div id="boss-progress" class="meter" role="progressbar" aria-label="Progress to boss" aria-valuemin="0"><i id="boss-bar"></i></div></div>
+        <div class="stat defense"><span class="shield-word">SHIELD</span><span class="shield-short" aria-label="Shield">DEF</span><strong id="defense">0 / 0</strong><div class="meter"><i id="defense-bar"></i></div></div>
+        <div class="stat mastery-meter"><span>XP</span><strong id="xp-count">0/10</strong><div id="xp-progress" class="meter" role="progressbar" aria-label="Class mastery XP including this run" aria-valuemin="0"><i id="xp-bar"></i></div></div>
       </div>
       <div class="hud-resources">
         <div class="hud-counter gold-counter"><span>Gold</span><strong id="gold">0</strong></div>
@@ -46,6 +46,15 @@
       <canvas id="scene" width="520" height="420" role="img" aria-label="Top-down map following the hero through the dungeon"></canvas>
       <div class="dungeon-top">
         <div id="depth-label" hidden><strong id="depth-name"></strong><span id="depth-state"></span></div>
+        <div class="boss-progress">
+          <div id="boss-progress" role="progressbar" aria-label="Descent to boss" aria-valuemin="0" aria-orientation="vertical"><i id="boss-bar"></i></div>
+          <div class="boss-destination">
+            <svg viewBox="0 0 13 12" width="16" height="15" aria-hidden="true" shape-rendering="crispEdges">
+              <path fill="currentColor" fill-rule="evenodd" d="M3 0h7v1h2v2h1v5h-1v1h-2v3H9v-2H8v2H5v-2H4v2H3V9H1V8H0V3h1V1h2z M2 4v3h3V5H4V4z M8 5v2h3V4H9v1z M6 7v2h1V7z"/>
+            </svg>
+            <strong id="boss-distance">IN 5</strong>
+          </div>
+        </div>
       </div>
       <div class="dungeon-controls">
         <div class="dungeon-notices">
@@ -123,7 +132,7 @@
         <label class="salvage-tier" for="menu-salvage-tier">Salvage up to
           <select id="menu-salvage-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
         </label>
-        <small>Protects equipped and enhanced last copies. Never Legendary.</small>
+        <small>Protects locked gear and equipped or directly enhanced last copies. Never Legendary.</small>
       </section>
       <button type="button" class="quiet" id="run-backup" aria-haspopup="dialog">Save backups</button>
       <button id="help" class="quiet" aria-haspopup="dialog">How to play</button>
@@ -134,7 +143,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 195</small>
+    <small class="build-version">Web · 201</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -149,6 +158,7 @@
   <dialog id="whats-new" aria-labelledby="news-title">
     <h2 id="news-title">What’s New</h2>
     <div class="news-actions">
+      <button type="button" id="news-gear" class="quiet" aria-haspopup="dialog" aria-controls="gear-intro">Same axe, different rolls</button>
       <button type="button" id="news-nathan" class="quiet" aria-haspopup="dialog" aria-controls="nathan-intro">Nathan the merc with a mouth</button>
       <button type="button" id="news-druid" class="quiet" aria-haspopup="dialog" aria-controls="druid-intro">The Druid awakens</button>
       <button type="button" id="news-bosses" class="quiet" aria-haspopup="dialog" aria-controls="boss-intro">Ten bosses await</button>
@@ -202,6 +212,23 @@
       <button class="primary" autofocus>Let's fucking go!</button>
     </form>
   </dialog>
+  <dialog id="gear-intro" aria-labelledby="gear-head" aria-describedby="gear-quote">
+    <form method="dialog">
+      <header>
+        <img src="aiden.webp" width="72" height="72" alt="">
+        <div><strong>Aiden’s Forge</strong><h2 id="gear-head">Same axe, different rolls</h2></div>
+      </header>
+      <p id="gear-quote">“I made both of these. One swings faster. The other steals a little life. Depends how often you get hit.”</p>
+      <div class="axe-pair" aria-label="Example Bloodied Axe rolls">
+        <div id="gear-fast"><span>Bloodied Axe</span><b>of Frenzy</b><small>+12% attack speed</small></div>
+        <div id="gear-leech"><span>Bloodied Axe</span><b>of the Vampire</b><small>+5% life steal</small></div>
+      </div>
+      <p>Uncommon through Legendary drops now roll random bonuses. Gear can even boost skills you’ve learned at Riley’s.</p>
+      <p><strong>Try Aiden’s Forge → Enhance</strong> to add a bonus, reroll one stat or socket a gem. Your old gear keeps its +levels.</p>
+      <p class="lock-tip"><strong>★ Lock</strong> a favorite in Gear Details to keep it safe from Auto Salvage.</p>
+      <button class="primary" autofocus>Got it, Aiden!</button>
+    </form>
+  </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog">
       <h2 id="guide-title">How to play</h2>
@@ -221,13 +248,16 @@
       <p>Automation settings are in Menu and Camp. Auto Roll handles dice; Auto Shop buys dungeon workshop boosts with run materials; Auto Replay restarts after defeat with the same class, gear and pet. Nathan’s automatic hiring attempts cost 10 gold each. Auto Salvage converts all eligible gear up to your selected rarity to gold and scrap when a run ends with rewards. Common is the default; Epic is the highest option. Legendary gear and the last copy of any equipped or enhanced item are protected. Turn off any option independently. Tap Stop Auto Shop or Stop Auto Replay during its countdown to take over. Other automation never spends camp gold or scrap.</p>
       <p>Gravecallers automatically roll for each revival and need 4–6 to succeed. On a phase change, roll 1 for a full hit and stun, 2 for a full hit, 3 or 4 to block 25% or 50%, 5 to dodge or 6 to counter and break armor. On the first boss spell, Auto roll picks one of two tactics at random, skips Mend at full HP, rolls the die and continues combat. Turn it off to pause, choose a tactic and roll yourself. A 1 backfires and costs HP, a 2 has no effect, and 3–6 activate the tactic.</p>
       <p>The Amazon’s Storm Recurve can fire a second arrow at another enemy in range. Multishot rolls accuracy and damage separately for each arrow. Both arrows share one Burn charge.</p>
-      <p>Each first kill in a room has a 25% chance to drop a corpse, up to one per room. Turn Auto roll off to pause and roll for your skill. A 4–6 activates it. Shout grants the Barbarian +3 attack for the next five swings, including misses. The Amazon’s Burn adds five fire arrows with +3 attack each. Each shot uses one, even on a miss. The Necromancer raises a 3 HP minion that stays until slain. Another successful Raise restores its health. With an Uncommon or better Pact Seal, entering a boss floor raises a minion or fully heals the one you have. The Druid’s Howl grants 5 shield. Max both Druid mastery paths and spend 10 XP to unlock Bear Form: successful Howl rolls transform the hero into a melee bear for 8 seconds, with +5 attack and 25% damage reduction. Max both paths on any hero and spend 10 XP to unlock an advanced skill. Successful corpse rolls charge Holy Handgrenade, Decoy, Whirlwind or Poison Nova; they activate automatically during combat. Enemy rolls are always automatic.</p>
+      <p>Each first kill in a room has a 25% chance to drop a corpse, up to one per room. Turn Auto roll off to pause and roll for your skill. A 4–6 activates it. Shout grants the Barbarian +3 attack for the next five swings, including misses. The Amazon’s Burn adds five fire arrows with +3 attack each. Each shot uses one, even on a miss. The Necromancer raises a 3 HP minion that stays until slain. Another successful Raise restores its health. With an Uncommon or better Pact Seal, entering a boss floor raises a minion or fully heals the one you have. The Druid’s Howl grants 5 shield. Max both Druid mastery paths and spend 10 XP to unlock Bear Form: successful Howl rolls transform the hero into a melee bear for 8 seconds, with +5 attack and 25% damage reduction. Knights, Amazons and Barbarians can max both paths and spend 10 XP to unlock Holy Handgrenade, Decoy or Whirlwind. Successful corpse rolls charge those skills for automatic use in combat. Enemy rolls are always automatic.</p>
+      <p>Necromancers start with one skill point at Riley’s. Earn the next points at 10, 30, 60 and 100 lifetime mastery XP. Each further point costs 10 XP more than the last, up to 45 points. XP spent on ultimates still counts. Tap a skill to inspect it, then train. One rank opens the next skill. Train both skills directly above the ultimate to rank 1, then spend 10 XP to unlock it. Respec returns ultimate XP and lets you redistribute the points earned under the current rules. Successful corpse rolls charge your chosen ultimate. Select when to cast it at Riley’s.</p>
       <p>Tap a hero around the campfire to select your class before a run. Visit Cole at Cole's Kennel to chat and choose a pet. Change class directly in camp. Open the hero’s tent to equip gear or salvage items. Spend class XP in Riley's Skill Mastery. Each floor cleared from 10 onward earns 1 XP on defeat. Visit Aiden’s forge to buy, enhance, upgrade or salvage gear. Tap Aiden’s portrait to chat. Train your active pet at Cole’s Kennel. Teach rank 1 for free, then train at 12 and 36 pet XP. Each cleared floor awards 1 XP on defeat. Ending a run early keeps pet XP through the last defeated boss. Trained pets start ready and automatically use their skills when enemies are in range. Cooldowns carry across floors, pause in menus and follow game speed. Thteve and Hummer scatter nearby enemies except bosses. Thteve adds shield and Hummer finds gold. Lord Gary poisons up to two enemies per cast for three hits each. If only one is present he can use the second dose later on that floor, provided enough time remains before the next cast. Natalie crafts one-use potions at the greenhouse. Rarely, a dungeon chest also contains one of her potions. Every chest earns Moonmint; boss-floor chests earn Emberroot. Mellow Haze heals 30% max HP when HP reaches 50% or below. Amber Ward adds 25% max HP shield when shield is depleted. Munchie Mix heals 15% and adds +10% base attack for five swings at or below 65% HP. Tap a potion on the bottom belt to use it manually, or enable Auto Potions in the menu. Unused potions return to camp; on an abandoned run, unsecured potion finds since the last boss are lost. Crafted potions are separate from chest tonics. Purchases equip immediately and stay in your stash. Each class remembers its own gear. Shared pieces can be worn by all five classes at once. Gold and gear are saved in this browser.</p>
       <p>First kills have a 2% gear chance and chests have 6%. Bosses always drop Rare or better. “Picked up” marks new loot. “Gear effect” shows when an item triggers. Check Gear for passive bonuses and this run’s finds. Gear goes to your shared inventory when the run ends.</p>
       <p>Equip a secondary item alongside your main weapon. Knight shields reduce incoming hits by 20% or 34% at Legendary and above, rounded to whole damage. Barbarians can equip any usable weapon in either hand. Tap 2nd to choose the off-hand weapon. It adds a second strike worth 35% of a successful hit. Using the same weapon twice takes two copies. Off-hand weapons grant full base stats and half the enhancement bonuses. Amazon quivers, Necromancer tomes and Druid focuses add stats and an effect on hit. Poison refreshes for three ticks, freeze briefly stops non-boss enemies, fire adds damage, and Corpse Explosion marks enemies to explode on death for 6 damage to nearby foes. The blast marks survivors and kills can chain. Weapons are class-specific except for K.A.R.L., which every hero can equip. All heroes can find every weapon. Weapon hits can trigger a temporary attack surge; successful dodges can trigger shield from chest gear or healing from rings. The chance increases with rarity. Dimmed items belong to another class. Tap 2nd to filter secondary gear.</p>
       <p>In the hero’s tent, tap a slot to see gear your class can use. E marks equipped pieces. Tap All to see the shared inventory. Sort by rarity or salvage Commons for 15 gold each. A slot filter limits bulk salvage to that slot. Salvage protects every equipped copy. Aiden offers two items per slot (four interchangeable weapons for Barbarians), from Common to Epic. Stock changes after each run. Legendary gear only drops in the dungeon. </p>
       <p>Each boss has a 1 in 1,000 chance (3 in 1,000 in Nightmare) to drop a Super Legendary. K.A.R.L. only drops this way. At forge rank 5, select a compatible +10 Legendary under Upgrade to see its Super Legendary form. Forging consumes one copy, 100,000 gold and 2,500 scrap. Success is guaranteed.</p>
       <p>After defeat you keep your gold and drops, and Aiden earns 1 forge XP per cleared floor. Each defeated boss secures your cumulative gold, gear and forge/mastery XP. End run forfeits only the rewards since the last boss checkpoint; all rewards are lost if you have not defeated a boss. All classes share the forge. A gold chevron marks upgrades you can afford now. At 10, 30 and 65 XP, tap Upgrade at Aiden’s forge and select an item to forge an Uncommon, Rare or Epic version for gold. Upgrade consumes one original and keeps the new version equipped on every class that wore it. Unequipped gear stays in inventory. At 30 XP every slot has a Rare or better offer. At 120 XP each slot has an Epic.</p>
+      <p><strong>Rolled gear</strong> · Uncommon drops get one random stat, Rare two, Epic and Legendary three. Each distinct roll has its own tile. Star a favorite to protect it from salvage. Auto Salvage still uses your rarity limit.</p>
+      <p>At Aiden’s, choose Enhance to add a stat, reroll one or socket a gem. Temper levels are shared by design. Customized chests gain a weight class. Light favors speed and dodge, medium grants shield, heavy trades speed for extra shield. Riley must teach a skill before gear can boost it.</p>
       <p>At Aiden’s forge, select Enhance to spend gold and scrap. All rarities go to +10. Higher rarities get more from each level. Forging preserves your enhancement and recalculates its bonuses. Extra bonuses unlock at +3, +6 and +10. Each upgrade applies to every rarity of that item across classes and keeps your current loadout. Scrap stays in camp between runs.</p>
       <p>Salvage unwanted gear at Aiden’s forge or in the hero’s tent for gold and scrap. Common gear yields 1 scrap, Uncommon 2, Rare 4, Epic 7 and Legendary 12. Aiden protects your last copy of equipped or enhanced gear. In the forge’s Salvage tab, choose a rarity up to Epic to salvage eligible gear in bulk. Legendary and Super Legendary gear are excluded from bulk salvage.</p>
       <p>Every chest contains 1 material. Workshops open after floors 3 and 5, then 9 and 11, repeating every six floors. Auto Shop favors attack and accuracy midway, with emergency healing at half HP or less. Before each boss it favors healing when hurt and shields at full HP. Unspent materials carry over during the run.</p>
@@ -404,7 +434,7 @@
           <div><strong id="skill-owner"></strong><div id="skill-xp" aria-live="polite"></div></div>
         </div>
         <div id="skill-paths"></div>
-        <p>Clear floor 10 and beyond for 1 XP per floor. Defeat banks all XP for this class. Ending a run banks XP through the last defeated boss. Mastery ranks cost 10, 25 and 50 XP; unlock the master skill for another 10 XP once both branches are maxed. Both paths are permanent.</p>
+        <p id="skill-help">Clear floor 10 and beyond for 1 XP per floor. Defeat banks all XP for this class. Ending a run banks XP through the last defeated boss. Mastery ranks cost 10, 25 and 50 XP; unlock the master skill for another 10 XP once both branches are maxed. Both paths are permanent.</p>
       </div>
       <div id="kennel-room" hidden>
         <section class="cole-card" aria-label="Chat with Cole">
@@ -565,12 +595,12 @@
       <label class="salvage-tier" for="camp-salvage-tier">Salvage up to
         <select id="camp-salvage-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
       </label>
-      <small>Protects equipped and enhanced last copies. Never Legendary.</small>
+      <small>Protects locked gear and equipped or directly enhanced last copies. Never Legendary.</small>
     </section>
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 195</small>
+    <small class="build-version">Web · 201</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -638,6 +668,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=196"></script>
+  <script type="module" src="ui.mjs?v=202-awake"></script>
 </body>
 </html>

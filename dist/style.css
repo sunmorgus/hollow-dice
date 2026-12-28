@@ -155,10 +155,6 @@ button:disabled {opacity:.48;cursor:default}
 .defense strong {color:#a3cde4}
 .defense .meter {border-color:#668aa0}
 .defense .meter i {background:linear-gradient(#a3cde4 0 38%,#547d99 38%)}
-.boss-progress strong {color:#e9b98a}
-.boss-progress .meter {border-color:#8c6a5c}
-.boss-progress .meter i {background:linear-gradient(#ecc289 0 38%,#af744d 38%)}
-.boss-progress[data-arena="true"] strong {color:#ffa992}
 .enemies strong {color:#f2a389}
 .meter {
   height:7px;
@@ -482,7 +478,16 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .dungeon-notices {display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-width:0;pointer-events:none}
 .dungeon-notices:not(:has(> :not([hidden]))) {display:none}
 .auto-roll[aria-pressed="false"] {border-color:var(--gold);color:var(--gold)}
-.dungeon-top {position:absolute;top:9px;left:9px;right:9px;display:flex;align-items:flex-start;gap:6px;pointer-events:none}
+.dungeon-top {position:absolute;top:9px;left:9px;right:9px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none}
+#depth-label[hidden]+.boss-progress {display:none}
+.boss-progress {--rim:#956e47;--light:#ffda90;--fill:#d38c41;display:flex;flex-direction:column;align-items:flex-end;color:var(--light)}
+#boss-progress {position:relative;width:12px;height:clamp(60px,12dvh,108px);margin-right:5px;background:#12121cef;border:2px solid var(--rim);box-shadow:0 0 0 1px #080b10}
+#boss-bar {display:block;width:100%;height:0;background:linear-gradient(90deg,var(--light) 0 32%,var(--fill) 32%);box-shadow:inset 0 -2px var(--light)}
+#boss-progress::after {content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent calc(100% - 2px),#14141d calc(100% - 2px)) 0 0/100% calc(100% / var(--floors,6))}
+.boss-destination {display:flex;flex-direction:row-reverse;align-items:center;gap:5px;background:#0c0c16eb;border:1px solid var(--rim);padding:3px 3px 3px 6px;font-size:clamp(.68rem,2.9vw,.8rem);line-height:1}
+.boss-progress[data-arena=true] {--rim:#ae564b;--light:#ffad91;--fill:#d35441}
+@media(max-height:540px){#boss-progress{height:48px}}
+
 #skill-banner:not([hidden]) {
   display:flex;align-items:center;gap:8px;pointer-events:none;
   width:max-content;max-width:100%;padding:6px 10px;min-width:0;overflow-wrap:anywhere;
@@ -1377,9 +1382,6 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .hud .stat .meter{grid-column:1/-1;height:7px;box-shadow:0 1px #090e15;background:#0b1017;border:1px solid #47564e}
 .hud .life strong{color:#eeaaa1}
 .hud .defense strong{color:#a3cde4}
-.hud .boss-progress strong{color:#e9b98a}
-.hud .boss-progress[data-arena=true]{background:linear-gradient(#73534b 0 2px,#35232a 2px,#211c24)}
-.hud .boss-progress[data-arena=true] strong{color:#ffae92}
 .hud-resources{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr));gap:1px;background:#10191d;border-bottom:2px solid #526c61}
 .hud-counter{display:flex;align-items:baseline;justify-content:center;gap:6px;min-width:0;padding:3px 5px;background:#1b2529;font-size:.72rem;line-height:1.2}
 .hud-counter span{color:#adbbb6;text-transform:uppercase;white-space:nowrap}
@@ -1427,3 +1429,63 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 .nathan-intro-rules li{padding:7px 8px;margin:3px 0;background:#152027;border-left:2px solid #526f60}
 #nathan-intro strong,#nathan-intro b{color:var(--gold)}
 #nathan-intro button{width:100%;margin-top:5px}
+
+#stock .item-tile i {position:absolute;top:0;right:0;font:inherit;font-size:.68rem;color:#9ce5ff;background:#131321ed;padding:1px 3px}
+.forge-rolls {display:grid;gap:6px;background:#191824;padding:8px;border:1px solid #65536b}
+.forge-rolls>div {display:flex;justify-content:space-between;gap:6px;align-items:center}
+.forge-rolls strong {color:var(--gold)}
+.forge-rolls button {min-height:44px;white-space:normal;font-size:.8rem;padding:5px 8px}
+.forge-rolls button[aria-pressed=true] {color:#ffe18a;border-color:#cb9349}
+#item-detail .forge-rolls small {line-height:1.4;color:#c9c3d4}
+
+#gear-intro {width:min(416px,calc(var(--safe-width) - 24px));line-height:1.35;font-size:clamp(.87rem,3.8vw,1rem)}
+#gear-intro header {display:flex;align-items:center;gap:12px;text-align:left}
+#gear-intro img {width:clamp(56px,17vw,72px);height:auto;image-rendering:pixelated;border:2px solid #bd8d54;clip-path:var(--cut)}
+#gear-intro strong {color:var(--gold)}
+#gear-intro header strong {font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+#gear-intro h2 {margin:3px 0 0;font-size:clamp(1.13rem,5vw,1.46rem);line-height:1.1}
+#gear-intro p {text-align:left}
+#gear-quote {color:#f1d5a4}
+.axe-pair {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.axe-pair>div {display:grid;justify-items:center;align-content:start;background:#152724;border:2px solid #50815f;padding:6px 2px 9px;clip-path:var(--cut);text-align:center;font-size:.86rem}
+.axe-pair canvas {width:48px;height:48px;image-rendering:pixelated}
+.axe-pair b {color:#83e0a2}
+.axe-pair small {color:#ffe1a1;font-size:.79rem;margin-top:5px}
+#gear-intro .lock-tip {background:#292126;border-left:3px solid #bd8d54;padding:7px 9px}
+#gear-intro button {width:100%;min-height:44px}
+@media(max-height:640px){#gear-intro {font-size:.83rem}#gear-intro p{margin:6px 0}.axe-pair canvas{width:32px;height:32px}}
+
+#skill-paths.grimoire {display:flex;flex-direction:column;gap:9px;line-height:1.25;text-align:center}
+#skill-xp small,.grimoire button small {display:block;margin-top:3px}
+.grimoire .schools,.grimoire .branches {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grimoire .branches {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+#skill-paths.grimoire button {margin:0;min-width:0;white-space:normal;min-height:44px;font-size:.88rem;padding:6px 2px}
+.grimoire .schools button {color:var(--school)}
+.grimoire .branches button {position:relative;overflow:visible;clip-path:none}
+.grimoire .branches button:is(:first-child,:last-child){grid-column:1/-1;width:78%;justify-self:center;color:var(--school)}
+.grimoire .branches button:nth-child(n+2):nth-child(-n+5):before,
+.grimoire .branches button:nth-child(n+4):nth-child(-n+5):after {content:'';position:absolute;height:14px;bottom:100%;left:50%;border-left:2px solid var(--school);opacity:.7}
+.grimoire .branches button:nth-child(n+4):nth-child(-n+5):after {top:100%}
+#skill-paths.grimoire button[aria-pressed=true],#skill-paths.grimoire section {border-color:var(--school);background:#222135}
+#skill-paths.grimoire button[aria-pressed=true] {box-shadow:inset 0 -3px var(--school)}
+.grimoire button[data-locked=true] {color:#b3abba}
+#skill-paths.grimoire section {text-align:left;font-size:.94rem}
+.grimoire label {display:grid;gap:6px;color:var(--gold)}
+.grimoire select {width:100%;padding:8px;min-height:44px;color:#fff;background:#1d2030;border:2px solid #69577d;font:inherit}
+#skill-xp progress {display:block;margin-top:5px;width:100%;height:8px;accent-color:#9fe5ad}
+
+.hud .mastery-meter strong {color:#d8bcff}
+.hud .mastery-meter .meter {border-color:#715884}
+#xp-bar {background:linear-gradient(#dfbeff 0 38%,#9569d5 38%)}
+.hud .stat strong[data-long=true] {font-size:.72rem}
+@media(max-width:600px){
+  .hud .stat {padding-inline:3px;column-gap:2px}
+  .hud .stat strong {font-size:clamp(10px,2.9vw,14px);word-spacing:-.22em}
+  .hud .stat strong[data-long=true] {font-size:clamp(9px,2.4vw,12px)}
+  .hud .stat span {font-size:clamp(9px,2.4vw,11px)}
+}
+.shield-short {display:none}
+@media(max-width:399px){
+  .shield-word {display:none}
+  .shield-short {display:inline}
+}

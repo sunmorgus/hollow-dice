@@ -50,12 +50,15 @@ jobs:
           fi
           apksigner sign --ks "$key" --ks-pass env:FIRE_PASSWORD --out "$apk" android/build/outputs/apk/release/*-unsigned.apk
           apksigner verify --verbose "$apk"
-          for asset in index.html ui.mjs game.mjs fire.js hollow-pixel.woff; do
+          for asset in index.html ui.mjs game.mjs necromancy.mjs rolls.mjs fire.js hollow-pixel.woff; do
             unzip -p "$apk" "assets/$asset" > /dev/null
           done
           aapt dump badging "$apk" | grep "launchable-activity: name='com.sunmorgus.hollowdice.GameActivity'"
           aapt dump badging "$apk" | grep -F "versionName='$VERSION'"
           unzip -p "$apk" assets/index.html | grep -F "v$VERSION<"
+          unzip -p "$apk" assets/index.html | grep -F 'id="xp-progress"'
+          unzip -p "$apk" assets/index.html | grep -F 'id="boss-progress"' | grep -F 'aria-orientation="vertical"'
+          unzip -p "$apk" assets/ui.mjs | grep -F "byId('boss-bar').style.height"
       - uses: actions/upload-artifact@v4
         with:
           name: HollowDice-Fire-${{ env.VERSION }}

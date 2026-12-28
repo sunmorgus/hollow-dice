@@ -17,11 +17,12 @@ function element() {
     replaceChildren(...nodes){this.children=nodes},
     addEventListener(name,fn){this[name+'Handler']=fn},
     click(){this.clickHandler({preventDefault:noop})},
-    scrollIntoView:noop,focus:noop,setAttribute:noop,querySelectorAll:()=>[],getContext:()=>context,
+    scrollIntoView:noop,focus:noop,setAttribute:noop,querySelector:()=>null,querySelectorAll:()=>[],getContext:()=>context,
     showModal(){this.open=true},close(){this.open=false}
   };
 }
 let saved, version=0;
+const gearKey='hollow-dice-rolled-gear-v1';let gearSeen=null;
 let introSeen=null,druidSeen=null,nathanSeen=null;
 const introKey='hollow-dice-boss-intro-v1';
 const druidKey='hollow-dice-druid-intro-v1';
@@ -29,9 +30,9 @@ const nathanKey='hollow-dice-nathan-intro-v1';
 const gameKey='hollow-dice-auto-v1';
 let recoverySaved=null;
 globalThis.localStorage={
-  getItem:k=>k===introKey?introSeen:k===druidKey?druidSeen:k===nathanKey?nathanSeen:k===gameKey?JSON.stringify(saved):k===gameKey+'-recovery'?recoverySaved:null,
-  setItem:(k,data)=>{if(k===introKey)introSeen=data;else if(k===druidKey)druidSeen=data;else if(k===nathanKey)nathanSeen=data;else if(k===gameKey+'-recovery')recoverySaved=data;else if(k===gameKey)saved=JSON.parse(data)},
-  removeItem:k=>{if(k===introKey)introSeen=null;else if(k===druidKey)druidSeen=null;else if(k===nathanKey)nathanSeen=null;else if(k===gameKey+'-recovery')recoverySaved=null;else if(k===gameKey)saved=null}
+  getItem:k=>k===gearKey?gearSeen:k===introKey?introSeen:k===druidKey?druidSeen:k===nathanKey?nathanSeen:k===gameKey?JSON.stringify(saved):k===gameKey+'-recovery'?recoverySaved:null,
+  setItem:(k,data)=>{if(k===gearKey)gearSeen=data;else if(k===introKey)introSeen=data;else if(k===druidKey)druidSeen=data;else if(k===nathanKey)nathanSeen=data;else if(k===gameKey+'-recovery')recoverySaved=data;else if(k===gameKey)saved=JSON.parse(data)},
+  removeItem:k=>{if(k===gearKey)gearSeen=null;else if(k===introKey)introSeen=null;else if(k===druidKey)druidSeen=null;else if(k===nathanKey)nathanSeen=null;else if(k===gameKey+'-recovery')recoverySaved=null;else if(k===gameKey)saved=null}
 };
 globalThis.ResizeObserver=class {observe(){}};
 globalThis.requestAnimationFrame=()=>1;
@@ -72,6 +73,7 @@ assert.equal(nathanSeen,null);
 ui=await reload();
 assert(!ui['boss-intro'].open && !ui['druid-intro'].open && ui['nathan-intro'].open);
 ui['nathan-intro'].close();ui['nathan-intro'].closeHandler();
+assert(ui['gear-intro'].open);ui['gear-intro'].close();ui['gear-intro'].closeHandler();assert.equal(gearSeen,'1');
 assert.equal(nathanSeen,'1');
 assert(ui['game-menu'].open);
 ui=await reload();
@@ -792,7 +794,7 @@ assert.equal(saved.classBests.amazon,27);
 console.log('Region locks, class switching, prepared stats and entry passed');
 
 saved={profile:readProfile({lastClass:'knight',gold:444}),camp:true,autoRoll:false,autoShop:true,autoReplay:true,autoSalvage:true,best:50,bestClass:'knight'};
-introSeen=druidSeen=nathanSeen='1';
+introSeen=druidSeen=nathanSeen=gearSeen='1';
 recoverySaved='recovery-backup';
 ui=await reload();
 ui['camp-menu-button'].click();
@@ -817,7 +819,7 @@ const manualProfile=readProfile({lastClass:'knight'});
 const manualRun=startRun(78,'knight',manualProfile,1,{mend:1,ward:2,munchie:1});
 manualRun.hp=25;
 saved={profile:manualProfile,run:snapshot(manualRun),autoRoll:true,autoShop:false,autoReplay:false,autoPotion:false};
-introSeen=druidSeen=nathanSeen='1';
+introSeen=druidSeen=nathanSeen=gearSeen='1';
 ui=await reload();
 assert(!ui['potion-belt'].hidden);
 assert.equal(ui['potion-count-ward'].textContent,'2');
@@ -1339,3 +1341,51 @@ saved={profile:petUntrained,run:snapshot(startRun(789,'knight',petUntrained)),au
 assert.equal(ui['pet-hud-status'].textContent,'—');assert(!ui['pet-timer'].hidden);
 saved={profile:petUntrained,camp:true,run:null};ui=await reload();assert(ui['pet-timer'].hidden);
 console.log('Pet HUD portrait, cooldown, ready, untrained and camp visibility passed.');
+{
+introSeen=druidSeen=nathanSeen=gearSeen='1';
+saved={camp:true,profile:readProfile({lastClass:'necromancer',gold:100,mastery:{necromancer:{xp:100}}})};
+let ui=await reload();
+ui['visit-skills'].click();
+let tree=()=>ui['skill-paths'].children[1],action=()=>ui['skill-paths'].children[2].lastChild;
+for(let i=0;i<5;i++){
+ tree().children[5].onclick();assert(action().disabled);
+ tree().children[i].onclick();assert(!action().disabled);action().onclick();
+}
+tree().children[5].onclick();
+assert(!action().disabled);assert.match(action().textContent,/10 XP/);action().onclick();
+assert.equal(saved.profile.mastery.necromancer.xp,90);
+ui=await reload();ui['visit-skills'].click();
+tree().children[5].onclick();assert.match(action().textContent,/Equipped/);
+console.log('Confirmed XP purchase and equipped state after reopening Riley’s');
+}
+{
+ const p=readProfile({lastClass:'necromancer',mastery:{necromancer:{xp:192}}});
+ const r=startRun(881,'necromancer',p);
+ r.floor=15;
+ saved={profile:p,run:snapshot(r)};
+ let ui=await reload();
+ assert.equal(ui['xp-count'].textContent,'47/60');
+ assert.match(ui['xp-progress'].title,/\+5 XP this run/);
+ assert.equal(ui['xp-bar'].style.width,47/60*100+'%');
+ r.phase='lost';r.floor=30;
+ saved={profile:p,run:snapshot(r)};
+ ui=await reload();
+ assert.equal(ui['xp-count'].textContent,'2/70');
+ assert(ui['overlay-copy'].children.includes('+1 skill point at Riley’s'));
+ ui=await reload();
+ assert.equal(ui['xp-count'].textContent,'2/70');
+ console.log('Mastery HUD provisional XP, level-up and banked XP on reload passed');
+}
+{
+  const p=readProfile({lastClass:'knight'});
+  for(const [floor,step] of [[1,1],[3,3],[6,6],[7,1]]){
+    const r=startRun(108,'knight',p);
+    r.floor=floor;
+    saved={profile:p,run:snapshot(r)};
+    const hud=await reload();
+    assert.equal(hud['boss-bar'].style.height,step/6*100+'%');
+    assert.equal(hud['boss-distance'].textContent,step===6?'HERE':'IN '+(6-step));
+    assert.equal(hud['boss-progress'].parentElement.dataset.arena,String(step===6));
+  }
+  console.log('Vertical boss meter, boss floor and cycle reset passed');
+}

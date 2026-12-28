@@ -1,5 +1,6 @@
-import {fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=196';
-import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=196';
+import {cleanBook} from './necromancy.mjs?v=201';
+import {classBonuses,fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=201';
+import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=201';
 
 export const sizeLimit=2*1024*1024;
 const format='hollow-dice', version=1;
@@ -36,6 +37,9 @@ function validate(data) {
   // Backups exported before kennel training have no pet XP.
   if (p.training===undefined) p.training=petProgress();
   const normalized=readProfile(p);
+  const oldBook=p.mastery?.necromancer?.book;
+  if(oldBook&&oldBook.unlocks===undefined)oldBook.unlocks=normalized.mastery.necromancer.book.unlocks;
+  p.locked??=[];p.tempered??=[];
   // The Gambler's Tent was added after version-3 backups shipped.
   if (p.gambler===undefined) p.gambler=normalized.gambler;
   else if (p.gambler?.phase==='active') {
@@ -72,8 +76,12 @@ function validate(data) {
   }
   check(!data.camp && hero(r.classId) && count(r.floor) && r.floor>0 && r.floor<=10000);
   check(r.masterSkill===undefined || (typeof r.masterSkill==='boolean' && (!r.masterSkill || advancedUnlocked(r.classId,r.ranks,true))));
-  check(r.bearTime===undefined || (r.classId==='druid' && advancedUnlocked(r.classId,r.ranks,r.masterSkill) && Number.isFinite(r.bearTime) && r.bearTime>=0 && r.bearTime<=BEAR_SECONDS));
-  check(validAdvancedState(r));
+  if(r.book&&r.book.unlocks===undefined)r.book.unlocks=cleanBook(r.book,p.mastery.necromancer.xp).unlocks;
+  if(r.book!==undefined)check(r.classId==='necromancer'&&same(r.book,cleanBook(r.book,p.mastery.necromancer.xp)));
+  if(r.retinue!==undefined)check(r.book&&Array.isArray(r.retinue)&&r.retinue.length<=5&&r.retinue.every(a=>position(a)&&a.hp>0&&a.hp<=a.maxHp&&Number.isFinite(a.cooldown)&&['mage','army','golem'].includes(a.role)&&(a.role!=='army'||Number.isFinite(a.life))));
+  const perks=classBonuses(r.classId,r.loadout,r.enhancements,r.ranks,r.masterSkill,r.book);
+  check(r.bearTime===undefined || (r.classId==='druid' && advancedUnlocked(r.classId,r.ranks,r.masterSkill) && Number.isFinite(r.bearTime) && r.bearTime>=0 && r.bearTime<=BEAR_SECONDS*(1+(perks.master??0)/100)));
+  check(validAdvancedState({...r,perks}));
   check(r.weaponSurgeTime===undefined || (Number.isFinite(r.weaponSurgeTime) && r.weaponSurgeTime>=0 && r.weaponSurgeTime<=equipmentProcs.Weapon.duration));
   check(['running','lost','shop','encounter','skill'].includes(r.phase));
   check(Number.isSafeInteger(r.seed) && position(r.hero) && typeof r.message==='string');
@@ -81,7 +89,7 @@ function validate(data) {
   check([r.gold,r.kills,r.mats,r.loot].every(count) && (r.banked??0)===r.gold);
   check(['health','accuracy','attack','defense'].every(k=>count(r.gear[k])));
   check(r.enemies.every(e=>position(e) && Number.isFinite(e.hp) && Number.isInteger(e.index) && enemyType(e.index,e.kind)));
-  check(r.enemies.every(e=>e.novaPoison===undefined || (r.classId==='necromancer' && advancedUnlocked(r.classId,r.ranks,r.masterSkill) && count(e.novaPoison.ticks) && e.novaPoison.ticks>0 && e.novaPoison.ticks<=3 && Number.isFinite(e.novaPoison.time) && e.novaPoison.time>0 && e.novaPoison.time<=1 && count(e.novaPoison.damage) && e.novaPoison.damage>0)));
+  check(r.enemies.every(e=>e.novaPoison===undefined || (r.classId==='necromancer' && (r.book?.active==='poison'||advancedUnlocked(r.classId,r.ranks,r.masterSkill)) && count(e.novaPoison.ticks) && e.novaPoison.ticks>0 && e.novaPoison.ticks<=3 && Number.isFinite(e.novaPoison.time) && e.novaPoison.time>0 && e.novaPoison.time<=1 && count(e.novaPoison.damage) && e.novaPoison.damage>0)));
   check(r.chests.every(position) && [r.arrows,r.shots,r.corpses].every(Array.isArray));
   const drops=r.drops??[];
   check(drops.every(item) && Object.entries(r.loadout).every(([slot,id])=>

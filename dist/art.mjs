@@ -2,8 +2,8 @@ import {puzzleSymbols,puzzleFeaturePosition,puzzleUnlocked} from './puzzles.mjs'
 import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
-import {drawClearing,CAMP_HEROES} from './camp.mjs?v=196';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=196';
+import {drawClearing,CAMP_HEROES} from './camp.mjs?v=201';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=201';
 
 // Sprite palettes and pixel-art character data.
 const shades = {
@@ -26,6 +26,12 @@ function reflect(rows) {
 
 const sprites = {
   ...bestiary,
+  graveGolem:reflect([
+    '......kkkk','..kk.kZZww','.kXXkkXZZX','kZZZXkakkk','kZZXXkayyk',
+    'kXXMMkXaaa','kMMkXZXkkX','.kkkXZZXXZ','kXXkXXZXyG','kZXMkXMXGy',
+    'kZXMkMMXXG','kMMkkakMMX','.kkkXZXkkk','...kXXMka.',
+    '..kZZXXkk.','..kXMMMak.','..kkkkkkk.'
+  ]),
   nathan:[
     '......kkkkkkkk.........',
     '....kkKQQQQQKKkk.......',
@@ -1206,7 +1212,7 @@ const combatFont = '14px "Hollow Pixel", monospace';
 function actorStatus(item) {
   const inPoison=item.zones?.some(z=>z.type==='poison' && z.delay<=0 && z.life>0
     && Math.hypot(item.x-z.x,item.y-z.y)<=z.radius);
-  return {poison:!!(item.poisonTicks>0 || item.venom?.ticks>0 || item.novaPoison?.ticks>0 || item.sick>0 || inPoison),
+  return {poison:!!(item.poisonTicks>0 || item.venom?.ticks>0 || item.blight?.ticks>0 || item.novaPoison?.ticks>0 || item.sick>0 || inPoison),
     ice:item.frozen>0 || item.chill>0,stun:item.stun>0};
 }
 
@@ -1737,7 +1743,10 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       ctx.restore();
     }
   }
-  const minion = run.ally && allyPose(run,husky);
+  for(const summon of run.retinue??[])if(visible(summon))entities.push(summon);
+  // In open rooms the summons already occupy distinct combat positions.
+  const formation=run.retinue?.length&&run.rooms.some(r=>hero.x>=r.left&&hero.x<r.left+r.width&&hero.y>=r.top&&hero.y<r.top+r.height);
+  const minion = run.ally && (formation?run.ally:allyPose(run,husky));
   if (minion && !minion.hidden) entities.push(minion);
   const active=run.special?.phase==="active"?run.special:null;
   const decoy=active?.kind==="amazon"?active:null;
@@ -1763,6 +1772,13 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
       const bob=item.walking&&!reducedMotion?-Math.round(2*Math.abs(Math.sin(time*18))):0;
       const pos=sprite(item,'nathan',2,bob,item.facing,0);
       if(pos)health(pos.x,pos.y-5,item.hp/item.maxHp,'#efbd7a');
+    } else if(run.retinue?.includes(item)){
+      const mage=item.role==='mage',giant=item.role==='golem';
+      const [x,y]=coordinates(item);
+      const color=giant?'#ffc679':mage?'#c7adff':'#a4e8ff';
+      box(x-10,y-2,20,3,color);
+      const pos=sprite(item,giant?'graveGolem':mage?'necromancer':'bone',giant?2:1,-2,item.facing,giant?0:mage?190:155);
+      if(pos)health(pos.x,pos.y-5,item.hp/item.maxHp,color);
     } else if (item === minion) {
       const [ax,ay] = coordinates(item);
       box(ax-13,ay-2,26,3,'#3a896c');
@@ -1868,7 +1884,8 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
           box(pos.x-14,pos.y,28,3,item.reflect>0?'#e9a5ff':item.open>0?'#f8833c':'#c8e1ec');
         }
         if(item.die)worldDie(pos.x,pos.y-32,item.die,(1.25-(item.castTimer??0))/.9,'#ffe3ab',26);
-        if (item.venom || item.novaPoison) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
+        if(item.prison>0)for(let i=-2;i<=2;i++)box(pos.x+i*6,pos.y-5,3,16,"#e8e1ca");
+        if (item.blight || item.venom || item.novaPoison) box(pos.x-13,pos.y-12,4,5,elementColors.venom);
         if (item.blastMarked) box(pos.x+9,pos.y-12,4,5,elementColors.blast);
         if (item.poisonTicks) {
           for(let i=0;i<item.poisonTicks;i++) box(pos.x-8+i*6,pos.y-(boss?21:14),4,4,'#bcec78');
@@ -1945,8 +1962,16 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
     for(let i=1;i<5;i++)box(x-i*hero.facing*5-2,y-14-h,4,4,'#ffe8a577');
     box(x-8,y-21-h,16,16,'#554c46');box(x-6,y-19-h,12,12,'#e9c675');
     box(x-2,y-28-h,4,13,'#fff3cc');box(x-6,y-25-h,12,4,'#fff3cc');
+  } else if(active?.kind==='necromancer'&&run.book?.active==='bone'){
+    const [x,y]=coordinates(hero),range=4*TILE*(1+(run.perks.master??0)/100);
+    for(let i=0;i<18;i++){
+      const a=i*Math.PI/9+(reducedMotion?0:active.elapsed*5);
+      const r=range*(1-i%3*.22);
+      const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;
+      box(px-2,py-5,4,11,'#ded4b9');box(px-4,py-6,8,4,'#fff4da');box(px-4,py+3,8,4,'#fff4da');
+    }
   } else if(active?.kind==='necromancer'){
-    const [x,y]=coordinates(active),r=active.elapsed/SPECIAL_RULES.necromancer.duration*SPECIAL_RULES.necromancer.range*TILE;
+    const [x,y]=coordinates(active),r=active.elapsed/SPECIAL_RULES.necromancer.duration*SPECIAL_RULES.necromancer.range*TILE*(1+(run.perks.master??0)/100);
     for(let i=0;i<64;i++){
       const a=i*Math.PI/32;
       box(x+Math.cos(a)*r-2,y+Math.sin(a)*r-2,5,5,i%2?'#92e37a':'#d1ff99');
@@ -1957,6 +1982,17 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   for (const effect of run.effects) {
     if (!visible(effect)) continue;
     const [x,y] = coordinates(effect);
+    if(effect.visual==='plague'){
+      for(let i=0;i<28;i++){
+        const angle=i*Math.PI/14,r=effect.radius*TILE*(1-effect.time/effect.duration*.65);
+        box(x+r*Math.cos(angle),y+r*Math.sin(angle),5,5,'#9edb68aa');
+      }
+      continue;
+    }
+    if(effect.visual==='soul'){
+      const [fx,fy]=coordinates({x:effect.fromX,y:effect.fromY}),t=effect.time/effect.duration;
+      box(x+(fx-x)*t-3,y+(fy-y)*t-12,7,7,'#cca1ff');continue;
+    }
     if(effect.visual==='royal-poop'){
       const p=1-effect.time/effect.duration,travel=reducedMotion?1:Math.min(1,p/.35);
       const [fx,fy]=coordinates({x:effect.fromX,y:effect.fromY});

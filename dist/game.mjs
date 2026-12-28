@@ -1,11 +1,12 @@
+import {cleanBook} from './necromancy.mjs?v=201';
 import {mercenaryConfig,mercenaryStats,newHire,playHire,MERC_AURAS,MERC_HIRE_COST,MERC_AURA_RADIUS,mercenaryAuraRates} from './mercenary.mjs';
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=196';
+import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=201';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
-import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=196';
+import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=201';
 import {ACTIONS,BARBARIAN_SHOUT_ATTACK,BEAR_ATTACK,BEAR_SECONDS,CORPSE_BLAST_DAMAGE,CORPSE_BLAST_RADIUS,CORPSE_CHANCE,CORPSE_EXPLOSION_EFFECT_SECONDS,CORPSE_LIFETIME,CORPSE_NOTICE_SECONDS,CORPSE_ROLL_SIDES,CORPSE_SKILL_SUCCESS_ROLL,DRUID_BARK_SHIELD,FIRE_ARROWS,FIRE_ATTACK,KNIGHT_HEAL,MINION_ATTACK,MINION_HP,SHOUT_ATTACKS,SPECIAL_RULES} from './src/config/corpse-skills.mjs';
 export {HERO_CLASSES,UPGRADES,BOSS_INTERVAL,REVIVAL_FLOOR,WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE,ACTIONS,FIRE_ATTACK,BEAR_SECONDS,BEAR_ATTACK,SPECIAL_RULES};
 // Core combat rules, character stats, and simulation constants.
@@ -110,7 +111,7 @@ export function skillStats(id,perks = {}) {
     necromancer:`Minion · ${minionHp} HP · ${MINION_ATTACK+(perks.minionDamage ?? 0)} ATK`,
     druid:`+${bark} shield`+(perks.bearForm?' · Bear Form':''),
   }[id];
-  return {name,reward:reward+(perks.special ? " · "+advancedSkills[id].name+" ready" : ""),color,swings,shout,arrows,fire,minionHp,heal,bark};
+  return {name,reward:reward+(perks.special ? " · "+(perks.ultimate??advancedSkills[id].name)+" ready" : ""),color,swings,shout,arrows,fire,minionHp,heal,bark};
 }
 
 export function heroStats(run) {
@@ -615,7 +616,9 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
   }
   const ranks=masteryRanks(classId,profile?.mastery?.[classId]?.ranks);
   const masterSkill=advancedUnlocked(classId,ranks,profile?.mastery?.[classId]?.masterSkill);
-  const perks=classBonuses(classId,loadout,enhancements,ranks,masterSkill);
+  const training=profile?.mastery?.[classId];
+  const book=classId==='necromancer'&&training?.book?cleanBook(training.book,training.xp):undefined;
+  const perks=classBonuses(classId,loadout,enhancements,ranks,masterSkill,book);
   const {attack,accuracy,health,defense} = startingStats(classId,perks);
   const id=profile?.pet ?? 'husky';
   const petSkill={id,rank:profile?.training?.[id]?.rank ?? 0,used:false,cooldown:0};
@@ -629,10 +632,11 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
     munchie:Math.max(0,Number.isSafeInteger(profile?.potions?.munchie)?profile.potions.munchie:0),
   };
   const merc=mercenaryConfig(profile?.mercenary,catalog,profile?.owned,profile?.copies);
-  const result=loadFloor(prepareRegion({seed,classId,petSkill,ranks,masterSkill,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,unsecuredPotions:{},munchieAttacks:0,
+  const result=loadFloor(prepareRegion({seed,classId,petSkill,ranks,masterSkill,book,loadout,enhancements,perks,banked:0,checkpoint:null,shieldCapacity:defense,potionInventory,unsecuredPotions:{},munchieAttacks:0,
     ingredients:{earned:{moonmint:0,emberroot:0},banked:{moonmint:0,emberroot:0}},
     startFloor,floor:startFloor,hp:health,maxHp:health,defense,power:attack,baseAccuracy:accuracy,gold:0,kills:0,loot:0,mats:0,
     gear:{attack:0,health:0,accuracy:0,defense:0}},startFloor));
+  if(perks.necro?.raise)result.ally=servant(result,'bone');
   if(merc.enabled||merc.favors)result.mercenary={...merc,bonus:bonuses(merc.loadout,profile?.enhancements),actor:null,hireBudget:profile?.gold??0,hireSpent:0,hireBanked:0,hire:merc.enabled&&(profile?.gold??0)>=MERC_HIRE_COST&&(!automaticReplay||merc.favors>0)?newHire():null,retryFloor:startFloor};
   return result;
 }
@@ -648,8 +652,8 @@ function loadFloor(run,arenaLayout,roomLayout) {
 }
 
 export function snapshot(run) {
-  const {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary,bossTokenFloor,tokenFind} = run;
-  return {seed,rollState,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary,bossTokenFloor,tokenFind};
+  const {seed,rollState,book,retinue,necHits,regenTime,leechPoints,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary,bossTokenFloor,tokenFind} = run;
+  return {seed,rollState,book,retinue,necHits,regenTime,leechPoints,classId,petSkill,startFloor,floor,hp,maxHp,defense,power,baseAccuracy,gold,kills,loot,mats,gear,hero,enemies,chests,phase,cooldown,message,defeatedBy,arenaLayout,roomLayout,pendingRoll,tactics,arrows,shots,corpses,corpseNotice,ally,shoutAttacks,munchieAttacks,fireArrows,shieldCapacity,autoRoll,autoPotion,banked,loadout,enhancements,drops,claimed,dropNotice,bossNotice,ranks,masterSkill,masteryEarned,shopRefreshed,autoSalvaged,checkpoint,forfeitSettled,potionInventory,unsecuredPotions,ingredients,stopAfterBoss,bearTime,special,weaponSurgeTime,puzzle,mercenary,bossTokenFloor,tokenFind};
 }
 
 // A separate seeded bonus roll preserves existing combat, drop and offline RNG.
@@ -693,8 +697,9 @@ export function restore(data,random) {
   const classId=Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight';
   const ranks=masteryRanks(classId,data.ranks);
   const masterSkill=advancedUnlocked(classId,ranks,data.masterSkill);
-  const restored = {...world,...data,classId,ranks,masterSkill,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
-    gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks,masterSkill),hero:{...data.hero,walking:false},
+  const book=classId==='necromancer'&&data.book?cleanBook(data.book,Number.MAX_SAFE_INTEGER):undefined;
+  const restored = {...world,...data,book,classId,ranks,masterSkill,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
+    gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks,masterSkill,book),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
   restored.puzzle=data.puzzle===undefined ? undefined : restorePuzzle(world.puzzle,data.puzzle);
   if (restored.puzzle?.state==='active' && !floorCleared(restored)) restored.puzzle=null;
@@ -776,6 +781,7 @@ function descend(run) {
   // Include the arena chests and any remaining guards when leaving the boss floor.
   if (run.floor%BOSS_INTERVAL===0) markBossCheckpoint(run);
   const next = loadFloor({...run,floor:run.floor+1,power:run.power+.25});
+  if(next.retinue)next.retinue=next.retinue.map(a=>({...a,...next.start,cooldown:0}));
   refreshMercenaryStats(next);
   if (next.special?.phase!=="armed") delete next.special;
   // Cooldown follows the pet. Enemy indices only refer to the old floor.
@@ -927,7 +933,7 @@ function move(run,dt) {
   const waypoint = run.path[0];
   if (!waypoint) return;
   const distance = gap(run.hero,waypoint);
-  const step = dt * 4.8;
+  const step = dt * 4.8 * (1+(run.perks?.stride??0)/100);
   moveToward(run.hero,waypoint,step,distance);
   if (distance <= step) run.path.shift();
 }
@@ -1117,7 +1123,8 @@ function advancePet(run,room,dt,random) {
   const skill=run.petSkill;
   if (!skill?.rank) return;
   const gary=skill.id==='demon';
-  skill.cooldown=skill.cooldown>dt+1e-9 ? skill.cooldown-dt : 0;
+  const elapsed=dt*(1+(run.perks?.recovery??0)/100);
+  skill.cooldown=skill.cooldown>elapsed+1e-9 ? skill.cooldown-elapsed : 0;
   if (gary && skill.used) {
     // Reserve the second dose while there is time for its final tick at 2.4s.
     // Legacy casts have no secondTarget field and remain spent.
@@ -1257,7 +1264,7 @@ function pursue(run,room,dt) {
     enemy.fleeing = false;
     if (!enemy.hp || enemy.rising || enemy.seated) continue;
     if(enemy.kind==='egg'){ready.push(enemy);continue;}
-    if (enemy.frozen>0) {
+    if (enemy.frozen>0||enemy.prison>0) {
       enemy.fleeing=true;
       continue;
     }
@@ -1487,13 +1494,27 @@ function applySkill(run,body,random) {
       case 'druid':
         grantShield(run,skill.bark);
         if (run.perks?.bearForm) {
-          run.bearTime=BEAR_SECONDS;
+          run.bearTime=BEAR_SECONDS*(1+(run.perks?.master??0)/100);
           run.hero.reposition=null;
           run.goal=null;
           run.path=[];
         }
         break;
       case 'necromancer':
+        if(run.book){
+          const n=run.perks.necro;
+          if(n.armor)grantShield(run,n.armor);
+          if(run.ally)run.ally.hp=run.ally.maxHp;
+          else run.ally=servant(run,'bone');
+          run.retinue??=[];
+          for(const role of ['mage','golem'])if(n[role]){
+            const a=run.retinue.find(x=>x.role===role);
+            if(a)a.hp=a.maxHp;
+            else run.retinue.push(servant(run,role));
+          }
+          result='Raised / healed · '+(1+run.retinue.length)+(n.armor?' · +'+n.armor+' shield':'');
+          break;
+        }
         if (run.ally) {
           run.ally.hp = run.ally.maxHp;
           result = 'Minion at full HP';
@@ -1505,7 +1526,7 @@ function applySkill(run,body,random) {
   }
   if (roll >= CORPSE_SKILL_SUCCESS_ROLL && run.perks?.special) {
     if (!run.special) run.special={kind:run.classId,phase:'armed'};
-    if (run.special.phase==='armed' && !result.includes(advancedSkills[run.classId].name)) result += ' · '+advancedSkills[run.classId].name+' ready';
+    if (run.special.phase==='armed' && !result.includes((run.perks.ultimate??advancedSkills[run.classId].name))) result += ' · '+(run.perks.ultimate??advancedSkills[run.classId].name)+' ready';
   }
   if (roll >= CORPSE_SKILL_SUCCESS_ROLL && run.perks?.aegis) {
     grantShield(run,2);
@@ -1517,15 +1538,27 @@ function applySkill(run,body,random) {
   flash(run,{x:run.hero.x,y:run.hero.y-.9},text,roll >= CORPSE_SKILL_SUCCESS_ROLL ? color : '#cedbd1');
 }
 
+function masterRule(run){
+  const rule=SPECIAL_RULES[run.classId];
+  const scale=1+(run.perks?.master??0)/100;
+  if(run.book?.active==='bone')return {range:4*scale,duration:2.4,multiplier:.45};
+  if(run.book?.active==='summon')return {range:7};
+  if(scale===1)return rule;
+  if(run.classId==='amazon')return {...rule,duration:rule.duration*scale};
+  if(run.classId==='necromancer')return {...rule,range:rule.range*scale};
+  return {...rule,radius:rule.radius*scale};
+}
 export function validAdvancedState(run) {
   const s=run.special;
   if(s===undefined)return true;
-  if(!s || !Object.hasOwn(SPECIAL_RULES,s.kind) || s.kind!==run.classId || !advancedUnlocked(run.classId,run.ranks,run.masterSkill))return false;
+  if(!s || !Object.hasOwn(SPECIAL_RULES,s.kind) || s.kind!==run.classId || !(run.book?run.book.active:advancedUnlocked(run.classId,run.ranks,run.masterSkill)))return false;
   if(s.phase==='armed')return true;
   if(s.phase!=='active')return false;
-  const rule=SPECIAL_RULES[s.kind],pos=o=>Number.isFinite(o?.x)&&Number.isFinite(o?.y);
+  const rule=masterRule(run),pos=o=>Number.isFinite(o?.x)&&Number.isFinite(o?.y);
   const damage=Number.isSafeInteger(s.damage)&&s.damage>0;
   if(!pos(s)||!Number.isInteger(s.room)||!Number.isFinite(s.elapsed)||s.elapsed<0||s.elapsed>=rule.duration)return false;
+  if(run.book?.active==='summon')return false;
+  if(run.book?.active==='bone')return damage&&Number.isInteger(s.pulses)&&s.pulses>=0&&s.pulses<6;
   if(s.kind==='amazon')return Number.isInteger(s.hits)&&s.hits>0&&s.hits<=rule.hits&&[-1,1].includes(s.facing);
   if(s.kind==='knight')return damage&&Number.isFinite(s.tx)&&Number.isFinite(s.ty);
   if(s.kind==='barbarian')return damage&&Array.isArray(s.vertices)&&s.vertices.length===3&&s.vertices.every(pos)&&Number.isInteger(s.pulses)&&s.pulses>=0&&s.pulses<rule.pulses;
@@ -1540,7 +1573,7 @@ function specialFoes(run,room,origin,range) {
 }
 function activeDecoy(run,room) {
   const s=run.special;
-  return s?.kind==='amazon' && s.phase==='active' && s.hits>0 && s.elapsed<SPECIAL_RULES.amazon.duration &&
+  return s?.kind==='amazon' && s.phase==='active' && s.hits>0 && s.elapsed<masterRule(run).duration &&
     (!room || s.room===room.cell) ? s : null;
 }
 function decoyTarget(run,enemy) {
@@ -1576,11 +1609,19 @@ function advanceAdvanced(run,room,dt,random) {
   }
   let s=run.special;
   if (!s || run.perks?.special!==s.kind) {delete run.special;return;}
-  const rule=SPECIAL_RULES[s.kind];
+  const rule=masterRule(run);
   if(s.phase==='armed') {
     if(!room || hero.stun>0 || hero.approach || hero.reposition)return;
     const foes=specialFoes(run,room,hero,rule.range).sort((a,b)=>gap(a,hero)-gap(b,hero));
     if(!foes.length)return;
+    const boss=foes.some(e=>e.kind==='boss'||e.kind==='twin');
+    if(!boss&&(run.book?.trigger==='boss'||run.book?.trigger==='crowd'&&foes.length<3))return;
+    if(run.book?.active==='summon'){
+      run.retinue=(run.retinue??[]).filter(a=>a.role!=='army');
+      for(let i=0;i<3;i++)run.retinue.push(servant(run,'army'));
+      flash(run,hero,run.perks.ultimate,'#dbbcff');
+      delete run.special;return;
+    }
     const target=foes[0];
     Object.assign(s,{phase:'active',room:room.cell,elapsed:0,x:hero.x,y:hero.y});
     if(s.kind==='knight'){
@@ -1599,9 +1640,10 @@ function advanceAdvanced(run,room,dt,random) {
       hero.reposition=null;hero.approach=null;run.goal=null;run.path=[];
       delete hero.followUp;
     } else {
-      s.seen=[];s.damage=specialDamage(run,rule.multiplier);
+      if(run.book?.active==='bone')s.pulses=0;else s.seen=[];
+      s.damage=specialDamage(run,rule.multiplier);
     }
-    flash(run,hero,advancedSkills[s.kind].name,'#ffd88c');
+    flash(run,hero,run.perks.ultimate??advancedSkills[s.kind].name,'#ffd88c');
   }
   if(!room || room.cell!==s.room) {delete run.special;return;}
   s.elapsed=Math.min(rule.duration,s.elapsed+dt);
@@ -1615,6 +1657,14 @@ function advanceAdvanced(run,room,dt,random) {
       for(const e of specialFoes(run,room,center,rule.radius))hitEnemy(run,e,{damage:s.damage},random);
       delete run.special;
     }
+  } else if(run.book?.active==='bone'){
+    s.x=hero.x;s.y=hero.y;
+    const due=Math.min(6,Math.floor((s.elapsed+1e-9)/.4));
+    while(s.pulses<due){
+      s.pulses++;
+      for(const e of specialFoes(run,room,hero,rule.range))hitEnemy(run,e,{damage:s.damage},random);
+    }
+    if(s.pulses===6)delete run.special;
   } else if(s.kind==='necromancer') {
     const radius=rule.range*s.elapsed/rule.duration;
     for(const e of specialFoes(run,room,s,radius)){
@@ -1642,7 +1692,38 @@ function advanceAdvanced(run,room,dt,random) {
   }
 }
 
-function advanceAlly(run,room,dt,random,ally=run.ally,merc=false) {
+function servant(run,role){
+  const n=run.perks.necro;
+  const hp=MINION_HP+(run.perks.minionHp??0)+(role==='golem'?6*n.golem:0);
+  const a={role,x:run.hero.x,y:run.hero.y,facing:run.hero.facing,hp,maxHp:hp,cooldown:0};
+  if(role==='army')a.life=12*(1+(run.perks.master??0)/100);
+  return a;
+}
+// Assign separate stations around the hero or target. Reserve them in party
+// order, even while allies approach, so two melee units never chase one spot.
+const summonAngles=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
+function summonStation(run,room,ally,target,stations){
+  const center=target??run.hero, mage=ally.role==='mage';
+  const radius=target?(mage?4.2:1.48):(mage?3.6:2.85);
+  const preferred=[0,8,4,12,2,10][stations.length]??6;
+  const pet=huskyFor(run).pose;
+  let best,score=-Infinity;
+  for(let i=0;i<16;i++){
+    const [dx,dy]=summonAngles[(preferred+i)%16];
+    const x=Math.max(room.left+.4,Math.min(room.left+room.width-.4,center.x+radius*dx));
+    const y=Math.max(room.top+.4,Math.min(room.top+room.height-.4,center.y+radius*dy));
+    if(!onFloor(run.map,x,y))continue;
+    const p={x,y};
+    let space=Math.min(2.2,gap(p,run.hero)-.4,gap(p,pet));
+    if(run.mercenary?.actor)space=Math.min(space,gap(p,run.mercenary.actor));
+    for(const other of stations)space=Math.min(space,gap(p,other));
+    const value=space*2-Math.abs(gap(center,p)-radius)-Math.min(i,16-i)*.09;
+    if(value>score&&clearShot(run.map,ally,p)){score=value;best=p;}
+  }
+  stations.push(best??ally);
+  return best??ally;
+}
+function advanceAlly(run,room,dt,random,ally=run.ally,merc=false,stations=null) {
   if (!ally) return;
   if(merc){advanceMercenary(run,dt,random);return;}
   ally.hit = Math.max(0,(ally.hit ?? 0)-dt);
@@ -1660,18 +1741,30 @@ function advanceAlly(run,room,dt,random,ally=run.ally,merc=false) {
       }
     }
   }
-  if (!target) {
-    moveToward(ally,trailPoint(huskyFor(run).trail,allyLeash),dt*8);
-  } else if (!inRoom(ally,room)) {
-    // Follow the entrance path before breaking formation to attack.
-    const trail = huskyFor(run).trail;
-    moveToward(ally,trail.find(point => inRoom(point,room)) ?? run.hero,dt*8);
-  } else if (nearest > .9) {
+  const index=run.retinue?.indexOf(ally)??-1;
+  const grouped=!!stations;
+  const reach=ally.role==='mage'?5:grouped?1.55:.9;
+  if(grouped&&inRoom(ally,room)){
+    const station=summonStation(run,room,ally,target,stations);
+    if(gap(ally,station)>.08)moveToward(ally,station,dt*(target?7:8));
+  }else if(!target||!inRoom(ally,room)){
+    const trail=huskyFor(run).trail;
+    const goal=room&&(target||grouped)
+      ? trail.find(point=>inRoom(point,room))??run.hero
+      : trailPoint(trail,allyLeash+(index+1)*.9);
+    if(clearShot(run.map,ally,goal))moveToward(ally,goal,dt*8);
+    else mercWalk(run,ally,run.hero,dt);
+    return;
+  }else if(nearest>reach){
     moveToward(ally,target,Math.min(dt*7,nearest-.8),nearest);
-  } else if (ally.cooldown <= 0) {
+    return;
+  }
+  if(target&&gap(ally,target)<=reach&&ally.cooldown<=0){
+    ally.facing=target.x>=ally.x?1:-1;
     ally.cooldown += .85/(1+(run.perks?.minionSpeed ?? 0)/100);
     animateAttack(ally,'slash',target,.22);
-    hitEnemy(run,target,{damage:3+(run.perks?.minionDamage ?? 0),critical:false},random);
+    if(ally.role==='mage')run.effects.push({visual:'soul',x:target.x,y:target.y,fromX:ally.x,fromY:ally.y,time:.2,duration:.2});
+    hitEnemy(run,target,{damage:3+(run.perks?.minionDamage ?? 0)+(ally.role==='mage'?run.perks.necro.mage:0),critical:false},random);
   }
 }
 
@@ -1758,7 +1851,7 @@ function explodeCorpse(run,corpse) {
   for (const e of run.enemies) {
     if (e!==corpse && e.hp && !e.seated && !e.rising && gap(corpse,e)<=CORPSE_BLAST_RADIUS &&
       (room ? inRoom(e,room) : clearShot(run.map,corpse,e))) {
-      e.splash=(e.splash??0)+CORPSE_BLAST_DAMAGE;
+      e.splash=(e.splash??0)+CORPSE_BLAST_DAMAGE+(run.perks?.element??0);
     }
   }
   run.effects.push({x:corpse.x,y:corpse.y,burst:true,time:CORPSE_EXPLOSION_EFFECT_SECONDS});
@@ -1772,12 +1865,21 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,b
   damage=incoming(run,enemy,damage);
   if(!damage)return;
   if (blast) enemy.blastMarked=true;
+  if(weaponSlot&&run.perks?.leech&&run.hp<run.maxHp&&run.hp>0){
+    const points=(run.leechPoints??0)+Math.min(enemy.hp,damage)*run.perks.leech;
+    run.leechPoints=points%100;
+    const heal=Math.min(run.maxHp-run.hp,Math.floor(points/100));
+    if(heal){run.hp+=heal;flash(run,run.hero,'+'+heal+' HP','#a5e599');}
+  }
   enemy.hp = Math.max(0,enemy.hp - damage);
   if(weaponSlot)weaponHitProc(run,weaponSlot,random);
   enemy.hit = .18;
   flash(run,enemy,poison ? '-'+damage : critical ? `CRIT · Total DMG ${damage}` : pierced ? `PIERCE · Total DMG ${damage}` : `Total DMG ${damage}`,poison ? '#bcec78' : critical ? '#ffcf76' : pierced ? '#89e6f7' : '#f3ede0');
   if (!enemy.hp) {
     enemy.poisonTicks=enemy.scared=0;
+    const nec=run.perks?.necro;
+    if(nec?.spread&&enemy.blight)for(const other of neighbors(run,enemy,nec.spread))infect(other,nec);
+    delete enemy.blight;delete enemy.prison;
     delete enemy.venom;
     delete enemy.novaPoison;
     delete enemy.frozen;
@@ -1833,7 +1935,7 @@ function enrageBoss(run,boss) {
 
 function fightMelee(run,nearby,dt,random,priority) {
   if (priority && !nearby.includes(priority)) {
-    moveToward(run.hero,priority,dt * 4.8);
+    moveToward(run.hero,priority,dt * 4.8 * (1+(run.perks?.stride??0)/100));
   } else {
     const target = priority ?? nearby.reduce((closest,enemy) => gap(enemy,run.hero) < gap(closest,run.hero) ? enemy : closest);
     strike(run,target,random);
@@ -1844,19 +1946,19 @@ function enemyTarget(run,enemy,range = Infinity) {
   const d=decoyTarget(run,enemy);
   if(d)return d;
   let target=run.hero;
-  for(const ally of [run.ally,run.mercenary?.actor])if(ally?.hp&&gap(enemy,ally)<Math.min(range,gap(enemy,target))&&clearShot(run.map,enemy,ally))target=ally;
+  for(const ally of [run.ally,...(run.retinue??[]),run.mercenary?.actor])if(ally?.hp&&gap(enemy,ally)<Math.min(range,gap(enemy,target))&&clearShot(run.map,enemy,ally))target=ally;
   return target;
 }
 
-function hurtMinion(run,damage) {
-  const ally = run.ally;
+function hurtMinion(run,damage,ally=run.ally) {
   ally.hp = Math.max(0,ally.hp-damage);
   ally.hit = .18;
   if (ally.hp) {
     flash(run,ally,`−${damage}`,'#ffac9b');
   } else {
     flash(run,ally,'Minion fell','#ffac9b');
-    run.ally = null;
+    if(ally===run.ally)run.ally=null;
+    else run.retinue=run.retinue.filter(a=>a!==ally);
     run.corpseNotice = null;
     run.message = 'Minion fell';
   }
@@ -1894,14 +1996,24 @@ function enemyStrikes(run,attackers,dt,random) {
     const damage = Math.max(1,damageRoll(base,random));
     animateAttack(enemy,'lunge',target,.25);
     if (target === activeDecoy(run)) hurtDecoy(run);
-    else if (target === run.ally) hurtMinion(run,damage);
+    else if (target === run.ally||run.retinue?.includes(target)) hurtMinion(run,damage,target);
     else if(target===run.mercenary?.actor)hurtMercenary(run,damage);
     else hurtHero(run,onStrike(run,enemy,damage,flash),enemy);
     if (run.phase === 'lost') return;
   }
 }
 
-function hurtHero(run,damage,source) {
+function hurtHero(run,damage,source,projectile=false) {
+  const p=run.perks??{},random=runRandom(run);
+  if(damage>0&&p.dodge&&random()*100<p.dodge){
+    flash(run,run.hero,'Dodge','#97e6da');dodgeProc(run,random);return;
+  }
+  if(damage>1&&p.block&&random()*100<p.block){
+    damage=Math.ceil(damage/2);flash(run,run.hero,'Block','#acdfff');
+  }
+  if(damage>1&&(p.resist||projectile&&p.warding))
+    damage=Math.max(1,Math.round(damage*(1-(p.resist??0)/100)*(projectile?1-(p.warding??0)/100:1)));
+
   if(mercAura(run,'defense'))damage=Math.max(damage>0?1:0,damage-Math.round(damage*mercenaryAuraRates(run.floor).defense));
   if(bearActive(run) && damage>1) damage=Math.max(1,damage-Math.round(damage*.25));
   if(run.classId==='knight' && run.loadout?.Secondary && damage>1){
@@ -1912,6 +2024,8 @@ function hurtHero(run,damage,source) {
     flash(run,run.hero,'Blocked','#aedcc2');
     return;
   }
+  if(p.thorns&&damage>0&&!projectile&&source?.hp&&run.enemies.includes(source)&&gap(source,run.hero)<2)
+    hitEnemy(run,source,{damage:p.thorns},random);
   const absorbed = Math.min(run.defense,damage);
   run.defense -= absorbed;
   damage -= absorbed;
@@ -1962,13 +2076,15 @@ function advanceArrows(run,room,dt,random) {
     arrow.range -= step;
     const d=activeDecoy(run,room);
     if(d && gap(arrow,d)<=.48){hurtDecoy(run);return false;}
+    const blocker=run.retinue?.find(a=>gap(arrow,a)<=.48);
+    if(blocker){hurtMinion(run,arrow.damage,blocker);return false;}
     if (run.ally && gap(arrow,run.ally) <= .48) {
       hurtMinion(run,arrow.damage);
       return false;
     }
     if(run.mercenary?.actor&&gap(arrow,run.mercenary.actor)<=.48){hurtMercenary(run,arrow.damage);return false;}
     if (gap(arrow,run.hero) <= .48) {
-      hurtHero(run,arrow.damage,arrow.source);
+      hurtHero(run,arrow.damage,arrow.source,true);
       return false;
     }
     const flying=arrow.range>0 && inRoom(arrow,room);
@@ -1995,6 +2111,24 @@ function advanceSecondary(run,dt,random) {
       if (run.phase!=='running') return;
     }
   }
+  const n=run.perks?.necro;
+  if(n?.bolt||n?.spear)for(const e of run.enemies){
+    if(!e.hp)continue;
+    if(e.shards){
+      const damage=e.shards;delete e.shards;
+      hitEnemy(run,e,{damage},random);
+      if(run.phase!=='running')return;
+      if(!e.hp)continue;
+    }
+    if(e.prison>0)e.prison-=dt;
+    const p=e.blight;
+    if(p&&(p.time-=dt)<=0){
+      p.time+=.75;
+      hitEnemy(run,e,{damage:n.bolt,poison:true},random);
+      if(--p.ticks<=0)delete e.blight;
+      if(run.phase!=='running')return;
+    }
+  }
   if (!run.perks?.venom && !run.perks?.freeze && !run.perks?.blast) return;
   for (const e of run.enemies) {
     if (!e.hp) continue;
@@ -2003,7 +2137,7 @@ function advanceSecondary(run,dt,random) {
     if (e.venom && (e.venom.time-=dt)<=0) {
       e.venom.time+=1;
       if (--e.venom.ticks===0) delete e.venom;
-      hitEnemy(run,e,{damage:2,poison:true},random);
+      hitEnemy(run,e,{damage:2+(run.perks?.element??0),poison:true},random);
       if (run.phase!=='running') return;
     }
     if (e.splash && e.hp) {
@@ -2015,7 +2149,30 @@ function advanceSecondary(run,dt,random) {
   }
 }
 
+function neighbors(run,target,radius){
+  return run.enemies.filter(e=>e!==target&&e.hp&&!e.rising&&!e.seated&&!e.sentry&&gap(target,e)<=radius&&clearShot(run.map,target,e));
+}
+function infect(e,n){e.blight={ticks:2+(n.linger??0),time:e.blight?.time??.75};}
 function projectileHit(run,target,shot,random) {
+  const n=run.perks?.necro;
+  if(n&&(n.bolt||n.spear)){
+    const hits=run.necHits=(run.necHits??0)+1;
+    const poisoned=target.blight||target.venom||target.novaPoison||target.poisonTicks>0;
+    shot.hit.damage=Math.round((shot.hit.damage+(n.spear??0))*(1+(poisoned?(n.rot??0)*.04:0)));
+    if(n.bolt)infect(target,n);
+    if(n.prison&&hits%4===0&&!['boss','twin'].includes(target.kind))target.prison=.3*n.prison;
+    if(n.cloud&&hits%3===0){
+      for(const e of neighbors(run,target,.8*n.cloud))infect(e,n);
+      run.effects.push({visual:'plague',x:target.x,y:target.y,radius:.8*n.cloud,time:.6,duration:.6});
+    }
+    if(n.spikes&&hits%3===0||n.lance&&hits%2===0){
+      const near=neighbors(run,target,3).sort((a,b)=>gap(a,target)-gap(b,target));
+      for(const e of near){
+        const damage=(hits%3===0?2*(n.spikes??0):0)+(e===near[0]&&hits%2===0&&n.lance?specialDamage(run,.12*n.lance):0);
+        if(damage) e.shards=(e.shards??0)+damage;
+      }
+    }
+  }
   const element=shot.element;
   if (element==='freeze' && target.kind!=='boss' && !(target.thaw>0)) {
     target.frozen=.6;
@@ -2025,8 +2182,8 @@ function projectileHit(run,target,shot,random) {
     // Refresh duration without pushing back the next tick. Pet poison is independent.
     target.venom={ticks:3,time:target.venom?.time??1};
   }
-  if (element==='ignite') flash(run,target,'Fire +3',elementColors.ignite);
-  hitEnemy(run,target,element==='ignite'?{...shot.hit,damage:shot.hit.damage+3}:element==='blast'?{...shot.hit,blast:true}:shot.hit,random);
+  if (element==='ignite') flash(run,target,'Fire +'+(3+(run.perks?.element??0)),elementColors.ignite);
+  hitEnemy(run,target,element==='ignite'?{...shot.hit,damage:shot.hit.damage+3+(run.perks?.element??0)}:element==='blast'?{...shot.hit,blast:true}:shot.hit,random);
 }
 
 function advanceHeroShots(run,room,dt,random) {
@@ -2168,7 +2325,7 @@ function actRanged(run,ranged,priority,room,dt,random) {
     return true;
   }
   if (priority) {
-    moveToward(hero,priority,dt * 4.8);
+    moveToward(hero,priority,dt * 4.8 * (1+(run.perks?.stride??0)/100));
     return true;
   }
   return false;
@@ -2495,7 +2652,7 @@ function followHusky(run) {
   if (!stride) return;
   const distance = last.distance+stride;
   trail.push({x,y,distance});
-  const keep = run.mercenary?.enabled?allyLeash+1:run.classId === 'necromancer' ? allyLeash : leashDistance;
+  const keep = run.retinue?.length?allyLeash+run.retinue.length*.9:run.mercenary?.enabled?allyLeash+1:run.classId === 'necromancer' ? allyLeash : leashDistance;
   while (trail[1].distance <= distance-keep) trail.shift();
   const point = trailPoint(trail,leashDistance);
   const oldX = pose.x, oldY = pose.y;
@@ -2646,12 +2803,13 @@ export function canConsumePotion(run,id) {
 }
 export function consumePotion(run,id) {
   if (!canConsumePotion(run,id)) return false;
+  const potency=1+(run.perks?.potion??0)/100;
   if (id==='ward') {
-    const amount=Math.ceil(run.maxHp*.25);
+    const amount=Math.ceil(run.maxHp*.25*potency);
     grantShield(run,amount);
     run.message=`Amber Ward · +${amount} shield`;
   } else {
-    const amount=Math.min(run.maxHp-run.hp,Math.ceil(run.maxHp*(id==='mend'?.30:.15)));
+    const amount=Math.min(run.maxHp-run.hp,Math.ceil(run.maxHp*potency*(id==='mend'?.30:.15)));
     run.hp+=amount;
     if (id==='munchie') {
       run.munchieAttacks=(run.munchieAttacks??0)+5;
@@ -2715,6 +2873,13 @@ function advanceRun(run,dt,random) {
   }
   if (run.tactics && run.tactics.room !== room?.cell) run.tactics = null;
   if (run.revival && (run.revival.time -= dt) <= 0) run.revival = null;
+  if(run.perks?.regen&&room&&run.enemies.some(e=>e.hp&&inRoom(e,room))){
+    run.regenTime=(run.regenTime??0)+dt;
+    if(run.regenTime>=10){
+      run.regenTime-=10;
+      run.hp=Math.min(run.maxHp,run.hp+run.perks.regen);
+    }
+  }
   const protectionBeforeCombat = run.hp + run.defense;
   advanceArrows(run,room,dt,random);
   if (run.phase === 'lost') return run;
@@ -2730,7 +2895,15 @@ function advanceRun(run,dt,random) {
   if (run.phase!=='running') return run;
   advanceSecondary(run,dt,random);
   if (run.phase!=='running') return run;
-  advanceAlly(run,room,dt,random);
+  const stations=room&&run.retinue?.length?[]:null;
+  if(run.retinue){
+    run.retinue=run.retinue.filter(a=>a.hp>0&&(a.role!=='army'||(a.life-=dt)>0));
+    for(const a of run.retinue){
+      advanceAlly(run,room,dt,random,a,false,stations);
+      if(run.phase!=='running')return run;
+    }
+  }
+  advanceAlly(run,room,dt,random,run.ally,false,stations);
   if(run.phase==='running')advanceAlly(run,room,dt,random,run.mercenary?.actor??null,true);
   if (run.phase === 'skill') return run;
   advanceHeroShots(run,room,dt,random);
@@ -2810,13 +2983,13 @@ function advanceRun(run,dt,random) {
   if(!ranged && advanceReposition(hero,dt))return run;
   if (hero.approach) {
     const distance = gap(hero,hero.approach);
-    moveToward(hero,hero.approach,dt * 4.8,distance);
-    if (distance <= dt * 4.8) hero.approach = null;
+    moveToward(hero,hero.approach,dt * 4.8 * (1+(run.perks?.stride??0)/100),distance);
+    if (distance <= dt * 4.8 * (1+(run.perks?.stride??0)/100)) hero.approach = null;
     return run;
   }
   if (!gettingTonic && (nearby.length || rangedActed)) return run;
   if (priority) {
-    moveToward(hero,priority,dt * 4.8);
+    moveToward(hero,priority,dt * 4.8 * (1+(run.perks?.stride??0)/100));
     return run;
   }
   if (!run.goal) plan(run);
@@ -2824,7 +2997,7 @@ function advanceRun(run,dt,random) {
   const {target,kind} = run.goal;
   const distance = gap(hero,target);
   if (kind === 'enemy' && inRoom(target,room)) {
-    moveToward(hero,target,Math.min(dt * 4.8,distance - CHASE_DISTANCE),distance);
+    moveToward(hero,target,Math.min(dt * 4.8 * (1+(run.perks?.stride??0)/100),distance - CHASE_DISTANCE),distance);
   } else if (kind === 'chest' && distance < .48 && run.path.length <= 1) {
     if(target.opened){run.goal=null;run.path=[];return run;}
     if(target.mimic){
