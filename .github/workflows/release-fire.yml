@@ -50,9 +50,11 @@ jobs:
               -H "Authorization: Bearer $GH_TOKEN" \
               -H "Content-Type: application/octet-stream" \
               --data-binary "@$apk" \
-              "https://uploads.github.com/repos/$GH_REPO/releases/$release_id/assets?name=$apk" \
+              "https://uploads.github.com/repos/$GH_REPO/releases/$release_id/assets?name=$apk.bin" \
               -o upload.json
-            jq -e --arg name "$apk" '.name==$name and .state=="uploaded"' upload.json
+            asset_id=$(jq -er '.id' upload.json)
+            gh api --method PATCH "repos/$GH_REPO/releases/assets/$asset_id" -f name="$apk" \
+              --jq '[.name,.content_type,.state]'
             cp "$apk" original.apk
           fi
           base="https://github.com/$GH_REPO/releases/download/$TAG"
