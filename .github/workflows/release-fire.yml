@@ -33,26 +33,35 @@ jobs:
           if [[ -n "$IOS_RUN" ]]; then
             TAG="v1.0.$IOS_RUN"
           elif [[ -z "$TAG" ]]; then
-            # Backfill the most recent release when installing this workflow.
-            TAG=$(gh release view --json tagName -q .tagName)
+            # Backfill the most recent Fire release.
+            TAG=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq '[.[] | select(any(.assets[]; .name=="HollowDice.apk"))][0].tag_name')
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if gh release view "$TAG" --json assets -q '.assets[].name' | grep -Fxq HollowDice.apk; then
-            echo "APK already published for $TAG"
-            exit 0
+          assets=$(gh release view "$TAG" --json assets -q '.assets[].name')
+          if ! grep -Fxq HollowDice.apk <<< "$assets"; then
+            sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+            run=$(gh run list --workflow fire-apk.yml --branch main --event push --commit "$sha" --json databaseId -q '.[0].databaseId')
+            if [[ -z "$run" && -n "$IOS_RUN" ]]; then
+              echo "No Fire changes for this commit"
+              exit 0
+            fi
+            [[ "$run" =~ ^[0-9]+$ ]]
+            if [[ "$(gh run view "$run" --json conclusion -q .conclusion)" != success ]]; then
+              gh run watch "$run" --exit-status --interval 10
+            fi
+            gh run download "$run" --name HollowDice-Fire
+            test -s HollowDice.apk
+            gh release upload "$TAG" HollowDice.apk
           fi
-          sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
-          run=$(gh run list --workflow fire-apk.yml --branch main --event push --commit "$sha" --json databaseId -q '.[0].databaseId')
-          if [[ -z "$run" && -n "$IOS_RUN" ]]; then
-            echo "No Fire changes for this commit"
-            exit 0
+          if ! grep -Fxq HollowDice-Fire.zip <<< "$assets"; then
+            base="https://github.com/$GH_REPO/releases/download/$TAG"
+            digest=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets[] | select(.name=="HollowDice.apk") | .digest')
+            curl -fsSL --retry 3 "$base/HollowDice.apk" -o HollowDice.apk
+            echo "${digest#sha256:}  HollowDice.apk" | sha256sum -c -
+            unzip -tq HollowDice.apk
+            zip -q HollowDice-Fire.zip HollowDice.apk
+            gh release upload "$TAG" HollowDice-Fire.zip
+            curl -fsSL --retry 3 "$base/HollowDice-Fire.zip" -o download.zip
+            unzip -p download.zip HollowDice.apk | cmp - HollowDice.apk
+            echo "Verified $base/HollowDice-Fire.zip"
           fi
-          [[ "$run" =~ ^[0-9]+$ ]]
-          if [[ "$(gh run view "$run" --json conclusion -q .conclusion)" != success ]]; then
-            gh run watch "$run" --exit-status --interval 10
-          fi
-          gh run download "$run" --name HollowDice-Fire
-          test -s HollowDice.apk
-          gh release upload "$TAG" HollowDice.apk
-          gh release view "$TAG" --json assets -q '.assets[] | select(.name=="HollowDice.apk") | .url' | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "Published https://github.com/$GH_REPO/releases/download/$TAG/HollowDice.apk"
