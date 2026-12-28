@@ -1,0 +1,58 @@
+name: Attach Fire APK to release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-fire.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        type: string
+  workflow_run:
+    workflows: ['Build iOS IPA']
+    branches: [main]
+    types: [completed]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  attach:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      IOS_RUN: ${{ github.event.workflow_run.run_number }}
+    steps:
+      - name: Find the matching Fire build and publish its signed APK
+        run: |
+          set -euo pipefail
+          if [[ -n "$IOS_RUN" ]]; then
+            TAG="v1.0.$IOS_RUN"
+          elif [[ -z "$TAG" ]]; then
+            # Backfill the most recent release when installing this workflow.
+            TAG=$(gh release view --json tagName -q .tagName)
+          fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if gh release view "$TAG" --json assets -q '.assets[].name' | grep -Fxq HollowDice.apk; then
+            echo "APK already published for $TAG"
+            exit 0
+          fi
+          sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          run=$(gh run list --workflow fire-apk.yml --branch main --event push --commit "$sha" --json databaseId -q '.[0].databaseId')
+          if [[ -z "$run" && -n "$IOS_RUN" ]]; then
+            echo "No Fire changes for this commit"
+            exit 0
+          fi
+          [[ "$run" =~ ^[0-9]+$ ]]
+          if [[ "$(gh run view "$run" --json conclusion -q .conclusion)" != success ]]; then
+            gh run watch "$run" --exit-status --interval 10
+          fi
+          gh run download "$run" --name HollowDice-Fire
+          test -s HollowDice.apk
+          gh release upload "$TAG" HollowDice.apk
+          gh release view "$TAG" --json assets -q '.assets[] | select(.name=="HollowDice.apk") | .url' | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Published https://github.com/$GH_REPO/releases/download/$TAG/HollowDice.apk"
