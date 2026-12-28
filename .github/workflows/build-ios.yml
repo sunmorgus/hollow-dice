@@ -8,6 +8,15 @@ permissions:
   contents: write
 
 jobs:
+  fire:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/fire-apk.yml
+    permissions:
+      contents: read
+    secrets:
+      FIRE_KEYSTORE: ${{ secrets.FIRE_KEYSTORE }}
+      FIRE_PASSWORD: ${{ secrets.FIRE_PASSWORD }}
+
   build:
     runs-on: macos-15
     steps:
@@ -114,6 +123,6 @@ jobs:
           else
             gh release create "$tag" "$ipa" \
               --title "Hollow Dice ${VERSION}" \
-              --notes "Unsigned iOS IPA for Hollow Dice ${VERSION}. Download the .ipa and sign it with iloader." \
+              --notes "Android and iOS ${VERSION}. On Fire tablets, extract the Fire ZIP in Files and open the APK. Export your save before uninstalling an older build. On iOS, sign the IPA with iloader." \
               --target "$GITHUB_SHA"
           fi

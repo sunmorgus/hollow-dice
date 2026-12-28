@@ -16,8 +16,8 @@ async function edit(name,pattern,replacement) {
   if (!pattern.test(before)) throw Error('Check Android integration in '+name);
   await writeFile(path,before.replace(pattern,replacement));
 }
-const revision=process.env.GITHUB_SHA?.slice(0,7) || 'local';
-await edit('index.html',/Web · [\w.-]+/g,'Fire · '+revision);
+const version='1.0.'+(process.env.GITHUB_RUN_NUMBER || '1');
+await edit('index.html',/Web · [\w.-]+/g,'v'+version);
 await edit('index.html',/<script [^>]*src="install\.mjs[^"]*"[^>]*><\/script>/,
   '<script src="fire.js"></script>');
 await copyFile('fire.js',assets+'/fire.js');

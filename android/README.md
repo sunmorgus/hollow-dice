@@ -1,9 +1,9 @@
 # Hollow Dice for Fire HD 8
 
-Download **HollowDice-Fire** from a successful [Build Fire APK](https://github.com/sunmorgus/hollow-dice/actions/workflows/fire-apk.yml) run. Extract the ZIP, connect the tablet with USB debugging enabled and run the following from the extracted folder.
+Download **HollowDice-Fire-1.0.N.zip** from [Releases](https://github.com/sunmorgus/hollow-dice/releases). The number matches the IPA. Extract it in Files and tap **HollowDice-1.0.N.apk**. For USB installation, run these commands from a folder containing just the extracted APK.
 
 ```sh
-adb install -r HollowDice.apk
+adb install -r HollowDice-*.apk
 adb shell am start -n com.sunmorgus.hollowdice/.GameActivity
 ```
 
