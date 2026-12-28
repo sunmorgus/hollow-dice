@@ -7,7 +7,7 @@ adb install -r HollowDice.apk
 adb shell am start -n com.sunmorgus.hollowdice/.GameActivity
 ```
 
-The APK bundles the repo’s dist directory, runs offline in portrait and needs no Play Services. It targets Fire OS 6 or newer (API 25+) with an updated Chromium WebView. Very old WebViews may fail to load modern JavaScript. Use the in-game backup menu to transfer JSON saves between devices. Uninstalling erases local progress.
+The APK bundles the repo’s dist directory, runs offline in portrait and landscape, and needs no Play Services. Enable auto-rotate in the tablet’s quick settings to switch orientations during play. It targets Fire OS 6 or newer (API 25+) with an updated Chromium WebView. Very old WebViews may fail to load modern JavaScript. Use the in-game backup menu to transfer JSON saves between devices. Uninstalling erases local progress.
 
 ## Keep the same signature across builds
 
