@@ -44,17 +44,7 @@ jobs:
             [[ "$run" =~ ^[0-9]+$ ]]
             gh run download "$run" --name "HollowDice-Fire-$version"
             test -s "$apk"
-            # Via can handle a regular attachment even when it fails to start an APK MIME download.
-            release_id=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .id)
-            curl --fail-with-body --silent --show-error \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Content-Type: application/octet-stream" \
-              --data-binary "@$apk" \
-              "https://uploads.github.com/repos/$GH_REPO/releases/$release_id/assets?name=$apk.bin" \
-              -o upload.json
-            asset_id=$(jq -er '.id' upload.json)
-            gh api --method PATCH "repos/$GH_REPO/releases/assets/$asset_id" -f name="$apk" \
-              --jq '[.name,.content_type,.state]'
+            gh release upload "$TAG" "$apk"
             cp "$apk" original.apk
           fi
           base="https://github.com/$GH_REPO/releases/download/$TAG"
@@ -71,3 +61,27 @@ jobs:
           curl -fsSL --retry 3 "$base/$archive" -o download.zip
           unzip -p download.zip "$apk" | cmp - "$apk"
           echo "Verified $base/$archive"
+          # Serve the same signed file without a time-limited release redirect.
+          git init -q -b android-downloads downloads
+          cd downloads
+          gh auth setup-git
+          git remote add origin "https://github.com/$GH_REPO.git"
+          if git ls-remote --exit-code --heads origin refs/heads/android-downloads >/dev/null; then
+            git fetch -q --depth=1 origin android-downloads
+            git merge --ff-only FETCH_HEAD
+          fi
+          cp "../$apk" "$apk"
+          git add -- "$apk"
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish signed $apk"
+            git push origin HEAD:refs/heads/android-downloads
+          fi
+          url="https://raw.githubusercontent.com/$GH_REPO/android-downloads/$apk"
+          curl -fsS --retry 4 --retry-all-errors "$url" -o ../direct.apk -w 'Direct: %{http_code} %{content_type}\n'
+          cmp "$apk" ../direct.apk
+          echo "Verified $url"
+          notes=$(gh release view "$TAG" --json body -q .body)
+          if [[ "$notes" != *"$url"* ]]; then
+            printf '[Download %s directly](%s)\n\n%s\n' "$apk" "$url" "$notes" > ../notes.md
+            gh release edit "$TAG" --notes-file ../notes.md
+          fi
