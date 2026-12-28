@@ -1,4 +1,4 @@
-import {cp, mkdir, readFile, writeFile, rm, copyFile} from 'node:fs/promises';
+import {appendFile, cp, mkdir, readFile, writeFile, rm, copyFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
@@ -22,6 +22,26 @@ await edit('index.html',/<script [^>]*src="install\.mjs[^"]*"[^>]*><\/script>/,
   '<script src="fire.js"></script>');
 await copyFile('fire.js',assets+'/fire.js');
 await edit('style.css',/dvh/g,'vh');
+// The WebView is the game window even above the phone breakpoint.
+// Keep the HUD and footer at their natural heights and let the map fill the rest.
+await appendFile(assets+'/style.css', `
+html, body {
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+.game {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  width:100%;
+  height:100%;
+  min-height:0;
+  margin:0;
+}
+.game .viewport {height:auto;min-height:0}
+`);
 // WebView cannot download blob URLs. Let Android's document picker save the same JSON.
 await edit('backup-ui.mjs',/const link=document\.createElement\('a'\);[\s\S]*?status.textContent='Keep the downloaded JSON file somewhere safe\.';/,
   "status.textContent='Choose where to save your backup.';\n      window.FireBackup.save(text);");
