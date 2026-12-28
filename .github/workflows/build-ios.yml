@@ -17,6 +17,13 @@ jobs:
       FIRE_KEYSTORE: ${{ secrets.FIRE_KEYSTORE }}
       FIRE_PASSWORD: ${{ secrets.FIRE_PASSWORD }}
 
+  publish-fire:
+    needs: fire
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/release-fire.yml
+
   build:
     runs-on: macos-15
     steps:
@@ -124,5 +131,5 @@ jobs:
             gh release create "$tag" "$ipa" \
               --title "Hollow Dice ${VERSION}" \
               --notes "Android and iOS ${VERSION}. On Fire tablets, extract the Fire ZIP in Files and open the APK. Export your save before uninstalling an older build. On iOS, sign the IPA with iloader." \
-              --target "$GITHUB_SHA"
+              --target "$GITHUB_SHA" || gh release upload "$tag" "$ipa" --clobber
           fi

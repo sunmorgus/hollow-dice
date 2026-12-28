@@ -1,43 +1,46 @@
 name: Attach Fire APK to release
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       tag:
         description: Existing release tag
         required: true
         type: string
-  workflow_run:
-    workflows: ['Build iOS IPA']
-    branches: [main]
-    types: [completed]
 permissions:
   actions: read
   contents: write
 jobs:
   attach:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.tag }}
-      IOS_RUN: ${{ github.event.workflow_run.run_number }}
     steps:
-      - name: Find the matching Fire build and publish its signed APK
+      - name: Publish the verified Android build independently of iOS runner availability
         run: |
           set -euo pipefail
-          if [[ -n "$IOS_RUN" ]]; then
-            TAG="v1.0.$IOS_RUN"
+          if [[ -z "$TAG" ]]; then
+            TAG="v1.0.$GITHUB_RUN_NUMBER"
+            run="$GITHUB_RUN_ID"
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" --target "$GITHUB_SHA" --title "Hollow Dice ${TAG#v}" \
+                --notes "On Fire tablets, extract the Fire ZIP in Files and open the APK. Export your save before uninstalling an older build. The iOS IPA is attached when its build succeeds." \
+                || gh release view "$TAG" >/dev/null
+            fi
+          else
+            [[ "$TAG" =~ ^v1\.0\.[0-9]+$ ]]
+            sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+            run=$(gh run list --workflow build-ios.yml --branch main --commit "$sha" --json databaseId,number -q ".[] | select(.number==${TAG##*.}) | .databaseId")
           fi
-          [[ "$TAG" =~ ^v1\.0\.[0-9]+$ ]]
           version="${TAG#v}"
           apk="HollowDice-$version.apk"
           archive="HollowDice-Fire-$version.zip"
           assets=$(gh release view "$TAG" --json assets -q '.assets[].name')
           if ! grep -Fxq "$apk" <<< "$assets"; then
-            sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
-            run=$(gh run list --workflow build-ios.yml --branch main --commit "$sha" --json databaseId,number -q ".[] | select(.number==${version##*.}) | .databaseId")
             [[ "$run" =~ ^[0-9]+$ ]]
             gh run download "$run" --name "HollowDice-Fire-$version"
             test -s "$apk"
