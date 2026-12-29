@@ -164,3 +164,30 @@ const wallet3=readProfile({});
 finishRun(wallet3,defeatedWild);finishRun(wallet3,defeatedWild);
 assert.equal(wallet3.potions.ward,2,'defeat returns unused bottles exactly once');
 console.log('Wild potion drop rarity, three recipes, seeded pick-up, no duplicate, reload, checkpoint, forfeit and defeat refunds passed',distribution);
+
+for(const [id,recipe] of Object.entries(POTION_RECIPES)){
+  for(const qty of [10,100]){
+    const ingredients=Object.fromEntries(Object.entries(recipe.ingredients).map(([k,n])=>[k,n*qty]));
+    const p=readProfile({gold:recipe.cost*qty,ingredients,potions:{[id]:2}});
+    for(const key of ['gold',...Object.keys(ingredients)]){
+      const short=structuredClone(p);
+      (key==='gold'?short:short.ingredients)[key]--;
+      const before=structuredClone(short);
+      assert.equal(craftPotion(short,id,qty),false);
+      assert.deepEqual(short,before);
+    }
+    assert(craftPotion(p,id,qty));
+    assert.equal(p.gold,0);
+    assert.deepEqual(p.ingredients,{moonmint:0,emberroot:0});
+    assert.equal(p.potions[id],qty+2);
+    const r=startRun(98,'amazon',p,1,preparePotions(p));
+    assert.equal(r.potionInventory[id],qty+2);
+    r.phase='lost';
+    finishRun(p,r);
+    assert.equal(p.potions[id],qty+2);
+  }
+}
+for(const qty of [0,2,1.5,-10,'100',Infinity,NaN]){
+  assert.equal(craftPotion(readProfile({gold:9000,ingredients:{moonmint:500,emberroot:500}}),'ward',qty),false);
+}
+console.log('Exact batch costs, shortfalls, stock returns and invalid quantities passed');

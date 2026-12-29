@@ -758,13 +758,19 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 }
 .garden-recipes {display:grid;gap:8px}
 .garden-recipe {
-  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;
-  border:1px solid #81a981;border-radius:5px;padding:8px;background:#14262a;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:5px;
+  border:1px solid #81a981;border-radius:5px;padding:9px;background:#14262a;
   text-align:left;
 }
-.garden-recipe strong {color:#ffce79}
-.garden-recipe small {grid-column:1;color:var(--muted);line-height:1.25}
-.garden-recipe button {grid-column:2;grid-row:1/3}
+.garden-heading {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:3px}
+.garden-heading strong {color:#ffce79}
+.garden-heading span {font-size:.82rem;color:#ade9ad}
+.garden-recipe>small {color:var(--muted);line-height:1.3}
+.garden-recipe>small:last-of-type {color:#d7edcf}
+.garden-batches {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:3px}
+.garden-batches button {min-height:50px;padding:6px 1px;font-size:clamp(.72rem,3.3vw,.86rem);line-height:1.25;white-space:normal}
+.garden-batches button small {display:block;margin-top:3px;font-size:.9em;color:inherit}
+.garden-batches button:disabled {background:#203236;color:#a5b9b2;border-color:#50675f;opacity:1;box-shadow:none}
 
 /* The tent fills one portrait viewport. Only the bag and long descriptions scroll. */
 #class-picker.in-tent {

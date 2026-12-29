@@ -913,17 +913,23 @@ export function readProfile(saved,random = Math.random,best = 0) {
   return profile;
 }
 
-export function craftPotion(profile,id) {
+export const potionBatches=Object.freeze([1,10,100]);
+export function potionQuote(profile,id,quantity=1) {
+  if (!Object.hasOwn(POTION_RECIPES,id) || !potionBatches.includes(quantity)) return null;
   const recipe=POTION_RECIPES[id];
-  if (!recipe || profile.gold<recipe.cost) return false;
-  for (const [ingredient,count] of Object.entries(recipe.ingredients)) {
-    if ((profile.ingredients?.[ingredient] ?? 0)<count) return false;
-  }
-  profile.gold-=recipe.cost;
-  for (const [ingredient,count] of Object.entries(recipe.ingredients)) {
-    profile.ingredients[ingredient]-=count;
-  }
-  profile.potions[id]=(profile.potions[id]??0)+1;
+  const gold=recipe.cost*quantity;
+  const materials=Object.entries(recipe.ingredients).map(([key,n])=>[key,n*quantity]);
+  const ready=profile.gold>=gold && materials.every(([key,n])=>profile.ingredients?.[key]>=n)
+    && Number.isSafeInteger((profile.potions[id]??0)+quantity);
+  return {gold,materials,ready};
+}
+
+export function craftPotion(profile,id,quantity=1) {
+  const quote=potionQuote(profile,id,quantity);
+  if (!quote?.ready) return false;
+  profile.gold-=quote.gold;
+  for (const [key,n] of quote.materials) profile.ingredients[key]-=n;
+  profile.potions[id]=(profile.potions[id]??0)+quantity;
   return true;
 }
 export function preparePotions(profile) {

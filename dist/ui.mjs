@@ -10,7 +10,7 @@ import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
 import {setupBackups} from './backup-ui.mjs?v=201';
 import { drawItem } from './item-art.mjs';
-import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=201';
+import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, potionQuote, potionBatches, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=211';
 import { mercHiring,mercenaryAction,mercenaryShopEligible,beginMercenaryShopHire,mercenaryGold,floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
   resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=201';
 import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=201';
@@ -1185,34 +1185,48 @@ function talkToHerbalist() {
   nextHerbLine=(nextHerbLine+1)%herbalistLines.length;
 }
 byId('talk-herbalist').addEventListener('click',talkToHerbalist);
-function renderGarden() {
-  const stock=profile.ingredients ?? {moonmint:0,emberroot:0};
-  byId('garden-stock').replaceChildren(
-    node('span',`Moonmint · ${stock.moonmint}`),
-    node('span',`Emberroot · ${stock.emberroot}`),
-  );
+function renderGarden(crafted=null) {
+  const stock=profile.ingredients;
+  byId('wallet').textContent=profile.gold+' gold';
+  byId('garden-stock').replaceChildren(...Object.entries(ingredientInfo).map(([key,info])=>
+    node('span',info.name+' · '+stock[key].toLocaleString())));
   const recipes=Object.entries(POTION_RECIPES).map(([id,recipe])=>{
-    const card=node('section');card.className='garden-recipe';
-    const counts=Object.entries(recipe.ingredients).map(([ingredient,count])=>ingredientInfo[ingredient].name+' ×'+count).join(' · ');
-    const action=node('button',`Craft · ${recipe.cost}g`);action.className='primary';
-    const affordable=profile.gold>=recipe.cost && Object.entries(recipe.ingredients).every(([ingredient,count])=>(stock[ingredient]??0)>=count);
-    action.disabled=!affordable;
-    action.setAttribute('aria-label',recipe.name+' · '+recipe.effect+' · '+counts+' · '+recipe.cost+' gold');
-    action.addEventListener('click',()=>{
-      if(campRoom!=='garden' || !craftPotion(profile,id)) return;
-      persist();
-      renderGarden();
-      byId('garden-note').textContent=recipe.name+' crafted · one carried at the start of the next run.';
-    });
-    card.append(node('strong',recipe.name+' · '+(profile.potions[id]??0)+' ready'),node('small',recipe.effect+' Cost: '+counts+' and '+recipe.cost+' gold.'),action);
+    const card=node('section');
+    card.className='garden-recipe';
+    const heading=node('div');
+    heading.className='garden-heading';
+    heading.append(node('strong',recipe.name),node('span',profile.potions[id].toLocaleString()+' ready'));
+    const ingredients=Object.entries(recipe.ingredients).map(([key,n])=>n+' '+ingredientInfo[key].name);
+    card.append(heading,node('small',recipe.effect),node('small','Each · '+ingredients.join(' + ')));
+    const actions=node('div');
+    actions.className='garden-batches';
+    for(const quantity of potionBatches){
+      const {gold,materials,ready}=potionQuote(profile,id,quantity);
+      const action=node('button','Craft ×'+quantity);
+      action.type='button';
+      action.className='primary';
+      action.disabled=!ready;
+      const price=gold.toLocaleString()+' gold';
+      const cost=materials.map(([key,n])=>n+' '+ingredientInfo[key].name).join(' + ');
+      action.append(node('small',price));
+      action.title=price+' + '+cost;
+      action.setAttribute('aria-label','Craft '+quantity+' '+recipe.name+' · '+action.title);
+      action.addEventListener('click',()=>{
+        if(campRoom!=='garden' || !craftPotion(profile,id,quantity)) return;
+        persist();
+        renderGarden({id,quantity});
+      });
+      actions.append(action);
+    }
+    card.append(actions);
+    if(crafted?.id===id) heading.lastChild.textContent='+'+crafted.quantity+' · '+profile.potions[id].toLocaleString()+' ready';
     return card;
   });
   byId('garden-recipes').replaceChildren(...recipes);
-  byId('garden-note').textContent='Chests earn Moonmint. Boss-floor chests earn Emberroot. Tap a potion on the dungeon belt to use it, or enable Auto Potions. Unused potions return to camp.';
+  byId('garden-note').textContent=crafted
+    ? 'Crafted '+crafted.quantity+' × '+POTION_RECIPES[crafted.id].name+'. Unused potions return to camp.'
+    : 'Chests yield Moonmint. Boss-floor chests also yield Emberroot. You carry your full stock each run. Unused potions return to camp.';
 }
-byId('garden-recipes').addEventListener('click',event=>{
-  if(event.target?.tagName==='BUTTON') event.preventDefault();
-});
 let school='poison',focusSkill=0,confirmReset=false;
 function renderBook(s){
   byId('wallet').textContent=profile.gold+' gold';

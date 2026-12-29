@@ -1469,3 +1469,24 @@ console.log('Confirmed XP purchase and equipped state after reopening Riley’s'
   assert.equal(saved.profile.loadouts.amazon.Armor,'iron-3');
   console.log('Equipped slot opens details, max enhance and max rarity in two taps, reload passed');
 }
+
+{
+  saved={camp:true,profile:readProfile({lastClass:'amazon',gold:6750,ingredients:{moonmint:210,emberroot:120}})};
+  const view=await reload();
+  view['visit-garden'].click();
+  const buttons=index=>view['garden-recipes'].children[index].lastChild.children;
+  assert.deepEqual(buttons(0).map(b=>b.textContent),['Craft ×1','Craft ×10','Craft ×100']);
+  assert(!buttons(0)[2].disabled);
+  assert(buttons(1)[2].disabled);
+  buttons(0)[2].click();
+  assert.equal(saved.profile.potions.mend,100);
+  assert.equal(view.wallet.textContent,'750 gold');
+  assert(buttons(0)[1].disabled);
+  assert(!buttons(1)[1].disabled);
+  buttons(1)[1].click();
+  assert.equal(saved.profile.gold,0);
+  assert(buttons(1).every(b=>b.disabled));
+  await reload();
+  assert.deepEqual(saved.profile.potions,{mend:100,ward:10,munchie:0});
+  console.log('Greenhouse x100 and x10, shared ingredients, wallet and persistence passed');
+}
