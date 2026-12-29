@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=207">
+  <link rel="stylesheet" href="style.css?v=208">
 </head>
 <body>
   <main class="game">
@@ -143,7 +143,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 201</small>
+    <small class="build-version">Web · 208</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -580,8 +580,27 @@
     <p id="item-detail-status" role="status"></p>
     <footer class="dialog-actions"><button id="item-detail-close" class="primary" type="button">Back to gear</button></footer>
   </dialog>
+  <dialog id="loot-report" aria-labelledby="loot-title">
+    <small id="loot-caption"></small>
+    <h2 id="loot-title">Aiden’s Loot Report</h2>
+    <div id="loot-totals"></div>
+    <p id="loot-yield"></p>
+    <button id="loot-toggle" class="quiet"></button>
+    <section id="loot-confirm" hidden>
+      <strong id="loot-preview"></strong>
+      <p>Permanently salvage identical or weaker rolls of the same design and rarity now and after each run, including Legendary gear. Keeps tradeoffs, locked gear, equipped and enhanced copies, socketed items, Nathan’s exclusives and Super Legendaries.</p>
+      <button class="primary" id="loot-enable">Salvage &amp; enable</button>
+      <button class="quiet" id="loot-cancel">Cancel</button>
+    </section>
+    <div class="loot-tabs"><button id="loot-all"></button><button id="loot-upgrades"></button></div>
+    <div id="loot-list"></div>
+    <div id="loot-pages"><button class="quiet" id="loot-prev">Prev</button> <span id="loot-page"></span> <button class="quiet" id="loot-next">Next</button></div>
+    <small id="loot-help"></small>
+    <button class="primary" id="loot-close" autofocus>Back to camp</button>
+  </dialog>
   <dialog id="camp-menu" aria-labelledby="camp-menu-title">
     <h2 id="camp-menu-title">Camp Menu</h2>
+    <button class="quiet" id="camp-loot">Loot report &amp; duplicate cleanup</button>
     <section class="automation-settings" aria-label="Automation settings">
       <h3>Automation</h3>
       <div class="automation-buttons">
@@ -600,7 +619,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 201</small>
+    <small class="build-version">Web · 208</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -668,6 +687,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=204"></script>
+  <script type="module" src="ui.mjs?v=208"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import {readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=208';
 import {createScreenLock} from './keep-awake.mjs';
 import {ultimateCost,missing,unlocked as hasUltimate,unlock,earned,trees,paths,points,budget,legacyBuild,progress as pointProgress,spent,total,parent,learn,respec,available,triggers,resetCost,enroll} from './necromancy.mjs?v=201';
 import {weightText,mods,capacity,gems,modText,prices,smith} from './rolls.mjs?v=201';
@@ -82,6 +83,7 @@ try {
 }
 let run = restore(stored?.run) ?? startRun();
 const profile = readProfile(stored?.profile,Math.random,floorRecord(stored ?? {}).best);
+const ledger=readLedger(stored?.ledger,profile);
 const refunded=enroll(profile.mastery.necromancer);
 // Pre-drop saves could hold a camp token during a run with mercenaries disabled.
 if(stored?.run&&run.phase!=='lost'&&!run.mercenary&&profile.mercenary.favors){
@@ -174,8 +176,8 @@ function persist(checkpoint) {
   if (run.phase === 'lost') {
     const fresh = !run.shopRefreshed;
     finishRun(profile,run);
-    if (fresh && automation.salvage) {
-      const sale = salvageThroughTier(profile,automation.salvageTier);
+    if (fresh && !run.forfeitSettled) {
+      const sale = recordRun(ledger,profile,run.drops??[],run.floor,automation.salvage?automation.salvageTier:null);
       if (sale.count) run.autoSalvaged = sale;
     }
   }
@@ -186,7 +188,7 @@ function persist(checkpoint) {
     const waitStart=pendingAuto?.run===run && pendingAuto.phase===run.phase ? pendingAuto.startedAt : null;
     offlineAt = offlineEligible() ? Math.trunc(checkpoint ?? waitStart ?? Date.now()) : null;
     localStorage.setItem(key,JSON.stringify({
-      importId:stored?.importId,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
+      importId:stored?.importId,ledger,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
       autoPotion:automation.potion,stopAtPuzzle:automation.puzzle,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,lastRunFloor,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       offlineAt,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
@@ -1913,7 +1915,7 @@ function settleSafeStop() {
     bank(profile,run);
     const fresh=!run.shopRefreshed;
     finishRun(profile,run,Math.random,true);
-    if (fresh && automation.salvage) salvageThroughTier(profile,automation.salvageTier);
+    if (fresh) recordRun(ledger,profile,run.drops??[],checkpoint,automation.salvage?automation.salvageTier:null);
     returnToCamp(run.drops??[]);
   }
   byId('camp-status').textContent=defeated
@@ -2002,6 +2004,90 @@ for (const [id,pet] of Object.entries(companions)) {
   byId('pets').append(button);
 }
 
+const lootDialog=byId('loot-report');
+let lootPage=0,upgradeOnly=false;
+function showLoot(){
+  const rows=reviewRows(ledger,profile,selectedClass);
+  const upgrades=rows.filter(row=>row.upgrade);
+  byId('loot-totals').replaceChildren(...[
+    [ledger.runs,'Runs'],[ledger.floor,'Best floor'],[ledger.found,'Gear secured'],
+    [ledger.auto,'Tier salvage'],[ledger.duplicates,'Duplicates'],[upgrades.length,'Upgrades']
+  ].map(([value,label])=>{
+    const tile=node('div');
+    tile.append(node('strong',value.toLocaleString()),node('small',label));
+    return tile;
+  }));
+  byId('loot-yield').textContent='Salvage earned · +'+ledger.gold.toLocaleString()+' gold · +'+ledger.scrap.toLocaleString()+' scrap';
+  byId('loot-caption').textContent=ledger.runs?'Since your last camp visit':'Your next run starts a new report';
+  if(!upgrades.length) upgradeOnly=false;
+  const choices=upgradeOnly?upgrades:rows;
+  byId('loot-upgrades').disabled=!upgrades.length;
+  for(const [id,on] of [['loot-upgrades',upgradeOnly],['loot-all',!upgradeOnly]])
+    byId(id).setAttribute('aria-pressed',String(on));
+  byId('loot-all').textContent='Kept rolls · '+rows.length;
+  byId('loot-upgrades').textContent='Upgrades · '+upgrades.length;
+  const pages=Math.max(1,Math.ceil(choices.length/5));
+  lootPage=Math.min(lootPage,pages-1);
+  byId('loot-pages').hidden=pages===1;
+  byId('loot-prev').disabled=!lootPage;
+  byId('loot-next').disabled=lootPage===pages-1;
+  byId('loot-page').textContent=(lootPage+1)+' / '+pages;
+  const list=byId('loot-list');
+  list.replaceChildren();
+  if(!choices.length) list.append(node('small','No gear retained from these runs.'));
+  for(const {item,upgrade,changes,fits} of choices.slice(lootPage*5,lootPage*5+5)){
+    const button=node('button'),label=node('span');
+    button.className='quiet';
+    paintTier(button,item);
+    const title=node('strong',item.name);
+    const detail=upgrade?'↑ '+changes.slice(0,2).map(d=>d.text).join(' · '):
+      !fits?heroClass(item.owner).name:changes.length?'Compare stats':'Same stats';
+    label.append(title,node('small',tiers[item.tier].name+' · '+detail));
+    button.append(icon(item),label,node('span','›'));
+    button.addEventListener('click',()=>{
+      lootDialog.close();
+      visitCamp('hero',item.id);
+    });
+    list.append(button);
+  }
+  byId('loot-help').textContent='Upgrades improve at least one '+heroClass(selectedClass).name+' stat with no stat loss in the main slot.';
+  byId('loot-toggle').textContent=ledger.enabled?'Duplicate cleanup ON · Turn off':'Preview duplicate cleanup';
+  byId('loot-confirm').hidden=true;
+  byId('loot-toggle').hidden=false;
+  if(!lootDialog.open) lootDialog.showModal();
+  lootDialog.scrollTop=0;
+}
+function openLoot(){
+  ledger.reviewed=true;
+  lootPage=0;
+  upgradeOnly=false;
+  persist();
+  showLoot();
+}
+byId('camp-loot').addEventListener('click',()=>{campMenu.close();openLoot()});
+byId('loot-close').addEventListener('click',()=>lootDialog.close());
+byId('loot-prev').addEventListener('click',()=>{lootPage--;showLoot()});
+byId('loot-next').addEventListener('click',()=>{lootPage++;showLoot()});
+for(const id of ['loot-all','loot-upgrades']) byId(id).addEventListener('click',()=>{
+  lootPage=0;upgradeOnly=id==='loot-upgrades';showLoot();
+});
+byId('loot-toggle').addEventListener('click',()=>{
+  if(ledger.enabled){ledger.enabled=false;persist();showLoot();return}
+  const sale=duplicatePreview(profile);
+  byId('loot-preview').textContent='Entire inventory · '+sale.count+' duplicates → +'+sale.gold+' gold · +'+sale.scrap+' scrap';
+  byId('loot-toggle').hidden=true;
+  byId('loot-confirm').hidden=false;
+  byId('loot-confirm').scrollIntoView({block:'nearest'});
+});
+byId('loot-cancel').addEventListener('click',()=>showLoot());
+byId('loot-enable').addEventListener('click',()=>{
+  if(ledger.enabled || byId('loot-confirm').hidden) return;
+  ledger.enabled=true;
+  recordCleanup(ledger,profile,consolidate(profile));
+  byId('wallet').textContent=profile.gold+' gold';
+  persist();showLoot();
+});
+
 function openCamp(id,drops=null) {
   profile.lastClass = id;
   selectedClass = id;
@@ -2012,6 +2098,7 @@ function openCamp(id,drops=null) {
   setScreenLock(false);
   persist();
   visitCamp('hub');
+  if(ledger.runs && !ledger.reviewed) openLoot();
 }
 
 // Inventory, forge, and salvage views.
@@ -3000,7 +3087,7 @@ byId('confirm').addEventListener('click',event => {
   const keptRecord=recordAfterForfeit();
   const settled=forfeitRun(profile,run);
   if (!settled) return;
-  const sale=settled.checkpoint.floor && automation.salvage ? salvageThroughTier(profile,automation.salvageTier) : null;
+  const sale=recordRun(ledger,profile,settled.drops,run.floor,settled.checkpoint.floor && automation.salvage ? automation.salvageTier : null);
   record=keptRecord;
   returnToCamp(settled.drops);
   if (sale?.count) byId('camp-status').textContent=`Auto Salvage: ${sale.count} items · +${sale.gold}g · +${sale.scrap} scrap`;

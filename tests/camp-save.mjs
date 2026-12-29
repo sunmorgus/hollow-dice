@@ -1393,3 +1393,28 @@ console.log('Confirmed XP purchase and equipped state after reopening Riley’s'
   }
   console.log('Vertical boss meter, boss floor and cycle reset passed');
 }
+
+{
+  const p=readProfile({lastClass:'amazon'});
+  const r=startRun(811,'amazon',p);
+  Object.assign(r,{phase:'lost',floor:4,hp:0,drops:['iron','iron','iron']});
+  saved={profile:p,run:snapshot(r),best:4,bestClass:'amazon'};
+  await reload();
+  const view=await reload();
+  view.enter.click();
+  assert(view['loot-report'].open);
+  assert.equal(saved.ledger.runs,1);
+  assert.equal(saved.ledger.found,3);
+  view['loot-toggle'].click();
+  assert.equal(saved.profile.copies.iron,3);
+  view['loot-enable'].click();
+  assert.equal(saved.profile.copies.iron,1);
+  assert.equal(saved.ledger.duplicates,2);
+  assert(saved.ledger.enabled);
+  const camp=await reload();
+  assert(!camp['loot-report'].open);
+  camp['camp-loot'].click();
+  camp['loot-list'].children[0].click();
+  assert(camp['item-detail'].open);
+  console.log('Camp loot preview, single settlement, persistence and gear review passed');
+}

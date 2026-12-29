@@ -1500,3 +1500,21 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
   .shield-word {display:none}
   .shield-short {display:inline}
 }
+
+#loot-report {width:min(94vw,410px);text-align:center;padding:14px;border:2px solid #ba8b55;background:linear-gradient(#342939,#171823 50%);font-size:.92rem}
+#loot-report h2 {margin:4px 0 12px;color:#ffe19a}
+#loot-report small {display:block;color:#c5bed1;line-height:1.35}
+#loot-totals {display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#loot-totals div {background:#121320aa;padding:7px 1px;border:1px solid #635062}
+#loot-totals strong {font-size:1.2rem;color:#ffda88}
+#loot-yield {color:#a8e3b1;font-size:.85rem}
+#loot-confirm {padding:10px;background:#241c29;border:1px solid #b48956;font-size:.88rem;line-height:1.35}
+#loot-confirm strong {color:#ffdc87}
+.loot-tabs {display:flex;gap:5px;margin:12px 0 6px}
+.loot-tabs button {flex:1;padding:7px 2px;font-size:.86rem}
+.loot-tabs [aria-pressed=true] {border-color:#edc57e;color:#ffe29e;background:#463142}
+#loot-list button {width:100%;display:grid;grid-template-columns:28px 1fr 12px;align-items:center;gap:6px;text-align:left;margin:2px 0;padding:6px;border-left:3px solid var(--tier);white-space:normal}
+#loot-list strong {color:var(--tier);font-size:.92rem}
+#loot-list canvas {image-rendering:pixelated;width:26px;height:26px}
+#loot-pages,#loot-help {margin:9px 0}
+#loot-close,#loot-toggle,#camp-loot {width:100%}
