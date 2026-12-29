@@ -1518,3 +1518,8 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #loot-list canvas {image-rendering:pixelated;width:26px;height:26px}
 #loot-pages,#loot-help {margin:9px 0}
 #loot-close,#loot-toggle,#camp-loot {width:100%}
+
+#item-detail .quick-forge {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;background:var(--night);border:1px solid #836345;border-radius:6px}
+.quick-forge>small {grid-column:1/-1;text-align:center;color:#f5d597;font-size:.76rem;line-height:1.35}
+#item-detail .quick-forge button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;padding:7px 3px;white-space:normal;line-height:1.25;font-size:.82rem}
+#item-detail .quick-forge button small {color:inherit;font-size:.76rem}

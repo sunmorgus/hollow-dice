@@ -1,3 +1,4 @@
+import {quickQuote,applyQuickForge} from './quick-forge.mjs?v=210';
 import {equipUpgrades,readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=209';
 import {createScreenLock} from './keep-awake.mjs';
 import {ultimateCost,missing,unlocked as hasUltimate,unlock,earned,trees,paths,points,budget,legacyBuild,progress as pointProgress,spent,total,parent,learn,respec,available,triggers,resetCost,enroll} from './necromancy.mjs?v=201';
@@ -2259,7 +2260,7 @@ byId('confirm-return-karl').addEventListener('click',()=>{
 function gearFilter() {
   return selectedSlot==='Secondary' && selectedClass==='barbarian' ? 'Weapon' : selectedSlot;
 }
-function renderArmory(message = '') {
+function renderArmory(message = '',keepQuickForge=false) {
   const loadout = profile.loadouts[selectedClass];
   const perks = classBonuses(selectedClass,loadout,profile.enhancements,profile.mastery[selectedClass].ranks,profile.mastery[selectedClass].masterSkill,profile.mastery[selectedClass].book);
   const stats = startingStats(selectedClass,perks);
@@ -2360,6 +2361,7 @@ function renderArmory(message = '') {
       selectedItem = selectedSlot && tab!=='shop' ? item?.id : null;
       renderArmory();
       byId('slots').children[slots.indexOf(slot)].focus({preventScroll:true});
+      if(item && selectedSlot && (inventory || improving) && selectedItem===item.id) openItemDetail();
     });
     return button;
   }));
@@ -2493,6 +2495,7 @@ function renderArmory(message = '') {
     compare.append(sell);
     return;
   }
+  if (owned && usable && (inventory || improving)) renderQuickForge(compare,item,keepQuickForge);
   if (improving) renderWork(compare,item,tempers.get(item.id),offers.get(item.id),rank);
   if(owned&&stash)renderRolls(compare,item,improving);
 
@@ -2641,6 +2644,46 @@ function renderRolls(panel,item,work){
   wrap.append(node('strong',item.gem?'Replace '+gems[item.gem][0]+' · old gem lost':'Socket · Choose one gem'));
   for(const [key,[name,stat,n]] of Object.entries(gems))if(key!==item.gem)action('socket',name+' · '+modText([stat,n]),key);
   panel.append(wrap);
+}
+
+function renderQuickForge(panel,item,keepVisible){
+  const actions=node('section');
+  actions.className='quick-forge';
+  actions.setAttribute('aria-label','Quick forge');
+  const summary=node('small','Max affordable · '+profile.gold.toLocaleString()+'g · '+profile.scrap.toLocaleString()+' scrap available');
+  actions.append(summary);
+  let available=false;
+  for(const mode of ['enhance','upgrade']){
+    const quote=quickQuote(profile,selectedClass,item.id,mode);
+    const enhancing=mode==='enhance';
+    const label=enhancing?'Enhance':'Upgrade';
+    const button=node('button');
+    button.type='button';
+    button.disabled=!quote;
+    if(!quote){
+      const next=enhancing?enhancementOffer(profile,item.id):forgeOffer(profile,item.id);
+      const reason=enhancing?(next?'Need resources':'Max +10'):
+        profile.locked.includes(item.id)?'Locked':!next?'No upgrade':
+        next.level>forgeRank(profile).level?'Rank '+next.level+' needed':
+        next.requiredEnhancement && enhancementLevel(item,profile.enhancements)<next.requiredEnhancement?'Needs +10':'Need resources';
+      button.append(node('strong',label),node('small',reason));
+    }else{
+      available=true;
+      const target=enhancing?'+'+quote.level:tiers[catalog[quote.next].tier].name;
+      const cost=quote.gold.toLocaleString()+'g'+(quote.scrap?' + '+quote.scrap.toLocaleString()+' scrap':'');
+      button.className='primary';
+      button.append(node('strong',label+' → '+target),node('small',cost));
+      button.setAttribute('aria-label',label+' to '+target+' for '+cost);
+      button.addEventListener('click',()=>{
+        if(selectedClass!==quote.owner || selectedItem!==quote.id || !applyQuickForge(profile,quote)) return;
+        selectedItem=quote.next;
+        persist();
+        renderArmory(tiers[catalog[quote.next].tier].name+' '+gearDetails(catalog[quote.next],profile.enhancements).name+' · Spent '+cost,true);
+      });
+    }
+    actions.append(button);
+  }
+  if(available || keepVisible) panel.append(actions);
 }
 
 function renderWork(compare,item,temper,offer,rank) {

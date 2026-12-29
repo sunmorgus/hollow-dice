@@ -1444,3 +1444,28 @@ console.log('Confirmed XP purchase and equipped state after reopening Riley’s'
   assert.equal(saved.autoEquip,false);
   console.log('Auto Equip opt-in, inventory scan, persistence, checkpoint and salvage order passed');
 }
+
+{
+  saved={camp:true,profile:readProfile({lastClass:'amazon',gold:5000,scrap:30,forgeXp:120,
+    owned:['iron'],loadouts:{amazon:{Armor:'iron'}}})};
+  const view=await reload();
+  view['visit-hero'].click();
+  view.slots.children[1].click();
+  assert(view['item-detail'].open);
+  const quick=()=>view.compare.children.find(n=>n.className==='quick-forge');
+  const enhanceAll=quick().children[1];
+  assert.match(enhanceAll.children[0].textContent,/Enhance → \+10/);
+  assert.match(enhanceAll.children[1].textContent,/30 scrap/);
+  enhanceAll.click();
+  assert.equal(saved.profile.enhancements.iron,10);
+  assert.equal(saved.profile.gold,3275);
+  assert(view['item-detail'].open);
+  quick().children[2].click();
+  assert.equal(saved.profile.loadouts.amazon.Armor,'iron-3');
+  assert.equal(saved.profile.gold,2250);
+  assert.equal(saved.profile.enhancements.iron,10);
+  assert(view['item-detail'].open);
+  await reload();
+  assert.equal(saved.profile.loadouts.amazon.Armor,'iron-3');
+  console.log('Equipped slot opens details, max enhance and max rarity in two taps, reload passed');
+}
