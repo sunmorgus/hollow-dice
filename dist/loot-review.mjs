@@ -1,4 +1,4 @@
-import {catalog,canSalvage,salvageValue,scrapValue,salvageThroughTier,gearDeltas,fitsSlot} from './armory.mjs?v=201';
+import {equip,slots,catalog,canSalvage,salvageValue,scrapValue,salvageThroughTier,gearDeltas,fitsSlot} from './armory.mjs?v=201';
 
 // Compare only equal designs, rarity and affix sets. Keep incomparable rolls.
 // For dual wielding, discard a copy only if two others can replace it.
@@ -53,9 +53,11 @@ export function consolidate(p){
 
 export function readLedger(data,p){
   const ledger={enabled:data?.enabled===true,reviewed:data?.reviewed===true};
-  for(const k of ['runs','floor','found','duplicates','auto','gold','scrap'])
+  for(const k of ['runs','floor','found','duplicates','equipped','auto','gold','scrap'])
     ledger[k]=Number.isSafeInteger(data?.[k])&&data[k]>=0?data[k]:0;
   ledger.ids=Array.isArray(data?.ids)?[...new Set(data.ids.filter(id=>typeof id==='string'&&Object.hasOwn(p.copies,id)))]:[];
+  ledger.worn=Array.isArray(data?.worn)?data.worn.filter(x=>x && slots.includes(x.slot) &&
+    Object.hasOwn(p.loadouts,x.owner) && p.loadouts[x.owner][x.slot]===x.id && Object.hasOwn(p.copies,x.id)).slice(-25):[];
   return ledger;
 }
 export function recordCleanup(ledger,p,sale){
@@ -64,7 +66,55 @@ export function recordCleanup(ledger,p,sale){
   ledger.scrap+=sale.scrap;
   ledger.ids=ledger.ids.filter(id=>p.copies[id]);
 }
-export function recordRun(l,p,drops,floor,autoTier){
+// A direct upgrade must retain every current bonus, including temper stats.
+// The Knight's extra shield mitigation is applied outside the bonus table.
+function comparison(p,owner,item,slot){
+  const current=catalog[p.loadouts[owner][slot]];
+  const changes=gearDeltas(item,current,p.enhancements,slot);
+  const shieldLoss=owner==='knight' && slot==='Secondary' && current?.tier>=4 && item.tier<4;
+  return {changes,upgrade:!shieldLoss && changes.length>0 && changes.every(d=>d.change>0)};
+}
+
+export function equipUpgrades(l,p,owner,ids){
+  const set=p.loadouts[owner];
+  if(!set || !ids.length) return 0;
+  const locked=new Set(p.locked);
+  const candidates=new Set(ids);
+  const changes=[];
+  for(const slot of slots){
+    const previous=set[slot];
+    if(locked.has(previous)) continue;
+    let best=previous;
+    // Prefer higher rarity among competing improvements, then refine the
+    // choice only when doing so gives up none of the selected bonuses.
+    const eligible=[];
+    for(const id of candidates){
+      const item=catalog[id];
+      if(!p.copies[id] || locked.has(id) || id===previous || !fitsSlot(owner,item,slot)) continue;
+      if(Object.values(set).includes(id) && p.copies[id]<2) continue;
+      if(owner==='barbarian' && slot==='Secondary' && previous && catalog[previous].slot!==item.slot) continue;
+      if(comparison(p,owner,item,slot).upgrade) eligible.push(item);
+    }
+    eligible.sort((a,b)=>b.tier-a.tier || a.id.localeCompare(b.id));
+    for(const item of eligible){
+      if(best===previous){best=item.id;continue}
+      const delta=gearDeltas(item,catalog[best],p.enhancements,slot);
+      if(owner==='knight' && slot==='Secondary' && catalog[best].tier>=4 && item.tier<4) continue;
+      if(delta.length && delta.every(d=>d.change>0)) best=item.id;
+    }
+    if(best===previous || !equip(p,owner,best,slot)) continue;
+    changes.push({owner,slot,id:best});
+    if(owner==='barbarian' && slot==='Weapon' && previous) candidates.add(previous);
+  }
+  for(const change of changes){
+    l.worn=l.worn.filter(x=>x.owner!==owner || x.slot!==change.slot);
+    l.worn.push(change);
+  }
+  l.equipped+=changes.length;
+  return changes.length;
+}
+
+export function recordRun(l,p,drops,floor,autoTier,equipOwner=null){
   if(l.reviewed) Object.assign(l,readLedger({enabled:l.enabled},p));
   l.runs++;
   l.floor=Math.max(l.floor,floor);
@@ -72,6 +122,7 @@ export function recordRun(l,p,drops,floor,autoTier){
   const ids=new Set(l.ids);
   for(const id of drops) if(p.copies[id]) ids.add(id);
   l.ids=[...ids];
+  if(equipOwner) equipUpgrades(l,p,equipOwner,drops);
   const auto=autoTier==null?{count:0,gold:0,scrap:0}:salvageThroughTier(p,autoTier);
   l.auto+=auto.count;
   l.gold+=auto.gold;
@@ -82,12 +133,10 @@ export function recordRun(l,p,drops,floor,autoTier){
 }
 
 export function reviewRows(l,p,owner){
-  const set=p.loadouts[owner];
   return l.ids.filter(id=>p.copies[id]).map(id=>{
     const item=catalog[id];
     const fits=fitsSlot(owner,item,item.slot);
-    const changes=fits?gearDeltas(item,catalog[set[item.slot]],p.enhancements):[];
-    const upgrade=changes.length>0 && changes.every(d=>d.change>0);
+    const {changes,upgrade}=fits?comparison(p,owner,item,item.slot):{changes:[],upgrade:false};
     return {item,upgrade,changes,fits};
   }).sort((a,b)=>Number(b.upgrade)-Number(a.upgrade)||Number(b.fits)-Number(a.fits)||b.item.tier-a.item.tier||a.item.name.localeCompare(b.item.name));
 }

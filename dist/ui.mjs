@@ -1,4 +1,4 @@
-import {readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=208';
+import {equipUpgrades,readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=209';
 import {createScreenLock} from './keep-awake.mjs';
 import {ultimateCost,missing,unlocked as hasUltimate,unlock,earned,trees,paths,points,budget,legacyBuild,progress as pointProgress,spent,total,parent,learn,respec,available,triggers,resetCost,enroll} from './necromancy.mjs?v=201';
 import {weightText,mods,capacity,gems,modText,prices,smith} from './rolls.mjs?v=201';
@@ -109,6 +109,7 @@ const automation = {
   roll: stored?.autoRoll ?? run.autoRoll ?? true,
   shop: stored?.autoShop ?? legacyAuto,
   replay: stored?.autoReplay ?? legacyAuto,
+  equip: stored?.autoEquip===true,
   salvage: stored?.autoSalvage ?? false,
   puzzle: stored?.stopAtPuzzle === true,
   potion: stored?.autoPotion ?? stored?.run?.autoPotion ?? true,
@@ -177,7 +178,7 @@ function persist(checkpoint) {
     const fresh = !run.shopRefreshed;
     finishRun(profile,run);
     if (fresh && !run.forfeitSettled) {
-      const sale = recordRun(ledger,profile,run.drops??[],run.floor,automation.salvage?automation.salvageTier:null);
+      const sale = recordRun(ledger,profile,run.drops??[],run.floor,automation.salvage?automation.salvageTier:null,automation.equip?run.classId:null);
       if (sale.count) run.autoSalvaged = sale;
     }
   }
@@ -189,7 +190,7 @@ function persist(checkpoint) {
     offlineAt = offlineEligible() ? Math.trunc(checkpoint ?? waitStart ?? Date.now()) : null;
     localStorage.setItem(key,JSON.stringify({
       importId:stored?.importId,ledger,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
-      autoPotion:automation.potion,stopAtPuzzle:automation.puzzle,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,lastRunFloor,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
+      autoPotion:automation.potion,stopAtPuzzle:automation.puzzle,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,lastRunFloor,autoEquip:automation.equip,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       offlineAt,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
     }));
@@ -598,13 +599,14 @@ function renderSkillBanner() {
   byId('skill-detail').textContent = missed ? 'No effect'+(active ? ' · '+active : '') : active || notice.result;
 }
 
-const automationLabels = {roll:'Auto Roll',shop:'Auto Shop',replay:'Auto Replay',salvage:'Auto Salvage',potion:'Auto Potions',puzzle:'Stop at Puzzle Room'};
+const automationLabels = {roll:'Auto Roll',shop:'Auto Shop',replay:'Auto Replay',salvage:'Auto Salvage',equip:'Auto Equip',potion:'Auto Potions',puzzle:'Stop at Puzzle Room'};
 const automationHelp = {
   puzzle:'Pause at puzzle rooms even during offline Auto Play. Solve manually to resume.',
   roll:'Automatically roll hero skill and boss tactic dice',
   shop:'Automatically buy dungeon workshop boosts and continue',
   replay:'Automatically restart the same class, difficulty and region after defeat',
   potion:'Automatically consume crafted potions when needed; manual use remains available',
+  equip:'Equip direct upgrades for the active hero before salvage. Lock an item to keep it in place.',
   salvage:'Salvage gear up to the selected rarity when a run ends; equipped and enhanced gear is protected',
 };
 const automationButtons = Object.fromEntries(Object.keys(automationLabels).map(mode=>[
@@ -635,6 +637,13 @@ function cancelAuto() {
 }
 function setAutomation(mode,enabled) {
   automation[mode]=enabled;
+  if(mode==='equip' && screen==='ready' && selectedClass){
+    const count=enabled?equipUpgrades(ledger,profile,selectedClass,profile.owned):0;
+    byId('camp-equip-help').textContent=enabled
+      ? (count?count+' slot'+(count===1?'':'s')+' improved':'No direct upgrades')+' · '+heroClass(selectedClass).name+'. New drops checked before salvage. Lock gear to keep it in place.'
+      : 'Checks your inventory now and new drops after each run. Only equips gains with no stat loss. Skips locked gear.';
+    if(count) updateCampHeroSelection();
+  }
   if (mode==='replay' && !enabled) {
     autoRuns=0;
     lastRunFloor=null;
@@ -1915,7 +1924,7 @@ function settleSafeStop() {
     bank(profile,run);
     const fresh=!run.shopRefreshed;
     finishRun(profile,run,Math.random,true);
-    if (fresh) recordRun(ledger,profile,run.drops??[],checkpoint,automation.salvage?automation.salvageTier:null);
+    if (fresh) recordRun(ledger,profile,run.drops??[],checkpoint,automation.salvage?automation.salvageTier:null,automation.equip?run.classId:null);
     returnToCamp(run.drops??[]);
   }
   byId('camp-status').textContent=defeated
@@ -2018,6 +2027,15 @@ function showLoot(){
     return tile;
   }));
   byId('loot-yield').textContent='Salvage earned · +'+ledger.gold.toLocaleString()+' gold · +'+ledger.scrap.toLocaleString()+' scrap';
+  const equipped=byId('loot-equipped');
+  equipped.hidden=!ledger.equipped;
+  equipped.replaceChildren(node('strong','Auto-equipped · '+ledger.equipped));
+  for(const {owner,slot,id} of ledger.worn){
+    if(owner!==selectedClass || profile.loadouts[owner][slot]!==id) continue;
+    const line=node('small',slotLabel(slot,owner)+' · '+catalog[id].name);
+    line.style.color=tiers[catalog[id].tier].color;
+    equipped.append(line);
+  }
   byId('loot-caption').textContent=ledger.runs?'Since your last camp visit':'Your next run starts a new report';
   if(!upgrades.length) upgradeOnly=false;
   const choices=upgradeOnly?upgrades:rows;
@@ -3087,7 +3105,7 @@ byId('confirm').addEventListener('click',event => {
   const keptRecord=recordAfterForfeit();
   const settled=forfeitRun(profile,run);
   if (!settled) return;
-  const sale=recordRun(ledger,profile,settled.drops,run.floor,settled.checkpoint.floor && automation.salvage ? automation.salvageTier : null);
+  const sale=recordRun(ledger,profile,settled.drops,run.floor,settled.checkpoint.floor && automation.salvage ? automation.salvageTier : null,automation.equip?run.classId:null);
   record=keptRecord;
   returnToCamp(settled.drops);
   if (sale?.count) byId('camp-status').textContent=`Auto Salvage: ${sale.count} items · +${sale.gold}g · +${sale.scrap} scrap`;

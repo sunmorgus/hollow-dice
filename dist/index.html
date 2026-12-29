@@ -128,7 +128,9 @@
           <button type="button" class="quiet" id="menu-auto-salvage" aria-pressed="false">Auto Salvage OFF</button>
           <button type="button" class="quiet" id="menu-auto-potion" aria-pressed="true">Auto Potions ON</button>
           <button type="button" class="quiet" id="menu-auto-puzzle" aria-pressed="false">Stop at Puzzle Room OFF</button>
+          <button type="button" class="quiet" id="menu-auto-equip" aria-pressed="false" aria-describedby="menu-equip-help" style="grid-column:1/-1">Auto Equip OFF</button>
         </div>
+        <small id="menu-equip-help">Checks secured drops before salvage for the next run. Only equips gains with no stat loss. Skips locked gear.</small>
         <label class="salvage-tier" for="menu-salvage-tier">Salvage up to
           <select id="menu-salvage-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
         </label>
@@ -143,7 +145,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 208</small>
+    <small class="build-version">Web · 209</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -585,6 +587,7 @@
     <h2 id="loot-title">Aiden’s Loot Report</h2>
     <div id="loot-totals"></div>
     <p id="loot-yield"></p>
+    <p id="loot-equipped" hidden></p>
     <button id="loot-toggle" class="quiet"></button>
     <section id="loot-confirm" hidden>
       <strong id="loot-preview"></strong>
@@ -610,7 +613,9 @@
         <button type="button" class="quiet" id="camp-auto-salvage" aria-pressed="false">Auto Salvage OFF</button>
           <button type="button" class="quiet" id="camp-auto-potion" aria-pressed="true">Auto Potions ON</button>
           <button type="button" class="quiet" id="camp-auto-puzzle" aria-pressed="false">Stop at Puzzle Room OFF</button>
-      </div>
+        <button type="button" class="quiet" id="camp-auto-equip" aria-pressed="false" aria-describedby="camp-equip-help" style="grid-column:1/-1">Auto Equip OFF</button>
+        </div>
+        <small id="camp-equip-help">Checks your inventory now and new drops after each run. Only equips gains with no stat loss. Skips locked gear.</small>
       <label class="salvage-tier" for="camp-salvage-tier">Salvage up to
         <select id="camp-salvage-tier"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Epic</option></select>
       </label>
@@ -619,7 +624,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 208</small>
+    <small class="build-version">Web · 209</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -687,6 +692,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=208"></script>
+  <script type="module" src="ui.mjs?v=209"></script>
 </body>
 </html>

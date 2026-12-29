@@ -1418,3 +1418,29 @@ console.log('Confirmed XP purchase and equipped state after reopening Riley’s'
   assert(camp['item-detail'].open);
   console.log('Camp loot preview, single settlement, persistence and gear review passed');
 }
+
+{
+  const p=readProfile({lastClass:'amazon',owned:['iron','iron-1'],loadouts:{amazon:{Armor:'iron'}}});
+  saved={profile:p,camp:true};
+  const camp=await reload();
+  assert.equal(camp['camp-auto-equip'].textContent,'Auto Equip OFF');
+  camp['camp-menu-button'].click();
+  camp['camp-auto-equip'].click();
+  assert.equal(saved.profile.loadouts.amazon.Armor,'iron-1');
+  assert.equal(camp['menu-auto-equip'].textContent,'Auto Equip ON');
+  assert.equal(saved.autoEquip,true);
+  const r=startRun(29,'amazon',saved.profile);
+  Object.assign(r,{floor:8,drops:['iron-2','iron-4'],checkpoint:{floor:6,gold:0,drops:1}});
+  saved={...saved,camp:false,run:snapshot(r),autoRoll:false,autoShop:false,autoReplay:false,autoSalvage:true,autoSalvageTier:3};
+  const game=await reload();
+  assert.equal(game['menu-auto-equip'].textContent,'Auto Equip ON');
+  game.restart.click(); game.confirm.click();
+  assert.equal(saved.profile.loadouts.amazon.Armor,'iron-2');
+  assert.equal(saved.profile.copies['iron-4'],undefined);
+  assert(!game['loot-equipped'].hidden);
+  assert.equal(saved.profile.copies['iron-2'],1);
+  game['loot-close'].click();
+  game['camp-auto-equip'].click();
+  assert.equal(saved.autoEquip,false);
+  console.log('Auto Equip opt-in, inventory scan, persistence, checkpoint and salvage order passed');
+}

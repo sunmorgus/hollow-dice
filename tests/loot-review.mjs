@@ -42,3 +42,41 @@ l.reviewed=true;
 recordRun(l,p,[],3,null);
 assert.equal(l.runs,1);assert.equal(l.found,0);assert.equal(l.enabled,true);
 console.log('300 runs, duplicate protections, payouts, stat tradeoffs and ledger reload passed');
+
+{
+  const owner='amazon';
+  const hero=readProfile({lastClass:owner,owned:[low],loadouts:{amazon:{Weapon:low}}});
+  const ledger=readLedger({enabled:true},hero);
+  const add=(drops,tier=null)=>{
+    collectDrops(hero,{drops});
+    recordRun(ledger,hero,drops,12,tier,owner);
+  };
+  const other='ember-2~speed.12,crit.2~';
+  add([other,axe]);
+  assert.equal(hero.loadouts.amazon.Weapon,low);
+  hero.locked=[low];add([high]);
+  assert.equal(hero.loadouts.amazon.Weapon,low);
+  hero.locked=[high];add([high]);
+  assert.equal(hero.loadouts.amazon.Weapon,low);
+  hero.locked=[];add([high],3);
+  assert.equal(hero.loadouts.amazon.Weapon,high);
+  assert.equal(hero.copies[high],1);
+  assert.deepEqual(hero.loadouts.barbarian,{});
+  ledger.reviewed=true;
+  for(let n=0;n<300;n++) add([high],3);
+  assert.equal(ledger.equipped,0);
+  assert.equal(hero.loadouts.amazon.Weapon,high);
+  assert.equal(hero.copies[high],1);
+}
+{
+  const p=readProfile(),l=readLedger({},p);
+  for(const id of [axe,'barbarian-iron-2','barbarian-iron-2']){
+    collectDrops(p,{drops:[id]});
+    recordRun(l,p,[id],4,null,'barbarian');
+    const set=p.loadouts.barbarian;
+    if(set.Weapon===set.Secondary) assert.equal(p.copies[set.Weapon],2);
+  }
+  assert.equal(l.equipped,4);
+  assert.equal(p.loadouts.barbarian.Secondary,'barbarian-iron-2');
+}
+console.log('Direct gains, mixed rolls, locks, class compatibility, dual wield and 300 repeated drops passed');
