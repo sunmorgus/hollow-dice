@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="site.webmanifest" crossorigin="use-credentials">
   <script type="module" src="install.mjs"></script>
-  <link rel="stylesheet" href="style.css?v=211">
+  <link rel="stylesheet" href="style.css?v=212">
 </head>
 <body>
   <main class="game">
@@ -145,7 +145,7 @@
       <button id="reset-best-button" class="quiet" aria-haspopup="dialog">Reset all class records</button>
       <button id="reset-game-menu" class="quiet reset-danger" type="button">Full reset game</button>
     </div>
-    <small class="build-version">Web · 211</small>
+    <small class="build-version">Web · 212</small>
     <footer class="dialog-actions"><button class="primary" id="menu-close" autofocus>Resume</button></footer>
   </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -586,6 +586,11 @@
     <small id="loot-caption"></small>
     <h2 id="loot-title">Aiden’s Loot Report</h2>
     <div id="loot-totals"></div>
+    <section id="run-stats" aria-label="Run analytics">
+      <h3>Run analytics</h3>
+      <div id="run-rates"></div>
+      <details id="run-breakdown"><summary id="run-sample"></summary><div id="run-metrics"></div></details>
+    </section>
     <p id="loot-yield"></p>
     <p id="loot-equipped" hidden></p>
     <button id="loot-toggle" class="quiet"></button>
@@ -597,7 +602,6 @@
     </section>
     <div class="loot-tabs"><button id="loot-all"></button><button id="loot-upgrades"></button></div>
     <div id="loot-list"></div>
-    <div id="loot-pages"><button class="quiet" id="loot-prev">Prev</button> <span id="loot-page"></span> <button class="quiet" id="loot-next">Next</button></div>
     <small id="loot-help"></small>
     <button class="primary" id="loot-close" autofocus>Back to camp</button>
   </dialog>
@@ -624,7 +628,7 @@
     <button type="button" class="quiet" id="camp-backup" aria-haspopup="dialog">Save backups</button>
     <button id="camp-news" class="quiet" type="button" aria-haspopup="dialog" aria-controls="whats-new">What’s New</button>
     <button class="quiet reset-danger" id="reset-game-camp" type="button">Full reset game</button>
-    <small class="build-version">Web · 211</small>
+    <small class="build-version">Web · 212</small>
     <footer class="dialog-actions"><button class="primary" id="camp-menu-close" type="button" autofocus>Back to camp</button></footer>
   </dialog>
   <dialog id="return-karl-dialog" aria-labelledby="return-karl-title" aria-describedby="return-karl-warning">
@@ -692,6 +696,6 @@
       <div class="controls"><button class="quiet" autofocus>Cancel</button><button class="primary reset-danger" id="confirm-full-reset" type="button">Erase everything</button></div>
     </form>
   </dialog>
-  <script type="module" src="ui.mjs?v=211"></script>
+  <script type="module" src="ui.mjs?v=212"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import {quickQuote,applyQuickForge} from './quick-forge.mjs?v=210';
-import {equipUpgrades,readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=209';
+import {readSession,groupRolls,equipUpgrades,readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=212';
 import {createScreenLock} from './keep-awake.mjs';
 import {ultimateCost,missing,unlocked as hasUltimate,unlock,earned,trees,paths,points,budget,legacyBuild,progress as pointProgress,spent,total,parent,learn,respec,available,triggers,resetCost,enroll} from './necromancy.mjs?v=201';
 import {weightText,mods,capacity,gems,modText,prices,smith} from './rolls.mjs?v=201';
@@ -12,7 +12,7 @@ import {setupBackups} from './backup-ui.mjs?v=201';
 import { drawItem } from './item-art.mjs';
 import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, potionQuote, potionBatches, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=211';
 import { mercHiring,mercenaryAction,mercenaryShopEligible,beginMercenaryShopHire,mercenaryGold,floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=201';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=212';
 import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=201';
 import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=201';
 import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=201';
@@ -83,6 +83,7 @@ try {
   stored = null;
 }
 let run = restore(stored?.run) ?? startRun();
+if(stored?.run && stored.sessionStats) run.sessionStats=readSession(stored.sessionStats);
 const profile = readProfile(stored?.profile,Math.random,floorRecord(stored ?? {}).best);
 const ledger=readLedger(stored?.ledger,profile);
 const refunded=enroll(profile.mastery.necromancer);
@@ -179,7 +180,7 @@ function persist(checkpoint) {
     const fresh = !run.shopRefreshed;
     finishRun(profile,run);
     if (fresh && !run.forfeitSettled) {
-      const sale = recordRun(ledger,profile,run.drops??[],run.floor,automation.salvage?automation.salvageTier:null,automation.equip?run.classId:null);
+      const sale = recordRun(ledger,profile,run.drops??[],run.floor,automation.salvage?automation.salvageTier:null,automation.equip?run.classId:null,run);
       if (sale.count) run.autoSalvaged = sale;
     }
   }
@@ -190,7 +191,7 @@ function persist(checkpoint) {
     const waitStart=pendingAuto?.run===run && pendingAuto.phase===run.phase ? pendingAuto.startedAt : null;
     offlineAt = offlineEligible() ? Math.trunc(checkpoint ?? waitStart ?? Date.now()) : null;
     localStorage.setItem(key,JSON.stringify({
-      importId:stored?.importId,ledger,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
+      importId:stored?.importId,ledger,sessionStats:screen==='ready'?undefined:run.sessionStats,run:screen==='ready' ? null : snapshot(run),camp,profile,...record,speed,autoRoll:automation.roll,
       autoPotion:automation.potion,stopAtPuzzle:automation.puzzle,autoShop:automation.shop,autoReplay:automation.replay,autoRuns,lastRunFloor,autoEquip:automation.equip,autoSalvage:automation.salvage,autoSalvageTier:automation.salvageTier,
       offlineAt,
       recordBeforeRun:screen==='play' ? recordBeforeRun : undefined
@@ -1076,6 +1077,7 @@ function start(classId,automatic=false,startFloor=run.startFloor ?? 1,checkpoint
   recordBeforeRun = record;
   const preparedPotions=preparePotions(profile);
   run = startRun(undefined,classId,profile,startFloor,preparedPotions,automatic);
+  run.sessionStats=readSession();
   reserveMercenaryFavors(profile,run);
   run.autoRoll = automation.roll;
   run.autoPotion = automation.potion;
@@ -1395,6 +1397,17 @@ byId('open-skills').addEventListener('click',()=>visitCamp('skills'));
 function closeItemDetail(restoreFocus=true) {
   if (!itemDialog.open) return;
   itemDialog.close();
+  if(reportPosition!==null){
+    const position=reportPosition;
+    reportPosition=null;
+    byId('item-detail-close').textContent='Back to gear';
+    if(restoreFocus){
+      visitCamp('hub');
+      showLoot();
+      lootDialog.scrollTop=position;
+      return;
+    }
+  }
   if (restoreFocus) {
     const tile=Array.from(byId('stock').children).find(el=>el.dataset.itemId===selectedItem);
     (tile ?? byId('camp-back')).focus({preventScroll:true});
@@ -1939,7 +1952,7 @@ function settleSafeStop() {
     bank(profile,run);
     const fresh=!run.shopRefreshed;
     finishRun(profile,run,Math.random,true);
-    if (fresh) recordRun(ledger,profile,run.drops??[],checkpoint,automation.salvage?automation.salvageTier:null,automation.equip?run.classId:null);
+    if (fresh) recordRun(ledger,profile,run.drops??[],checkpoint,automation.salvage?automation.salvageTier:null,automation.equip?run.classId:null,run);
     returnToCamp(run.drops??[]);
   }
   byId('camp-status').textContent=defeated
@@ -2029,8 +2042,83 @@ for (const [id,pet] of Object.entries(companions)) {
 }
 
 const lootDialog=byId('loot-report');
-let lootPage=0,upgradeOnly=false;
+const expandedGear=new Set();
+let upgradeOnly=false,reportPosition=null;
+function showAnalytics(){
+  const s=ledger.stats;
+  byId('run-stats').hidden=!s.runs;
+  if(!s.runs) return;
+  const rate=n=>s.seconds>0?Math.round(n*3600/s.seconds).toLocaleString():'—';
+  const potions=s.mend+s.ward+s.munchie;
+  const percent=s.attempts?Math.round(100*s.wins/s.attempts)+'%':'—';
+  const metrics=[
+    [rate(s.gold),'Gold / hr'],[rate(s.xp),'Mastery XP / hr'],
+    [(s.floors/s.runs).toFixed(1),'Avg. floor'],[percent,'Boss wins'],
+    [potions.toLocaleString(),'Potions used'],[(potions/s.runs).toFixed(1),'Potions / run']
+  ];
+  byId('run-rates').replaceChildren(...metrics.map(([value,label])=>{
+    const cell=node('div');
+    cell.append(node('strong',value),node('small',label));
+    return cell;
+  }));
+  const seconds=Math.round(s.seconds);
+  const time=seconds<60?seconds+'s':(seconds>=3600?Math.floor(seconds/3600)+'h ':'')+Math.floor(seconds%3600/60)+'m';
+  byId('run-sample').textContent=s.runs+' tracked run'+(s.runs===1?'':'s')+' · '+time+' active · Details';
+  byId('run-metrics').replaceChildren(
+    node('small',s.gold.toLocaleString()+' dungeon gold · '+s.xp.toLocaleString()+' mastery XP secured'),
+    node('small',s.wins+' bosses defeated in '+s.attempts+' boss floors reached'),
+    ...potionIds.map(id=>node('small',POTION_RECIPES[id].name+' · '+s[id].toLocaleString()+' used')),
+    node('small','Rates include active dungeon time and offline play. Pauses, countdowns and salvage gold are excluded.'));
+}
+
+function rollButton({item,upgrade,changes,fits}){
+  const button=node('button'),label=node('span');
+  button.className='quiet';
+  paintTier(button,item);
+  const detail=upgrade?'↑ '+changes.slice(0,2).map(d=>d.text).join(' · '):
+    !fits?heroClass(item.owner).name:changes.length?'Compare stats':'Same stats';
+  label.append(node('strong',item.name),node('small',tiers[item.tier].name+' · '+detail));
+  if(item.rolls?.length) label.append(node('small',item.rolls.map(modText).join(' · ')));
+  button.append(icon(item),label,node('span','›'));
+  button.addEventListener('click',()=>{
+    const position=lootDialog.scrollTop;
+    lootDialog.close();
+    visitCamp('hero',item.id);
+    if(itemDialog.open){
+      reportPosition=position;
+      byId('item-detail-close').textContent='Back to loot report';
+    }
+  });
+  return button;
+}
+
+function gearGroup(rows){
+  if(rows.length===1) return rollButton(rows[0]);
+  const {item}=rows[0],key=item.base;
+  const group=node('section'),button=node('button'),label=node('span'),body=node('div'),arrow=node('span');
+  group.className='loot-group';
+  button.className='quiet';
+  const top=rows.reduce((a,b)=>a.tier>=b.item.tier?a:b.item,item);
+  paintTier(button,top);
+  const better=rows.filter(r=>r.upgrade).length;
+  label.append(node('strong',catalog[key]?.name??catalog[item.design??item.id].name),
+    node('small',rows.length+' rolls · '+tiers[top.tier].name+' best'+(better?' · ↑ '+better+' upgrade'+(better===1?'':'s'):'')));
+  button.append(icon(item),label,arrow);
+  function expand(open){
+    if(open) expandedGear.add(key); else expandedGear.delete(key);
+    arrow.textContent=open?'−':'+';
+    button.setAttribute('aria-expanded',String(open));
+    body.hidden=!open;
+    if(open && !body.children.length) body.replaceChildren(...rows.map(rollButton));
+  }
+  button.addEventListener('click',()=>expand(body.hidden));
+  expand(expandedGear.has(key));
+  group.append(button,body);
+  return group;
+}
+
 function showLoot(){
+  showAnalytics();
   const rows=reviewRows(ledger,profile,selectedClass);
   const upgrades=rows.filter(row=>row.upgrade);
   byId('loot-totals').replaceChildren(...[
@@ -2057,32 +2145,12 @@ function showLoot(){
   byId('loot-upgrades').disabled=!upgrades.length;
   for(const [id,on] of [['loot-upgrades',upgradeOnly],['loot-all',!upgradeOnly]])
     byId(id).setAttribute('aria-pressed',String(on));
-  byId('loot-all').textContent='Kept rolls · '+rows.length;
+  const groups=groupRolls(rows);
+  byId('loot-all').textContent='All gear · '+groups.length;
   byId('loot-upgrades').textContent='Upgrades · '+upgrades.length;
-  const pages=Math.max(1,Math.ceil(choices.length/5));
-  lootPage=Math.min(lootPage,pages-1);
-  byId('loot-pages').hidden=pages===1;
-  byId('loot-prev').disabled=!lootPage;
-  byId('loot-next').disabled=lootPage===pages-1;
-  byId('loot-page').textContent=(lootPage+1)+' / '+pages;
   const list=byId('loot-list');
-  list.replaceChildren();
+  list.replaceChildren(...(upgradeOnly?groupRolls(choices):groups).map(gearGroup));
   if(!choices.length) list.append(node('small','No gear retained from these runs.'));
-  for(const {item,upgrade,changes,fits} of choices.slice(lootPage*5,lootPage*5+5)){
-    const button=node('button'),label=node('span');
-    button.className='quiet';
-    paintTier(button,item);
-    const title=node('strong',item.name);
-    const detail=upgrade?'↑ '+changes.slice(0,2).map(d=>d.text).join(' · '):
-      !fits?heroClass(item.owner).name:changes.length?'Compare stats':'Same stats';
-    label.append(title,node('small',tiers[item.tier].name+' · '+detail));
-    button.append(icon(item),label,node('span','›'));
-    button.addEventListener('click',()=>{
-      lootDialog.close();
-      visitCamp('hero',item.id);
-    });
-    list.append(button);
-  }
   byId('loot-help').textContent='Upgrades improve at least one '+heroClass(selectedClass).name+' stat with no stat loss in the main slot.';
   byId('loot-toggle').textContent=ledger.enabled?'Duplicate cleanup ON · Turn off':'Preview duplicate cleanup';
   byId('loot-confirm').hidden=true;
@@ -2092,17 +2160,15 @@ function showLoot(){
 }
 function openLoot(){
   ledger.reviewed=true;
-  lootPage=0;
+  expandedGear.clear();
   upgradeOnly=false;
   persist();
   showLoot();
 }
 byId('camp-loot').addEventListener('click',()=>{campMenu.close();openLoot()});
 byId('loot-close').addEventListener('click',()=>lootDialog.close());
-byId('loot-prev').addEventListener('click',()=>{lootPage--;showLoot()});
-byId('loot-next').addEventListener('click',()=>{lootPage++;showLoot()});
 for(const id of ['loot-all','loot-upgrades']) byId(id).addEventListener('click',()=>{
-  lootPage=0;upgradeOnly=id==='loot-upgrades';showLoot();
+  expandedGear.clear();upgradeOnly=id==='loot-upgrades';showLoot();
 });
 byId('loot-toggle').addEventListener('click',()=>{
   if(ledger.enabled){ledger.enabled=false;persist();showLoot();return}
@@ -2896,6 +2962,7 @@ function catchUpOffline(now=Date.now()) {
         const result=simulateOffline(run,remaining,speed,automation.puzzle);
         run=result.run;
         if (run.floor>startingFloor) record=floorRecord(record,{floor:run.floor,classId});
+        if(run.sessionStats) run.sessionStats.seconds+=result.elapsed;
         remaining-=result.elapsed;
         if (safeStopReached(run) || run.phase==='running' || result.elapsed===0) break;
       } else if (run.phase==='shop' && automation.shop && !mercHiring(run) && (automation.roll||!mercenaryShopEligible(run)) && remaining>=2) {
@@ -2952,6 +3019,7 @@ function frame(time) {
     simulationTime += dt * speed;
     while (simulationTime >= step && run.phase === 'running' && (!puzzleActive(run)||puzzleAuto()) && !safeStopReached(run)) {
       run = tick(run,step);
+      if(run.sessionStats) run.sessionStats.seconds+=step/speed;
       const gary = profile.pet==='demon' ? advanceGaryPose(run,step) : undefined;
       if (run.ally) advanceAllyPose(run,step,gary);
       simulationTime -= step;
@@ -3162,7 +3230,7 @@ byId('confirm').addEventListener('click',event => {
   const keptRecord=recordAfterForfeit();
   const settled=forfeitRun(profile,run);
   if (!settled) return;
-  const sale=recordRun(ledger,profile,settled.drops,run.floor,settled.checkpoint.floor && automation.salvage ? automation.salvageTier : null,automation.equip?run.classId:null);
+  const sale=recordRun(ledger,profile,settled.drops,run.floor,settled.checkpoint.floor && automation.salvage ? automation.salvageTier : null,automation.equip?run.classId:null,run);
   record=keptRecord;
   returnToCamp(settled.drops);
   if (sale?.count) byId('camp-status').textContent=`Auto Salvage: ${sale.count} items · +${sale.gold}g · +${sale.scrap} scrap`;

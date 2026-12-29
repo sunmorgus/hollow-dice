@@ -1,4 +1,5 @@
-import {equip,slots,catalog,canSalvage,salvageValue,scrapValue,salvageThroughTier,gearDeltas,fitsSlot} from './armory.mjs?v=201';
+import {BOSS_INTERVAL} from './src/config/floor-milestones.mjs';
+import {runXp,equip,slots,catalog,canSalvage,salvageValue,scrapValue,salvageThroughTier,gearDeltas,fitsSlot} from './armory.mjs?v=201';
 
 // Compare only equal designs, rarity and affix sets. Keep incomparable rolls.
 // For dual wielding, discard a copy only if two others can replace it.
@@ -52,7 +53,7 @@ export function consolidate(p){
 }
 
 export function readLedger(data,p){
-  const ledger={enabled:data?.enabled===true,reviewed:data?.reviewed===true};
+  const ledger={stats:readAnalytics(data?.stats),enabled:data?.enabled===true,reviewed:data?.reviewed===true};
   for(const k of ['runs','floor','found','duplicates','equipped','auto','gold','scrap'])
     ledger[k]=Number.isSafeInteger(data?.[k])&&data[k]>=0?data[k]:0;
   ledger.ids=Array.isArray(data?.ids)?[...new Set(data.ids.filter(id=>typeof id==='string'&&Object.hasOwn(p.copies,id)))]:[];
@@ -114,8 +115,9 @@ export function equipUpgrades(l,p,owner,ids){
   return changes.length;
 }
 
-export function recordRun(l,p,drops,floor,autoTier,equipOwner=null){
+export function recordRun(l,p,drops,floor,autoTier,equipOwner=null,run=null){
   if(l.reviewed) Object.assign(l,readLedger({enabled:l.enabled},p));
+  if(run) addRun(l.stats,run,floor);
   l.runs++;
   l.floor=Math.max(l.floor,floor);
   l.found+=drops.length;
@@ -139,4 +141,49 @@ export function reviewRows(l,p,owner){
     const {changes,upgrade}=fits?comparison(p,owner,item,item.slot):{changes:[],upgrade:false};
     return {item,upgrade,changes,fits};
   }).sort((a,b)=>Number(b.upgrade)-Number(a.upgrade)||Number(b.fits)-Number(a.fits)||b.item.tier-a.item.tier||a.item.name.localeCompare(b.item.name));
+}
+
+// Preserve the upgrade-first order of reviewRows. No inventory changes.
+export function groupRolls(rows){
+  const groups=new Map();
+  for(const row of rows){
+    const key=row.item.base;
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  return [...groups.values()];
+}
+
+export function readSession(data){
+  const stats={};
+  for(const key of ['seconds','mend','ward','munchie']){
+    const n=data?.[key];
+    stats[key]=(key==='seconds'?Number.isFinite(n):Number.isSafeInteger(n)) && n>=0?n:0;
+  }
+  return stats;
+}
+
+function readAnalytics(data){
+  const stats=readSession(data);
+  for(const key of ['runs','floors','wins','attempts','gold','xp']){
+    const n=data?.[key];
+    stats[key]=Number.isSafeInteger(n)&&n>=0?n:0;
+  }
+  return stats;
+}
+
+function addRun(stats,run,floor){
+  // Older active saves lack the start of their timer. Never inflate rates
+  // by crediting a whole run against only its last few seconds.
+  if(!run.sessionStats) return;
+  const session=readSession(run.sessionStats);
+  for(const key of Object.keys(session)) stats[key]+=session[key];
+  const secured=run.checkpoint?.floor??0;
+  const skipped=Math.floor(((run.startFloor??1)-1)/BOSS_INTERVAL);
+  stats.runs++;
+  stats.floors+=floor;
+  stats.attempts+=Math.max(0,Math.floor(floor/BOSS_INTERVAL)-skipped);
+  stats.wins+=Math.max(0,Math.floor(secured/BOSS_INTERVAL)-skipped);
+  stats.gold+=run.forfeitSettled?(run.checkpoint?.gold??0):run.gold;
+  stats.xp+=run.forfeitSettled?runXp(run,secured).mastery:run.masteryEarned??0;
 }

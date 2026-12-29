@@ -479,9 +479,16 @@ assert(saved.autoRoll);
 assert.equal(pending.size,1);
 for(let t=0;t<1200 && saved.profile.rotation===1;t++) seconds(1);
 assert.equal(saved.profile.rotation,2);
+assert.equal(saved.ledger.stats.runs,1);
+assert(saved.ledger.stats.seconds>0);
+assert.equal(saved.ledger.stats.gold,saved.run.gold);
+assert.equal(saved.ledger.stats.xp,saved.run.masteryEarned);
+const timedSeconds=saved.ledger.stats.seconds;
 assert.equal(saved.run.phase,'lost');
 seconds(5);
 assert.equal(saved.run.phase,'running');
+assert.equal(saved.ledger.stats.seconds,timedSeconds);
+assert(saved.sessionStats.seconds<1.01);
 assert.equal(pending.size,1);
 document.hidden=false;
 document.visibilitychangeHandler();
@@ -1489,4 +1496,31 @@ console.log('Confirmed XP purchase and equipped state after reopening Riley’s'
   await reload();
   assert.deepEqual(saved.profile.potions,{mend:100,ward:10,munchie:0});
   console.log('Greenhouse x100 and x10, shared ingredients, wallet and persistence passed');
+}
+
+{
+  const p=readProfile({lastClass:'amazon'});
+  const r=startRun(23,'amazon',p);
+  const drops=['iron','iron-1','iron-2','iron-3','iron-4','iron-2~health.6~','iron-2~health.9~'];
+  Object.assign(r,{phase:'lost',floor:12,hp:0,drops,gold:120,checkpoint:{floor:6,drops:1,gold:50}});
+  saved={profile:p,run:snapshot(r),sessionStats:{seconds:1800,mend:2,ward:3,munchie:1},best:12,bestClass:'amazon'};
+  await reload();
+  const report=await reload();
+  report.enter.click();
+  const rates=report['run-rates'].children.map(tile=>tile.children[0].textContent);
+  assert.deepEqual(rates,['240','4','12.0','50%','6','6.0']);
+  assert.equal(saved.ledger.stats.runs,1);
+  const list=report['loot-list'];
+  assert.equal(list.children.length,1);
+  const group=list.children[0];
+  assert(group.lastChild.hidden);
+  group.children[0].click();
+  assert(!group.lastChild.hidden);
+  assert.equal(group.lastChild.children.length,7);
+  group.lastChild.children[5].click();
+  assert(report['item-detail'].open);
+  report['item-detail-close'].click();
+  assert(report['loot-report'].open);
+  assert(!list.children[0].lastChild.hidden);
+  console.log('Grouped loot, detail return, rates and single settlement after reload passed');
 }

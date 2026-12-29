@@ -80,3 +80,38 @@ console.log('300 runs, duplicate protections, payouts, stat tradeoffs and ledger
   assert.equal(p.loadouts.barbarian.Secondary,'barbarian-iron-2');
 }
 console.log('Direct gains, mixed rolls, locks, class compatibility, dual wield and 300 repeated drops passed');
+
+{
+  const {readSession,groupRolls}=await import('../dist/loot-review.mjs');
+  const {consumePotion,startRun,activateCraftedPotions}=await import('../dist/game.mjs');
+  const p=readProfile({potions:{mend:1,ward:2,munchie:1}});
+  const r=startRun(100,'amazon',p);
+  r.sessionStats=readSession();
+  assert(!consumePotion(r,'mend'));
+  assert(activateCraftedPotions(r));
+  assert(consumePotion(r,'munchie'));
+  assert.deepEqual(r.sessionStats,{seconds:0,mend:0,ward:1,munchie:1});
+  const l=readLedger(null,p);
+  for(let i=0;i<300;i++){
+    const run={startFloor:13,floor:24,gold:90,checkpoint:{floor:18,gold:60},forfeitSettled:true,
+      sessionStats:{seconds:12,mend:1,ward:2,munchie:0}};
+    recordRun(l,p,[],24,null,null,run);
+  }
+  assert.deepEqual(l.stats,{runs:300,seconds:3600,mend:300,ward:600,munchie:0,floors:7200,
+    wins:300,attempts:600,gold:18000,xp:1800});
+  assert.deepEqual(readLedger(JSON.parse(JSON.stringify(l)),p).stats,l.stats);
+  l.reviewed=true;
+  recordRun(l,p,[],6,null,null,{sessionStats:readSession(),gold:3,checkpoint:{floor:6},masteryEarned:0});
+  assert.equal(l.stats.runs,1);
+  assert.equal(l.stats.wins,1);
+  assert.equal(l.stats.attempts,1);
+  assert.equal(l.stats.mend,0);
+  const rolls=[high,low,trade,'iron','iron-2'];
+  collectDrops(p,{drops:rolls});
+  const rows=reviewRows({ids:rolls},p,'amazon');
+  const groups=groupRolls(rows);
+  assert.equal(groups.length,2);
+  assert.equal(groups.flat().length,5);
+  assert(groups.every(g=>g.every(row=>row.item.base===g[0].item.base)));
+  console.log('300 late-region exits, checkpoint gold and XP, potion consumption, grouping and report reset passed');
+}

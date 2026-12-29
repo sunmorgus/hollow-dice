@@ -2817,6 +2817,7 @@ export function consumePotion(run,id) {
     } else run.message=`Mellow Haze · +${amount} HP`;
   }
   run.potionInventory[id]--;
+  if(run.sessionStats) run.sessionStats[id]++;
   // Consume a fresh find first, preserving previously secured/crafted stock.
   if (run.unsecuredPotions?.[id]>0) run.unsecuredPotions[id]--;
   return true;
