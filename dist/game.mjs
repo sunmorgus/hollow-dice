@@ -1,9 +1,9 @@
-import {cleanBook} from './necromancy.mjs?v=201';
+import {books} from './mastery-books.mjs?v=214';
 import {mercenaryConfig,mercenaryStats,newHire,playHire,MERC_AURAS,MERC_HIRE_COST,MERC_AURA_RADIUS,mercenaryAuraRates} from './mercenary.mjs';
 import {createPuzzle,restorePuzzle,puzzleActive,puzzleUnlocked,beginPuzzle,advancePuzzle,claimPuzzleReward} from './puzzles.mjs';
 import {bossIndex,bossType,bosses,creatures,populate,regionName,beginFight,bossPulse,nextGate,reaction,resolvePhase,incoming,onStrike,specialTick,helper} from './depths.mjs';
 import {elements,elementColors} from './equipment.mjs';
-import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=201';
+import { bonuses,migrateGear, petSkills, catalog, classBonuses, masteryRanks, advancedUnlocked, advancedSkills, equipmentProcs, fitsSlot, bonusSources, rollDrop, POTION_RECIPES } from './armory.mjs?v=214';
 import {HERO_CLASSES,UPGRADES} from './src/config/class-stats.mjs';
 import {BOSS_INTERVAL,OPENING_DAMAGE_FLOORS,REVIVAL_FLOOR,SECOND_CALLER_FLOOR,REGION_FLOOR_INTERVAL,FIRST_REGION_END_FLOOR,MAX_START_FLOOR} from './src/config/floor-milestones.mjs';
 import {WILD_POTION_CHANCE,BOSS_HIRING_TOKEN_CHANCE} from './src/config/loot-drop-tables.mjs?v=201';
@@ -617,7 +617,7 @@ export function startRun(seed = Math.floor(Math.random() * 4294967296), classId 
   const ranks=masteryRanks(classId,profile?.mastery?.[classId]?.ranks);
   const masterSkill=advancedUnlocked(classId,ranks,profile?.mastery?.[classId]?.masterSkill);
   const training=profile?.mastery?.[classId];
-  const book=classId==='necromancer'&&training?.book?cleanBook(training.book,training.xp):undefined;
+  const book=books[classId]&&training?.book?books[classId].cleanBook(training.book,training.xp):undefined;
   const perks=classBonuses(classId,loadout,enhancements,ranks,masterSkill,book);
   const {attack,accuracy,health,defense} = startingStats(classId,perks);
   const id=profile?.pet ?? 'husky';
@@ -697,7 +697,7 @@ export function restore(data,random) {
   const classId=Object.hasOwn(HERO_CLASSES,data.classId) ? data.classId : 'knight';
   const ranks=masteryRanks(classId,data.ranks);
   const masterSkill=advancedUnlocked(classId,ranks,data.masterSkill);
-  const book=classId==='necromancer'&&data.book?cleanBook(data.book,Number.MAX_SAFE_INTEGER):undefined;
+  const book=books[classId]&&data.book?books[classId].cleanBook(data.book,Number.MAX_SAFE_INTEGER):undefined;
   const restored = {...world,...data,book,classId,ranks,masterSkill,baseAccuracy:data.baseAccuracy ?? 94,mats:data.mats ?? data.loot ?? 0,
     gear,defense,perks:classBonuses(classId,data.loadout,data.enhancements,ranks,masterSkill,book),hero:{...data.hero,walking:false},
     enemies:data.enemies.map(enemy => restoreEnemy(enemy,data.floor))};
@@ -1263,6 +1263,11 @@ function pursue(run,room,dt) {
     const evasive = isGravecaller(enemy) || enemy.index === ARCHER_INDEX;
     enemy.fleeing = false;
     if (!enemy.hp || enemy.rising || enemy.seated) continue;
+    if(enemy.stagger>0){
+      enemy.stagger=Math.max(0,enemy.stagger-dt);
+      enemy.fleeing=true;
+      continue;
+    }
     if(enemy.kind==='egg'){ready.push(enemy);continue;}
     if (enemy.frozen>0||enemy.prison>0) {
       enemy.fleeing=true;
@@ -1368,7 +1373,8 @@ function strike(run,enemy,random,room) {
   const stats = heroStats(run);
   const tactics = run.tactics;
   const weapon = combatClass(run);
-  run.cooldown += weapon.interval*(hero.chill>0?1.45:1)*(tactics?.quick ? .27/.43 : 1)/(1+(run.perks?.speed ?? 0)/100);
+  const rhythm=run.shoutAttacks>0?(run.perks?.barb?.tempo??0)*6:0;
+  run.cooldown += weapon.interval*(hero.chill>0?1.45:1)*(tactics?.quick ? .27/.43 : 1)/(1+((run.perks?.speed ?? 0)+rhythm)/100);
   animateAttack(hero,weapon.animation,enemy,.24);
   // Stats already include the bonus for this swing, even on the last charge.
   if (run.shoutAttacks > 0) run.shoutAttacks--;
@@ -1404,10 +1410,16 @@ function strike(run,enemy,random,room) {
     return;
   }
   const main=heroDamage(run,enemy,stats,tactics,random,assisted);
+  const barb=run.perks?.barb;
+  if(barb?.finish && enemy.hp<enemy.maxHp*.3) main.damage=Math.round(main.damage*(1+.06*barb.finish));
   if(bearActive(run)) projectileHit(run,enemy,{hit:main,element:elements.find(k=>run.perks?.[k])},random);
   else hitEnemy(run,enemy,main,random);
+  if(barb?.cleave){
+    const other=neighbors(run,enemy,2).sort((a,b)=>gap(a,enemy)-gap(b,enemy))[0];
+    if(other)hitEnemy(run,other,{damage:Math.max(1,Math.round(main.damage*.08*barb.cleave))},random);
+  }
   if (run.perks?.dual && enemy.hp) {
-    hero.followUp={target:run.enemies.indexOf(enemy),delay:.13,damage:Math.max(1,Math.round(main.damage*.35))};
+    hero.followUp={target:run.enemies.indexOf(enemy),delay:.13,damage:Math.max(1,Math.round(main.damage*(.35+.06*(barb?.twinAxes??0))))};
   }
 }
 
@@ -1483,6 +1495,15 @@ function applySkill(run,body,random) {
       }
       case 'barbarian':
         run.shoutAttacks = skill.swings;
+        if(run.perks.barb?.rally){
+          const heal=Math.min(run.maxHp-run.hp,2*run.perks.barb.rally);
+          run.hp+=heal;
+          if(heal) result+=' · +'+heal+' HP';
+        }
+        if(run.perks.barb?.defiance){
+          grantShield(run,2*run.perks.barb.defiance);
+          result+=' · +'+2*run.perks.barb.defiance+' shield';
+        }
         if (run.perks?.swings) gearCue(run,'swings','+'+run.perks.swings+' Shout swings',3);
         else if (run.perks?.shout) gearCue(run,'shout','+'+run.perks.shout+' Shout ATK',3);
         break;
@@ -1541,6 +1562,7 @@ function applySkill(run,body,random) {
 function masterRule(run){
   const rule=SPECIAL_RULES[run.classId];
   const scale=1+(run.perks?.master??0)/100;
+  if(run.book?.active==='cry'||run.book?.active==='iron')return {range:4*scale,multiplier:run.book.active==='cry'?2.2:1};
   if(run.book?.active==='bone')return {range:4*scale,duration:2.4,multiplier:.45};
   if(run.book?.active==='summon')return {range:7};
   if(scale===1)return rule;
@@ -1557,7 +1579,7 @@ export function validAdvancedState(run) {
   const rule=masterRule(run),pos=o=>Number.isFinite(o?.x)&&Number.isFinite(o?.y);
   const damage=Number.isSafeInteger(s.damage)&&s.damage>0;
   if(!pos(s)||!Number.isInteger(s.room)||!Number.isFinite(s.elapsed)||s.elapsed<0||s.elapsed>=rule.duration)return false;
-  if(run.book?.active==='summon')return false;
+  if(['summon','cry','iron'].includes(run.book?.active))return false;
   if(run.book?.active==='bone')return damage&&Number.isInteger(s.pulses)&&s.pulses>=0&&s.pulses<6;
   if(s.kind==='amazon')return Number.isInteger(s.hits)&&s.hits>0&&s.hits<=rule.hits&&[-1,1].includes(s.facing);
   if(s.kind==='knight')return damage&&Number.isFinite(s.tx)&&Number.isFinite(s.ty);
@@ -1616,6 +1638,20 @@ function advanceAdvanced(run,room,dt,random) {
     if(!foes.length)return;
     const boss=foes.some(e=>e.kind==='boss'||e.kind==='twin');
     if(!boss&&(run.book?.trigger==='boss'||run.book?.trigger==='crowd'&&foes.length<3))return;
+    if(run.book?.active==='cry'||run.book?.active==='iron'){
+      const fortress=run.book.active==='iron';
+      const shield=fortress?Math.min(45,20+5*foes.length):0;
+      const damage=specialDamage(run,rule.multiplier);
+      delete run.special;
+      if(shield)grantShield(run,shield);
+      run.effects.push({x:hero.x,y:hero.y,visual:run.book.active,radius:rule.range,time:.65,duration:.65});
+      flash(run,hero,run.perks.ultimate+(shield?' +'+shield+' shield':''),fortress?'#8bd7ef':'#ffce75');
+      for(const e of foes){
+        if(!fortress && !['boss','twin'].includes(e.kind))e.stagger=1.5;
+        hitEnemy(run,e,{damage},random);
+      }
+      return;
+    }
     if(run.book?.active==='summon'){
       run.retinue=(run.retinue??[]).filter(a=>a.role!=='army');
       for(let i=0;i<3;i++)run.retinue.push(servant(run,'army'));
@@ -1879,7 +1915,7 @@ function hitEnemy(run,enemy,{damage,poison,critical,assisted,pierced,bonusCrit,b
     enemy.poisonTicks=enemy.scared=0;
     const nec=run.perks?.necro;
     if(nec?.spread&&enemy.blight)for(const other of neighbors(run,enemy,nec.spread))infect(other,nec);
-    delete enemy.blight;delete enemy.prison;
+    delete enemy.blight;delete enemy.prison;delete enemy.stagger;
     delete enemy.venom;
     delete enemy.novaPoison;
     delete enemy.frozen;

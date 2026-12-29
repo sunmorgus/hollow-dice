@@ -1,20 +1,20 @@
 import {quickQuote,applyQuickForge} from './quick-forge.mjs?v=210';
 import {inventoryUpgrade,readSession,groupRolls,equipUpgrades,readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=213';
 import {createScreenLock} from './keep-awake.mjs';
-import {ultimateCost,missing,unlocked as hasUltimate,unlock,earned,trees,paths,points,budget,legacyBuild,progress as pointProgress,spent,total,parent,learn,respec,available,triggers,resetCost,enroll} from './necromancy.mjs?v=201';
+import {books} from './mastery-books.mjs?v=214';
 import {weightText,mods,capacity,gems,modText,prices,smith} from './rolls.mjs?v=201';
 import {mercenaryConfig,mercenaryStats,reserveMercenaryFavors,MERC_AURAS,MERC_HIRE_COST,mercenaryAuraDescription} from './mercenary.mjs';
 import {puzzleActive,puzzleSymbols,puzzleClue,puzzleReward,tapPuzzle,puzzleHint} from './puzzles.mjs';
 import {activitySync} from './live-activity.mjs';
 import {regions,bosses,regionName,bossType,creatures} from './depths.mjs';
 import {secondaryTypes} from './equipment.mjs';
-import {setupBackups} from './backup-ui.mjs?v=201';
+import {setupBackups} from './backup-ui.mjs?v=214';
 import { drawItem } from './item-art.mjs';
-import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, potionQuote, potionBatches, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=211';
+import { bonuses,canForge, petGoals, petSkills, trainPet, returnKarl, enhance, enhancementOffer, enhancementLevel, gearDeltas, gearDetails, scrapValue, canSalvage, companions, forgeRank, forgeOffer, forge, passiveBonuses, commonSalvage, salvagePreview, salvageThroughTier, inventoryItems, tiers, salvage, salvageValue, finishRun, forfeitSummary, forfeitRun, bank, bankIngredients, craftPotion, potionQuote, potionBatches, preparePotions, POTION_RECIPES, ingredients as ingredientInfo, classBonuses, advancedSkills, advancedUnlocked, masteryComplete, masterSkillCost, trainMasterSkill, masteryCosts, masteryPaths, runXp, train, catalog, shopOffers, equip, readProfile, slots } from './armory.mjs?v=214';
 import { mercHiring,mercenaryAction,mercenaryShopEligible,beginMercenaryShopHire,mercenaryGold,floorRecord, autoResolveBoss, ACTIONS, startingStats, skillStats, rollSkill, finishSkill, BOSS_INTERVAL, ENCOUNTER_DICE, HERO_CLASSES, UPGRADES, encounterOutcome, enemiesLeft, enemyType, heroClass, heroStats, leaveShop, restore, snapshot, startRun, tick,
-  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=212';
+  resolveEncounterDie, rollEncounterDie, selectEncounterTactic, upgradeCost, upgradeGear, workshopPlan, workshopType, simulateOffline, canConsumePotion, consumePotion, regionUnlocked, unlockedRegion, safeStopReached, bearActive, combatClass, BEAR_SECONDS, BEAR_ATTACK } from './game.mjs?v=214';
 import {drawCampAmbient,CAMP_HEROES} from './camp.mjs?v=201';
-import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=201';
+import { drawCampsite, drawCampStaffs, drawCamp, advanceGaryPose, advanceAllyPose, drawClassPortrait, drawEnemyPortrait, drawScene, drawPotionIcon, drawPuzzleIcon, drawPuzzlePortrait } from './art.mjs?v=214';
 import {startGamble,gamblerRoll,gamblerStand,gamblerDealerRoll,continueGamble,claimGamble,GAMBLER_PRIZES,MAX_STREAK,MERC_STREAK} from './gambler.mjs?v=201';
 
 // Browser persistence, offline progress, and top-level UI state.
@@ -86,7 +86,8 @@ let run = restore(stored?.run) ?? startRun();
 if(stored?.run && stored.sessionStats) run.sessionStats=readSession(stored.sessionStats);
 const profile = readProfile(stored?.profile,Math.random,floorRecord(stored ?? {}).best);
 const ledger=readLedger(stored?.ledger,profile);
-const refunded=enroll(profile.mastery.necromancer);
+const refunds=Object.fromEntries(Object.entries(books).map(([owner,tree])=>
+  [owner,tree.enroll(profile.mastery[owner])]));
 // Pre-drop saves could hold a camp token during a run with mercenaries disabled.
 if(stored?.run&&run.phase!=='lost'&&!run.mercenary&&profile.mercenary.favors){
   run.mercenary={enabled:false,aura:'attack',loadout:{},favors:0,actor:null,hire:null};
@@ -507,7 +508,7 @@ function renderSkillRoll() {
   const {name,reward} = skillStats(run.classId,run.perks);
   const value = run.corpses.at(-1).roll;
   byId('encounter-title').textContent = heroClass(run.classId).name+' · '+name;
-  byId('encounter-threat').textContent = run.book ? 'Raise or heal summons'+(run.perks.ultimate?' · Charge '+run.perks.ultimate:'') : run.classId === 'necromancer' && run.ally
+  byId('encounter-threat').textContent = run.classId==='necromancer' && run.book ? 'Raise or heal summons'+(run.perks.ultimate?' · Charge '+run.perks.ultimate:'') : run.classId === 'necromancer' && run.ally
     ? 'Restore your minion to full HP'+(run.perks.special?' · Poison Nova ready':'') : reward;
   byId('encounter-instruction').textContent = '1–3 · No effect     4–6 · Success';
   byId('encounter-dice').hidden = true;
@@ -882,6 +883,7 @@ function renderMasteryHud(id){
   const xp=s.xp+pending;
   let current=xp,goal=0,caption='Next training';
   if(s.book){
+    const {progress:pointProgress,legacyBuild,earned}=books[id];
     const projected={...s,xp};
     const step=pointProgress(projected);
     if(step){
@@ -1044,8 +1046,9 @@ function render(remaining = enemiesLeft(run)) {
     }
     if(run.masteryEarned) {
       byId('overlay-copy').append(node('br'),'+'+run.masteryEarned+' '+heroClass(run.classId).name+' mastery XP');
-      if(run.classId==='necromancer'){
-        const s=profile.mastery.necromancer;
+      if(books[run.classId]){
+        const {available,points,earned,total}=books[run.classId];
+        const s=profile.mastery[run.classId];
         const gained=available(s)-Math.max(0,points(earned(s)-run.masteryEarned)-total(s.book));
         if(gained>0)byId('overlay-copy').append(node('br'),'+'+gained+' skill point'+(gained>1?'s':'')+' at Riley’s');
       }
@@ -1122,7 +1125,8 @@ function updateCampHeroSelection() {
   byId('party').textContent=info.name;
   byId('camp-class-record').textContent='Deepest floor · '+(record.classBests[id]??0);
   const {ranks,xp,masterSkill}=profile.mastery[id];
-  byId('training-ready').textContent=id==='necromancer'?(available(profile.mastery[id])||paths.some(k=>xp>=ultimateCost&&!hasUltimate(profile.mastery[id].book,k)&&!missing(profile.mastery[id].book,k).length)?'Train now':''):(ranks.some(n=>xp>=masteryCosts[n]) || (masteryComplete(id,ranks) && !masterSkill && xp>=masterSkillCost)) ? 'Train now' : '';
+  const {available,paths,ultimateCost,unlocked:hasUltimate,missing}=books[id]??{};
+  byId('training-ready').textContent=books[id]?(available(profile.mastery[id])||paths.some(k=>xp>=ultimateCost&&!hasUltimate(profile.mastery[id].book,k)&&!missing(profile.mastery[id].book,k).length)?'Train now':''):(ranks.some(n=>xp>=masteryCosts[n]) || (masteryComplete(id,ranks) && !masterSkill && xp>=masterSkillCost)) ? 'Train now' : '';
   const perks=classBonuses(id,profile.loadouts[id],profile.enhancements,profile.mastery[id].ranks,profile.mastery[id].masterSkill,profile.mastery[id].book);
   const base=startingStats(id,perks),skill=skillStats(id,perks);
   byId('camp-class-detail').textContent=info.weapon+' · '+(info.range?'Ranged':'Melee')+'\n'+formatStat('attack',base.attack)+' ATK · '+base.health+' HP · '+base.accuracy+'% ACC';
@@ -1231,9 +1235,12 @@ function renderGarden(crafted=null) {
 }
 let school='poison',focusSkill=0,confirmReset=false;
 function renderBook(s){
+  const {ultimateCost,missing,unlocked:hasUltimate,unlock,earned,trees,paths,budget,legacyBuild,
+    progress:pointProgress,spent,total,parent,learn,respec,available,triggers,resetCost}=books[selectedClass];
+  const refunded=refunds[selectedClass];
   byId('wallet').textContent=profile.gold+' gold';
   const b=s.book,t=trees[school],left=available(s),owned=hasUltimate(b,school),needs=missing(b,school);
-  const root=byId('skill-paths'),gear=bonuses(profile.loadouts.necromancer,profile.enhancements);
+  const root=byId('skill-paths'),gear=bonuses(profile.loadouts[selectedClass],profile.enhancements);
   const master=gear.master??0;
   root.style.setProperty('--school',t.color);
   root.replaceChildren();
@@ -1319,7 +1326,7 @@ function renderBook(s){
     const cancel=node('button','Cancel');cancel.onclick=()=>{confirmReset=false;renderBook(s);};root.append(cancel);
   }
   root.append(node('small','Wallet · '+profile.gold+'g. Earn 1 XP per cleared floor from floor 10. The first point is free. Each next point costs 10 XP more than the last, up to 45 points. Rank 1 opens the next skill. Train both branches to the bottom, then spend 10 XP on the ultimate. Equip one at a time.'));
-  if(refunded)root.append(node('small','Riley refunded '+refunded+' XP from your old Necromancer skills.'));
+  if(refunded)root.append(node('small','Riley restored '+refunded+' lifetime XP from your old '+heroClass(selectedClass).name+' skills.'));
   function saveBook(){
     confirmReset=false;persist();renderBook(s);
     if(storageFailed)byId('camp-status').textContent='Storage unavailable. Changes last only this session.';
@@ -1327,23 +1334,23 @@ function renderBook(s){
 }
 
 function masterySummary() {
-  if(selectedClass==='necromancer')return available(profile.mastery.necromancer)+' points free';
+  if(books[selectedClass])return books[selectedClass].available(profile.mastery[selectedClass])+' points free';
   const {xp,ranks,masterSkill}=profile.mastery[selectedClass];
   return xp+' XP · '+masteryPaths[selectedClass].map(([name],i)=>{
     const cost=masteryCosts[ranks[i]];
     return name+' '+ranks[i]+(cost ? ' → '+cost+' XP' : ' MAX');
   }).join(' · ')+(masteryComplete(selectedClass,ranks)?(masterSkill?' · Master skill unlocked':' · Master skill → '+masterSkillCost+' XP'):'');
 }
-function pathsByInvestment(book){return [...paths].sort((a,b)=>spent(book,b)-spent(book,a))[0];}
+function pathsByInvestment(book){const {paths,spent}=books[selectedClass];return [...paths].sort((a,b)=>spent(book,b)-spent(book,a))[0];}
 function renderSkills() {
   const {xp,ranks,masterSkill}=profile.mastery[selectedClass];
   byId('skill-owner').textContent=heroClass(selectedClass).name;
   byId('skill-xp').textContent=xp+' mastery XP';
   drawClassPortrait(byId('skill-portrait'),selectedClass);
-  byId('skill-paths').className=selectedClass==='necromancer'?'grimoire':'';
-  byId('skill-help').hidden=selectedClass==='necromancer';
-  if(selectedClass==='necromancer'){
-    const s=profile.mastery.necromancer;
+  byId('skill-paths').className=books[selectedClass]?'grimoire':'';
+  byId('skill-help').hidden=!!books[selectedClass];
+  if(books[selectedClass]){
+    const s=profile.mastery[selectedClass];
     school=s.book.active??pathsByInvestment(s.book);
     focusSkill=0;confirmReset=false;return renderBook(s);
   }
@@ -2618,7 +2625,7 @@ function renderArmory(message = '',keepQuickForge=false) {
   if (dual) {
     const hand=target==='Secondary'?'off-hand':'main hand';
     action.textContent=needsCopy(item.id)?'Need a second copy':(worn?'Unequip ':owned?'Equip ':'Buy & equip ')+hand+(owned?'':' · '+item.cost+'g');
-    if (target==='Secondary') info.append(node('small','Off-hand · 35% follow-up · half enhancement bonuses'));
+    if (target==='Secondary') info.append(node('small','Off-hand · '+(35+6*(perks.barb?.twinAxes??0))+'% follow-up · half enhancement bonuses'));
     if (inventory && !selectedSlot) {
       const other=node('button',loadout.Secondary===item.id?'Unequip off-hand':'Equip off-hand');
       other.className='tent-sell';
@@ -2688,6 +2695,7 @@ function renderRolls(panel,item,work){
   wrap.append(header);
   const owner=item.owner??selectedClass;
   const skill=profile.mastery[owner];
+  const {trees,paths}=books[owner]??{};
   for(const [key,n] of rows){
     if(['first','second'].includes(key)){
       const index=Number(key==='second');
@@ -3137,6 +3145,7 @@ byId('gear').addEventListener('click',() => {
     if(run.ranks[i]) fields.push(node('dt',name),node('dd','+'+amount*run.ranks[i]+' '+unit));
   });
   if(run.book){
+    const {paths,trees,spent,triggers}=books[run.classId];
     for(const k of paths)if(spent(run.book,k))fields.push(node('dt',trees[k].name),node('dd',spent(run.book,k)+'/25'));
     if(run.book.active)fields.push(node('dt',run.perks.ultimate),node('dd',triggers[run.book.trigger]));
   }

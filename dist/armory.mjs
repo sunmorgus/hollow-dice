@@ -1,4 +1,4 @@
-import {specialize,cleanBook} from './necromancy.mjs?v=201';
+import {books} from './mastery-books.mjs?v=214';
 import {rolledCatalog,dropped,inherit,mods,modText} from './rolls.mjs?v=201';
 import {mercenaryConfig,refundMercenaryFavors} from './mercenary.mjs';
 import {expandGear,elements} from './equipment.mjs';
@@ -105,8 +105,8 @@ export function train(profile,owner,branch) {
 }
 export function classBonuses(owner,loadout,levels,ranks,masterSkill,book) {
   const perks=bonuses(loadout,levels);
-  if(owner==='necromancer'&&book)return specialize(perks,book);
   if (owner==='barbarian' && catalog[loadout?.Secondary]?.slot==='Weapon') perks.dual=1;
+  if(book && books[owner])return books[owner].specialize(perks,book);
   masteryRanks(owner,ranks).forEach((rank,i)=>{
     const [,key,amount]=masteryPaths[owner][i];
     if(rank)rank+=perks[i?"second":"first"]??0;
@@ -841,10 +841,11 @@ export function readProfile(saved,random = Math.random,best = 0) {
     const {xp,ranks,masterSkill}=saved?.mastery?.[owner]??{};
     mastery[owner]={xp:Number.isSafeInteger(xp) && xp>=0 ? xp : 0,ranks:masteryRanks(owner,ranks),masterSkill:advancedUnlocked(owner,ranks,masterSkill)};
   }
-  const nec=mastery.necromancer;
-  if(saved?.mastery?.necromancer?.book){
-    nec.book=cleanBook(saved.mastery.necromancer.book,nec.xp);
-    nec.ranks=[0,0];nec.masterSkill=false;
+  for(const [owner,tree] of Object.entries(books)){
+    const skill=mastery[owner],book=saved?.mastery?.[owner]?.book;
+    if(!book) continue;
+    skill.book=tree.cleanBook(book,skill.xp);
+    skill.ranks=[0,0];skill.masterSkill=false;
   }
   const gambler=defaultGambler(saved);
   const profile = {version:3,training:petProgress(saved?.training),mastery,forgeXp,scrap,enhancements,pet,commonsFirst:saved?.commonsFirst===true,rotation,lastClass,copies,gold:Number.isSafeInteger(saved?.gold) && saved.gold >= 0 ? saved.gold : 0,owned,loadouts,gambler};

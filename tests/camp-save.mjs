@@ -927,27 +927,27 @@ assert.equal(ui['potion-count-mend'].textContent,'1');
 console.log('Simultaneous skill, loot and potion HUD notices passed');
 
 // Two branch cards converge into one class-specific capstone card.
-const capstoneProfile=readProfile({lastClass:'barbarian',mastery:{barbarian:{ranks:[3,2],xp:60}}});
+const capstoneProfile=readProfile({lastClass:'knight',mastery:{knight:{ranks:[3,2],xp:60}}});
 saved={profile:capstoneProfile,run:null,camp:true};
 ui=await reload();
 ui['visit-skills'].click();
 assert.equal(ui['skill-paths'].children[0].dataset.maxed,'true');
 assert.equal(ui['skill-paths'].children[1].dataset.maxed,'false');
 assert.equal(ui['skill-paths'].children[1].lastChild.textContent,'Train · 50 XP');
-assert.match(ui['skill-paths'].children[2].children[0].textContent,/Whirlwind · Locked/);
+assert.match(ui['skill-paths'].children[2].children[0].textContent,/Holy Handgrenade · Locked/);
 ui['skill-paths'].children[1].lastChild.click();
-assert.deepEqual(saved.profile.mastery.barbarian.ranks,[3,3]);
-assert.equal(saved.profile.mastery.barbarian.xp,10);
+assert.deepEqual(saved.profile.mastery.knight.ranks,[3,3]);
+assert.equal(saved.profile.mastery.knight.xp,10);
 assert.equal(ui['skill-paths'].children[2].dataset.unlocked,'false');
 assert.equal(ui['skill-paths'].children[2].lastChild.textContent,'Unlock · 10 XP');
 ui=await reload();
 ui['visit-skills'].click();
 assert.equal(ui['skill-paths'].children[2].dataset.unlocked,'false');
 ui['skill-paths'].children[2].lastChild.click();
-assert.equal(saved.profile.mastery.barbarian.xp,0);
-assert.equal(saved.profile.mastery.barbarian.masterSkill,true);
+assert.equal(saved.profile.mastery.knight.xp,0);
+assert.equal(saved.profile.mastery.knight.masterSkill,true);
 assert.equal(ui['skill-paths'].children[2].dataset.unlocked,'true');
-assert.match(ui['skill-paths'].children[2].children[0].textContent,/Whirlwind · Unlocked/);
+assert.match(ui['skill-paths'].children[2].children[0].textContent,/Holy Handgrenade · Unlocked/);
 ui=await reload();
 ui['visit-skills'].click();
 assert.equal(ui['skill-paths'].children[2].dataset.unlocked,'true');
@@ -1549,4 +1549,26 @@ console.log('Confirmed XP purchase and equipped state after reopening Riley’s'
   view['enhance-gear'].click();
   assert(!tile('iron').dataset.upgrade);
   console.log('Inventory arrow, tradeoffs, class restrictions, empty slots, lock, forge and equip refresh passed');
+}
+
+{
+  saved={camp:true,profile:readProfile({lastClass:'barbarian',gold:100,mastery:{barbarian:{xp:100}}})};
+  const view=await reload();
+  view['visit-skills'].click();
+  const root=view['skill-paths'];
+  assert.deepEqual(root.children[0].children.map(b=>b.textContent),['Fury','War Cry','Iron Skin']);
+  root.children[0].children[1].onclick();
+  for(let i=0;i<5;i++){
+    root.children[1].children[i].onclick();
+    root.children[2].lastChild.onclick();
+  }
+  root.children[1].children[5].onclick();
+  root.children[2].lastChild.onclick();
+  assert.equal(saved.profile.mastery.barbarian.book.active,'cry');
+  assert.equal(saved.profile.mastery.barbarian.xp,90);
+  assert.equal(saved.profile.mastery.necromancer.book.active,null);
+  const again=await reload();
+  again['visit-skills'].click();
+  assert.equal(again['skill-paths'].children[1].children[5].textContent,'Earthshatter');
+  console.log('Barbarian trees, XP purchase, class isolation and persistence passed');
 }

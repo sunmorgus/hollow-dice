@@ -3,7 +3,7 @@ import {regionIndex,nightmare} from './depths.mjs';
 import {bestiary} from './bestiary.mjs';
 import {elementColors} from './equipment.mjs';
 import {drawClearing,CAMP_HEROES} from './camp.mjs?v=201';
-import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=201';
+import { huskyFor, ACTIONS, BOSS_INTERVAL, SIZE, attackAnimation, stairOpen, skillStats, bearActive, whirlwindActive, SPECIAL_RULES } from './game.mjs?v=214';
 
 // Sprite palettes and pixel-art character data.
 const shades = {
@@ -1213,7 +1213,7 @@ function actorStatus(item) {
   const inPoison=item.zones?.some(z=>z.type==='poison' && z.delay<=0 && z.life>0
     && Math.hypot(item.x-z.x,item.y-z.y)<=z.radius);
   return {poison:!!(item.poisonTicks>0 || item.venom?.ticks>0 || item.blight?.ticks>0 || item.novaPoison?.ticks>0 || item.sick>0 || inPoison),
-    ice:item.frozen>0 || item.chill>0,stun:item.stun>0};
+    ice:item.frozen>0 || item.chill>0,stun:item.stun>0 || item.stagger>0};
 }
 
 function spriteImage(key,scale,facing,hue,hit,frame = 0,status = '') {
@@ -1890,7 +1890,7 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
         if (item.poisonTicks) {
           for(let i=0;i<item.poisonTicks;i++) box(pos.x-8+i*6,pos.y-(boss?21:14),4,4,'#bcec78');
         }
-        if (item.fleeing && !item.bossStep && !(item.frozen>0)) {
+        if (item.fleeing && !item.bossStep && !(item.frozen>0 || item.stagger>0)) {
           const x = pos.x + (boss ? 19 : 0);
           box(x-1,pos.y-18,3,5,'#f5d88c');
           box(x-1,pos.y-11,3,2,'#f5d88c');
@@ -1982,6 +1982,24 @@ export function drawScene(canvas,run,camera,time,enemyType,reducedMotion = false
   for (const effect of run.effects) {
     if (!visible(effect)) continue;
     const [x,y] = coordinates(effect);
+    if(effect.visual==='cry'||effect.visual==='iron'){
+      const iron=effect.visual==='iron',p=1-effect.time/effect.duration;
+      const radius=effect.radius*TILE*(reducedMotion?1:Math.min(1,p*2+.15));
+      ctx.save();ctx.globalAlpha=Math.min(1,effect.time*4);
+      for(let i=0;i<40;i++){
+        const a=i*Math.PI/20,dx=Math.cos(a),dy=Math.sin(a);
+        const px=x+dx*radius,py=y+dy*radius;
+        box(px-2,py-2,5,5,iron?'#b4efff':'#ffbc52');
+        if(iron && i%4===0){
+          const h=reducedMotion?12:5+16*Math.sin(p*Math.PI);
+          box(px-5,py-h,11,h,'#377baa');box(px-5,py-h,11,3,'#d1faff');
+          box(px-2,py-h+3,4,h-3,'#69c3ec');
+        }else if(!iron && i%5===0){
+          for(let j=1;j<9;j++)box(x+dx*radius*j/9+(j%2?2:-2),y+dy*radius*j/9,5,5,j%2?'#ff7636':'#ffe789');
+        }
+      }
+      ctx.restore();continue;
+    }
     if(effect.visual==='plague'){
       for(let i=0;i<28;i++){
         const angle=i*Math.PI/14,r=effect.radius*TILE*(1-effect.time/effect.duration*.65);

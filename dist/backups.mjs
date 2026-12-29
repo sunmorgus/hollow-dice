@@ -1,6 +1,6 @@
-import {cleanBook} from './necromancy.mjs?v=201';
-import {classBonuses,fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=201';
-import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=201';
+import {books} from './mastery-books.mjs?v=214';
+import {classBonuses,fitsSlot,migrateGear,catalog,readProfile,petProgress,petSkills,equipmentProcs,advancedUnlocked} from './armory.mjs?v=214';
+import {enemyType,HERO_CLASSES,BOSS_INTERVAL,BEAR_SECONDS,validAdvancedState,floorRecord,restore,snapshot} from './game.mjs?v=214';
 
 export const sizeLimit=2*1024*1024;
 const format='hollow-dice', version=1;
@@ -76,9 +76,9 @@ function validate(data) {
   }
   check(!data.camp && hero(r.classId) && count(r.floor) && r.floor>0 && r.floor<=10000);
   check(r.masterSkill===undefined || (typeof r.masterSkill==='boolean' && (!r.masterSkill || advancedUnlocked(r.classId,r.ranks,true))));
-  if(r.book&&r.book.unlocks===undefined)r.book.unlocks=cleanBook(r.book,p.mastery.necromancer.xp).unlocks;
-  if(r.book!==undefined)check(r.classId==='necromancer'&&same(r.book,cleanBook(r.book,p.mastery.necromancer.xp)));
-  if(r.retinue!==undefined)check(r.book&&Array.isArray(r.retinue)&&r.retinue.length<=5&&r.retinue.every(a=>position(a)&&a.hp>0&&a.hp<=a.maxHp&&Number.isFinite(a.cooldown)&&['mage','army','golem'].includes(a.role)&&(a.role!=='army'||Number.isFinite(a.life))));
+  if(r.classId==='necromancer'&&r.book&&r.book.unlocks===undefined)r.book.unlocks=books.necromancer.cleanBook(r.book,p.mastery.necromancer.xp).unlocks;
+  if(r.book!==undefined)check(books[r.classId]&&same(r.book,books[r.classId].cleanBook(r.book,p.mastery[r.classId].xp)));
+  if(r.retinue!==undefined)check(r.classId==='necromancer'&&r.book&&Array.isArray(r.retinue)&&r.retinue.length<=5&&r.retinue.every(a=>position(a)&&a.hp>0&&a.hp<=a.maxHp&&Number.isFinite(a.cooldown)&&['mage','army','golem'].includes(a.role)&&(a.role!=='army'||Number.isFinite(a.life))));
   const perks=classBonuses(r.classId,r.loadout,r.enhancements,r.ranks,r.masterSkill,r.book);
   check(r.bearTime===undefined || (r.classId==='druid' && advancedUnlocked(r.classId,r.ranks,r.masterSkill) && Number.isFinite(r.bearTime) && r.bearTime>=0 && r.bearTime<=BEAR_SECONDS*(1+(perks.master??0)/100)));
   check(validAdvancedState({...r,perks}));
