@@ -115,3 +115,15 @@ console.log('Direct gains, mixed rolls, locks, class compatibility, dual wield a
   assert(groups.every(g=>g.every(row=>row.item.base===g[0].item.base)));
   console.log('300 late-region exits, checkpoint gold and XP, potion consumption, grouping and report reset passed');
 }
+
+{
+  const {inventoryUpgrade}=await import('../dist/loot-review.mjs');
+  const id='barbarian-iron-2';
+  const p=readProfile({owned:[id,axe],loadouts:{barbarian:{Weapon:id,Secondary:axe}}});
+  assert(!inventoryUpgrade(p,'barbarian',catalog[id],'Secondary'));
+  p.copies[id]=2;
+  assert(inventoryUpgrade(p,'barbarian',catalog[id],'Secondary'));
+  assert(!inventoryUpgrade(p,'barbarian',catalog[id],null));
+  assert(!inventoryUpgrade(p,'amazon',catalog[id],null));
+  console.log('Barbarian off-hand comparison and second copy requirement passed');
+}

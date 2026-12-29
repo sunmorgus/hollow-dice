@@ -1540,3 +1540,15 @@ dialog form > .controls,.overlay-content .primary {margin-top:4px}
 #loot-list .loot-group>div {margin:0 0 6px 10px;padding-left:5px;border-left:1px solid #67566a}
 #loot-list .loot-group>button[aria-expanded=true] {background:#3c3242;border-color:var(--tier)}
 #loot-list button span {min-width:0;overflow-wrap:anywhere}
+
+/* Keep the direct-upgrade arrow opposite the gold forge chevron. */
+#stock .item-tile b.gear-gain,#item-detail .item-title small.gear-gain {
+  display:inline-flex;align-items:center;gap:2px;color:#83ff9b;
+}
+#stock .item-tile b.gear-gain {padding:2px;background:#081b15f5;pointer-events:none;border-radius:0 0 3px 0}
+.gear-gain::before {
+  content:"";display:inline-block;flex:none;width:14px;height:14px;
+  background:linear-gradient(#bdffb0 0 28%,#55f88a 28% 72%,#25ce67 72%);
+  clip-path:polygon(43% 0,57% 0,57% 14%,71% 14%,71% 29%,86% 29%,86% 43%,100% 43%,100% 57%,71% 57%,71% 100%,29% 100%,29% 57%,0 57%,0 43%,14% 43%,14% 29%,29% 29%,29% 14%,43% 14%);
+}
+.in-tent #stock .item-tile.upgrade-ready i {top:18px}

@@ -76,6 +76,16 @@ function comparison(p,owner,item,slot){
   return {changes,upgrade:!shieldLoss && changes.length>0 && changes.every(d=>d.change>0)};
 }
 
+// Use the same target as the gear detail panel. A Barbarian can only
+// use a weapon in both hands when a second copy is available.
+export function inventoryUpgrade(p,owner,item,filter){
+  const slot=owner==='barbarian' && filter==='Secondary' ? 'Secondary' : item.slot;
+  const set=p.loadouts[owner];
+  if(!fitsSlot(owner,item,slot) || set[slot]===item.id || !p.copies[item.id]) return false;
+  if(Object.values(set).includes(item.id) && p.copies[item.id]<2) return false;
+  return comparison(p,owner,item,slot).upgrade;
+}
+
 export function equipUpgrades(l,p,owner,ids){
   const set=p.loadouts[owner];
   if(!set || !ids.length) return 0;

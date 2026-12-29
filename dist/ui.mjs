@@ -1,5 +1,5 @@
 import {quickQuote,applyQuickForge} from './quick-forge.mjs?v=210';
-import {readSession,groupRolls,equipUpgrades,readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=212';
+import {inventoryUpgrade,readSession,groupRolls,equipUpgrades,readLedger,recordRun,reviewRows,duplicatePreview,recordCleanup,consolidate} from './loot-review.mjs?v=213';
 import {createScreenLock} from './keep-awake.mjs';
 import {ultimateCost,missing,unlocked as hasUltimate,unlock,earned,trees,paths,points,budget,legacyBuild,progress as pointProgress,spent,total,parent,learn,respec,available,triggers,resetCost,enroll} from './necromancy.mjs?v=201';
 import {weightText,mods,capacity,gems,modText,prices,smith} from './rolls.mjs?v=201';
@@ -2398,7 +2398,7 @@ function renderArmory(message = '',keepQuickForge=false) {
     const ready=canForge(profile,offer);
     if (!stash || recycling || !(tab!=='upgrade' && tempers.get(item.id)?.ready || tab!=='enhance' && ready)) return;
     button.classList.add('upgrade-ready');
-    button.title=label+' · Upgrade available';
+    button.title=label+' · Forge upgrade available';
     button.setAttribute('aria-label',button.title);
   }
   byId('forge-level').textContent='Forge rank '+rank.level;
@@ -2508,12 +2508,21 @@ function renderArmory(message = '',keepQuickForge=false) {
     const count = profile.copies[item.id] ?? 1;
     const worn = Object.values(loadout).includes(item.id);
     const mark = profile.locked.includes(item.id) ? (worn?'★ E':'★') : worn ? 'E' : !stash && profile.owned.includes(item.id) ? 'Owned' : '';
-    if (mark) button.append(node('b',mark));
+    const better=inventory && inventoryUpgrade(profile,selectedClass,base,selectedSlot);
+    if (mark || better) {
+      const badge=node('b',mark);
+      if(better){
+        badge.className='gear-gain';
+        button.dataset.upgrade='true';
+      }
+      button.append(badge);
+    }
     const plus=enhancementLevel(item,profile.enhancements);
     if (plus) button.append(node('em','+'+plus));
     if (stash && count>1) button.append(node('small','×'+count));
     if (!stash && !profile.owned.includes(item.id)) button.append(node('small',item.cost+'g'));
     button.title = tiers[item.tier].name+' '+item.name+(worn?' · Equipped':'')+(restricted?' · '+heroClass(item.owner).name+' only':'');
+    if(better) button.title+=' · Direct upgrade · No stat losses';
     button.setAttribute('aria-label',button.title);
     markUpgrade(button,item,button.title);
     button.setAttribute('aria-pressed',String(item.id===selectedItem));
@@ -2545,6 +2554,11 @@ function renderArmory(message = '',keepQuickForge=false) {
   if (inventory) {
     info.className='tent-info';
     compare.replaceChildren(info);
+  }
+  if(inventory && inventoryUpgrade(profile,selectedClass,item,selectedSlot)){
+    const gain=node('small','Direct upgrade · No stat losses');
+    gain.className='gear-gain';
+    copy.append(gain);
   }
   info.replaceChildren(title,node('div',item.description));
   if (item.owner==='knight' && item.slot==='Secondary') info.append(node('small',(item.tier>=4?34:20)+'% incoming hit reduction'));

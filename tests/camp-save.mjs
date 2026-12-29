@@ -1524,3 +1524,29 @@ console.log('Confirmed XP purchase and equipped state after reopening Riley’s'
   assert(!list.children[0].lastChild.hidden);
   console.log('Grouped loot, detail return, rates and single settlement after reload passed');
 }
+
+{
+  const low='ember-2~speed.4,crit.3~',high='ember-2~crit.3,speed.9~',trade='ember-2~speed.12,crit.2~';
+  saved={camp:true,profile:readProfile({lastClass:'amazon',owned:[low,high,trade,'barbarian-iron','iron'],
+    gold:5000,scrap:100,forgeXp:120,locked:[high],loadouts:{amazon:{Weapon:low}}})};
+  const view=await reload();
+  view['visit-hero'].click();
+  const tile=id=>view.stock.children.find(b=>b.dataset.itemId===id);
+  assert.equal(tile(high).dataset.upgrade,'true');
+  assert(tile(high).classList.contains('upgrade-ready'));
+  assert(tile(high).children.some(el=>el.className==='gear-gain' && el.textContent==='★'));
+  assert.match(tile(high).title,/Direct upgrade/);
+  for(const id of [low,trade,'barbarian-iron']) assert(!tile(id).dataset.upgrade);
+  assert(tile('iron').dataset.upgrade);
+  tile(high).click();
+  findButton(view.compare,'Equip').click();
+  assert.equal(saved.profile.loadouts.amazon.Weapon,high);
+  assert(!tile(high).dataset.upgrade);
+  assert(!tile(low).dataset.upgrade);
+  view['item-detail-close'].click();
+  view['camp-back'].click();
+  view['visit-smith'].click();
+  view['enhance-gear'].click();
+  assert(!tile('iron').dataset.upgrade);
+  console.log('Inventory arrow, tradeoffs, class restrictions, empty slots, lock, forge and equip refresh passed');
+}
